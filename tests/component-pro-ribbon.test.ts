@@ -96,3 +96,21 @@ it("navigates visible ribbon tabs with arrows, Home and End", () => {
     assert.equal(document.activeElement, map);
   } finally { view.unmount(); }
 });
+
+it("exposes gated imagery and help commands on dedicated tabs", () => {
+  let called = "";
+  const commands: Command[] = [
+    {id:"view.zoom-in",title:"Zoom In",group:"Navigate",run:()=>{}},
+    {id:"proc.georeferencer",title:"Georeference",group:"Imagery",run:()=>{called="imagery"}},
+    {id:"help.website",title:"Documentation",group:"Help",run:()=>{called="help"}},
+  ];
+  const view = render(createElement(ProRibbon,{commands,title:"Test",menusVisible:false,onToggleMenus:()=>{},onSearch:()=>{}}));
+  try {
+    fireEvent.click(screen.getByRole("button",{name:"Imagery",exact:true}));
+    fireEvent.click(screen.getByRole("button",{name:"Georeference",exact:true}));
+    assert.equal(called,"imagery");
+    fireEvent.click(screen.getByRole("button",{name:"Help",exact:true}));
+    fireEvent.click(screen.getByRole("button",{name:"Documentation",exact:true}));
+    assert.equal(called,"help");
+  } finally { view.unmount(); }
+});

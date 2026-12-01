@@ -77,3 +77,7 @@ These are the current acceptance gates, not completion claims. The original refe
 - P3: Catalog exposes named map activation and respects geometry-edit/collaboration restrictions. Contents Snapping view edits actual project-wide tolerance; per-layer snapping, selection eligibility and editing panes remain pending.
 - P4: Class match operators, prefix/suffix, wrap width and duplicate/missing field diagnostics. This is not full cross-layer Maplex placement optimization.
 - P5: Added regression assertions. Full build, browser screenshot comparison and performance verification are required before parity is claimed.
+
+### Visual verification harness
+- `e2e/pro-workspace.spec.ts` exercises the ribbon, Contents snapping and table tabs at 1920×1080 and attaches the resulting screenshot to the test report. This captures GeoLibre only; compare with a separately acquired ArcGIS Pro reference using the same display scale, theme, and representative dataset.
+- New component tests exercise Imagery/Help commands, retained table tabs and shared dock tab switching without resetting the form. They have not been executed in the connector-only editing environment.

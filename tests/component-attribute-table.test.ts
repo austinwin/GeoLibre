@@ -856,3 +856,19 @@ it("rejects renaming a Sketches field to existing or new internal names", () => 
     assert.equal(properties?.[nextName === "stroke" ? "stroke" : "name"], "Rectangle");
   }
 });
+
+it("retains open table tabs while switching active layers, and closes one without deleting its layer", () => {
+  const view = renderTable();
+  try {
+    act(() => {
+      useAppStore.setState({layers:[...useAppStore.getState().layers,geojsonLayer({id:"valves",name:"Valves",geojson:cities})]});
+      useAppStore.getState().selectLayer("valves");
+    });
+    const tabs = screen.getByRole("group",{name:"Open attribute tables"});
+    fireEvent.click(within(tabs).getByRole("button",{name:"Cities",exact:true}));
+    assert.equal(useAppStore.getState().selectedLayerId,"cities");
+    fireEvent.click(within(tabs).getByRole("button",{name:"Close Valves table"}));
+    assert.equal(within(tabs).queryByRole("button",{name:"Valves",exact:true}),null);
+    assert.ok(useAppStore.getState().layers.some(layer=>layer.id==="valves"));
+  } finally { view.unmount(); }
+});
