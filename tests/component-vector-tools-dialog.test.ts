@@ -57,7 +57,7 @@ const lines: FeatureCollection = {
  * the Python sidecar whether its vector engine is installed; the stand-in
  * sidecar answers `sidecarAvailable`.
  */
-function renderDialog(sidecarAvailable = false) {
+function renderDialog(sidecarAvailable = false, dockHost?: HTMLDivElement) {
   mockFetch(async (input) => {
     assert.match(String(input), /\/vector\/status$/);
     return Response.json({ available: sidecarAvailable, message: "" });
@@ -68,7 +68,7 @@ function renderDialog(sidecarAvailable = false) {
       geojsonLayer({ id: "roads", name: "Roads", geojson: lines }),
     ],
   });
-  return render(createElement(VectorToolsDialog, { mapControllerRef: { current: null } }));
+  return render(createElement(VectorToolsDialog, { mapControllerRef: { current: null }, dockHost }));
 }
 
 /** Open the dialog on `toolId` the way the Processing menu does. */
@@ -302,4 +302,19 @@ describe("VectorToolsDialog", () => {
     assert.equal(useAppStore.getState().ui.vectorToolOpen, null);
     assert.equal(screen.queryAllByRole("dialog").length, 0);
   });
+});
+
+it("renders the real vector parameters inside a dock host and returns to tools", async () => {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const view = renderDialog(false, host);
+  try {
+    act(() => useAppStore.getState().setVectorToolOpen("buffer"));
+    await waitFor(() => assert.ok(within(host).getByRole("button", { name: "Back to tools" })));
+    assert.equal(screen.queryByRole("dialog", { name: "Vector tools" }), null);
+    assert.ok(within(host).getByRole("button", { name: "Run", exact: true }));
+    fireEvent.click(within(host).getByRole("button", { name: "Back to tools" }));
+    assert.equal(useAppStore.getState().ui.vectorToolOpen, null);
+    assert.equal(host.childElementCount, 0);
+  } finally { view.unmount(); host.remove(); }
 });

@@ -486,11 +486,16 @@ function ensureAttributeLabelLayer(
   const { labelBaseFilter, sizeOverride, colorOverride, opacityOverride, priorityOverride } =
     attributeLabelOverrides(labels, dedupedLabelFc);
   const sourceRef = ownLabelFc ? { source: dedupSourceId } : sourceSpec;
+  // Zoom-dependent camera expressions are required to be top-level
+  // interpolate/step expressions. Nesting them in a class case would reject
+  // the entire symbol layer. Use the literal fallback in class mode.
+  const classFallback = <T,>(expression: T | null, fallback: T): T =>
+    expression !== null && !JSON.stringify(expression).includes('"zoom"') ? expression : fallback;
   const classStyles = compileLabelClasses(labels, {
-    text: textField,
-    size: sizeOverride ?? Math.max(1, labels.size),
-    color: colorOverride ?? labels.color,
-    priority: priorityOverride,
+    text: classFallback<unknown>(textField, labels.field ? ["to-string", ["get", labels.field]] : ""),
+    size: classFallback<unknown>(sizeOverride, Math.max(1, labels.size)),
+    color: classFallback<unknown>(colorOverride, labels.color),
+    priority: classFallback<unknown>(priorityOverride, 1000),
   });
   ensureLayer(
     map,

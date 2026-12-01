@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Map, Plus, Pencil, X } from "lucide-react";
 import { MAX_NAMED_MAP_VIEWS, readNamedMapViews, useAppStore } from "@geolibre/core";
 import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
-import { useSyncExternalStore } from "react";
 
 /** Professional workspace tabs operate the primary map, so all existing
  * editing, table, and ribbon commands still address the visible workspace.
@@ -13,7 +12,7 @@ export function MapViewTabs() {
   const metadata = useAppStore((s) => s.metadata);
   const primaryLabel = useAppStore((s) => s.primaryMapLabel);
   const canEdit = useAppStore((s) => s.deploymentCapabilities.has("project:edit"));
-  const collaborative = useAppStore((s) => Boolean(s.collaboration));
+  const collaborative = useAppStore((s) => s.collaboration.isActive || s.collaboration.connecting);
   const geometryEditing = useSyncExternalStore(subscribeGeometryEdit, getGeometryEditTargetLayerId) !== null;
   const collection = useMemo(() => readNamedMapViews(metadata), [metadata]);
   const create = useAppStore((s) => s.createNamedMapView);

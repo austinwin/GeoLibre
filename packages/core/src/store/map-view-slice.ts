@@ -317,7 +317,7 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
     const title = name.trim().slice(0, 128);
     if (!title) return;
     withoutHistory(() => set((s) => {
-      if (!s.deploymentCapabilities.has("project:edit")) return s;
+      if ((!s.deploymentCapabilities.has("project:edit") || s.collaboration.isActive || s.collaboration.connecting)) return s;
       const collection = readNamedMapViews(s.metadata);
       if (collection.documents.length >= MAX_NAMED_MAP_VIEWS) return s;
       const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
@@ -328,7 +328,7 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
     }));
   },
   activateNamedMapView: (id) => withoutHistory(() => set((s) => {
-    if (!s.deploymentCapabilities.has("project:edit")) return s;
+    if ((!s.deploymentCapabilities.has("project:edit") || s.collaboration.isActive || s.collaboration.connecting)) return s;
     const collection = readNamedMapViews(s.metadata);
     if (collection.activeId === id) return s;
     const target = collection.documents.find((doc) => doc.id === id);
@@ -344,13 +344,13 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
   })),
   renameNamedMapView: (id, name) => withoutHistory(() => set((s) => {
     const title = name.trim().slice(0, 128);
-    if (!title || !s.deploymentCapabilities.has("project:edit")) return s;
+    if (!title || (!s.deploymentCapabilities.has("project:edit") || s.collaboration.isActive || s.collaboration.connecting)) return s;
     const collection = readNamedMapViews(s.metadata);
     if (!collection.documents.some((doc) => doc.id === id)) return s;
     return { metadata: writeNamedMapViews(s.metadata, { ...collection, documents: collection.documents.map((doc) => doc.id === id ? { ...doc, name: title } : doc) }), isDirty: true };
   })),
   deleteNamedMapView: (id) => withoutHistory(() => set((s) => {
-    if (!s.deploymentCapabilities.has("project:edit")) return s;
+    if ((!s.deploymentCapabilities.has("project:edit") || s.collaboration.isActive || s.collaboration.connecting)) return s;
     const collection = readNamedMapViews(s.metadata);
     // Keep one view and only delete inactive views; users switch before closing
     // an active view so the visible map cannot unexpectedly jump.
