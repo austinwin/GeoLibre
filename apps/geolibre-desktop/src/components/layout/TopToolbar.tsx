@@ -41,6 +41,7 @@ import { resolveShareHost } from "../../lib/share-geolibre";
 import { isTauri } from "../../lib/tauri-io";
 import { MENU_MANAGED_PLUGIN_IDS, isMenuVisible, isPluginVisible } from "../../lib/ui-profile";
 import { SettingsDialog } from "./SettingsDialog";
+import { ProRibbon } from "./ProRibbon";
 import type { MobileNavTabId } from "./mobile/MobileBottomNav";
 import { MobileToolbarChrome } from "./mobile/MobileToolbarChrome";
 import { AddDataMenu } from "./toolbar/AddDataMenu";
@@ -637,6 +638,12 @@ export function TopToolbar({
           ) : null}
         </div>
       </header>
+      {!viewer && !compact && showLabels ? (
+        <ProRibbon
+          commands={paletteCommands.commands}
+          onSearch={() => dialogs.setCommandPaletteOpen(true)}
+        />
+      ) : null}
       {sharedDialogs}
     </>
   );
