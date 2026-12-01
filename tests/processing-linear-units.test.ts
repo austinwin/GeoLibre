@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { convertDistance, DISTANCE_UNIT_OPTIONS, isDistanceUnit } from "../packages/processing/src/linear-units";
+import { convertDistance, convertArea, convertVolume, DISTANCE_UNIT_OPTIONS, isDistanceUnit } from "../packages/processing/src/linear-units";
 import { bufferTool } from "../packages/processing/src/vector-tools-geoprocessing";
 import { pointsAlongGeometryTool } from "../packages/processing/src/vector-tools-geometry";
 import { DEFAULT_LAYER_STYLE, type GeoLibreLayer } from "@geolibre/core";
@@ -14,6 +14,12 @@ describe("processing distance units", () => {
     assert.ok(Number.isNaN(convertDistance(1, "constructor", "meters")));
     assert.ok(!isDistanceUnit("toString"));
     assert.ok(DISTANCE_UNIT_OPTIONS.every(({value}) => isDistanceUnit(value)));
+  });
+  it("uses squared and cubed conversion factors for engineering quantities", () => {
+    assert.ok(Math.abs(convertArea(100, "feet", "meters") - 9.290304) < 1e-10);
+    assert.ok(Math.abs(convertVolume(1, "yards", "meters") - 0.764554857984) < 1e-10);
+    assert.ok(convertArea(1, "us_survey_feet", "meters") > convertArea(1, "feet", "meters"));
+    assert.ok(convertVolume(1, "us_survey_feet", "meters") > convertVolume(1, "feet", "meters"));
   });
   const layer: GeoLibreLayer = {
     id: "line", name: "line", type: "geojson", source: {type: "geojson"},

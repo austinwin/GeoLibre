@@ -7691,7 +7691,13 @@
               "options": {
                 "kilometers": "Kilometers",
                 "meters": "Meters",
-                "miles": "Miles"
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
               }
             }
           }
@@ -8028,9 +8034,15 @@
             "distanceUnits": {
               "label": "Distance units",
               "options": {
-                "meters": "Meters",
                 "kilometers": "Kilometers",
-                "miles": "Miles"
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
               }
             },
             "minDuration": {
@@ -8060,9 +8072,15 @@
             "distanceUnits": {
               "label": "Distance units",
               "options": {
-                "meters": "Meters",
                 "kilometers": "Kilometers",
-                "miles": "Miles"
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
               }
             },
             "maxTime": {
@@ -9199,8 +9217,22 @@
               "label": "Lag bins"
             },
             "maxLag": {
-              "label": "Maximum lag (m, 0 = full extent)",
+              "label": "Maximum lag (0 = full extent)",
               "description": "Pairs farther apart are left out of the semivariogram. Half the extent is a common choice."
+            },
+            "maxLagUnit": {
+              "label": "Maximum lag unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             }
           }
         }

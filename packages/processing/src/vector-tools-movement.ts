@@ -1,3 +1,4 @@
+import { DISTANCE_UNIT_OPTIONS, convertDistance, isDistanceUnit, LINEAR_UNIT_METERS } from "./linear-units";
 // Movement vector tools: cell sectors, trajectory speed, stop detection and space-time proximity.
 
 import sector from "@turf/sector";
@@ -27,9 +28,7 @@ import {
   numberParam,
   toNumeric,
   collectPoints,
-  LINEAR_UNITS,
   type LinearUnit,
-  METERS_PER_LINEAR_UNIT,
 } from "./vector-tools-common";
 
 /**
@@ -207,11 +206,7 @@ export const cellSectorsTool: ProcessingAlgorithm = {
       label: "Radius units",
       type: "select",
       default: "kilometers",
-      options: [
-        { value: "kilometers", label: "Kilometers" },
-        { value: "meters", label: "Meters" },
-        { value: "miles", label: "Miles" },
-      ],
+      options: DISTANCE_UNIT_OPTIONS,
     },
   ],
   run: (ctx) => {
@@ -224,7 +219,7 @@ export const cellSectorsTool: ProcessingAlgorithm = {
     const radiusDefault = numberParam(ctx, "radius", 1);
     const beamwidthDefault = numberParam(ctx, "beamwidth", 65);
     const units = (ctx.parameters.units as string) || "kilometers";
-    if (!LINEAR_UNITS.has(units)) {
+    if (!isDistanceUnit(units)) {
       ctx.log(`Error: unknown units '${units}'`);
       return;
     }
@@ -252,11 +247,12 @@ export const cellSectorsTool: ProcessingAlgorithm = {
       // turf's circle/sector are Earth-radius based, so scale the site radius
       // into its Earth equivalent to cover the intended ground on this body
       // (GeoLibre#1128). A no-op on Earth.
-      const turfRadius = bodyLengthToEarth(radius);
+      const turfUnit: LinearUnit = units === "kilometers" || units === "meters" || units === "miles" ? units : "meters";
+      const turfRadius = bodyLengthToEarth(convertDistance(radius, units, turfUnit));
       const wedge = full
-        ? circle(point.geometry.coordinates, turfRadius, { units: units as LinearUnit })
+        ? circle(point.geometry.coordinates, turfRadius, { units: turfUnit })
         : sector(point.geometry.coordinates, turfRadius, azimuth - angle / 2, azimuth + angle / 2, {
-            units: units as LinearUnit,
+            units: turfUnit,
           });
       if (!wedge?.geometry) {
         skipped += 1;
@@ -454,11 +450,7 @@ export const detectStopsTool: ProcessingAlgorithm = {
       label: "Distance units",
       type: "select",
       default: "meters",
-      options: [
-        { value: "meters", label: "Meters" },
-        { value: "kilometers", label: "Kilometers" },
-        { value: "miles", label: "Miles" },
-      ],
+      options: DISTANCE_UNIT_OPTIONS,
     },
     {
       id: "minDuration",
@@ -482,7 +474,7 @@ export const detectStopsTool: ProcessingAlgorithm = {
     const idField = (ctx.parameters.idField as string)?.trim() || undefined;
     const maxDistance = numberParam(ctx, "maxDistance", 50);
     const distanceUnits = (ctx.parameters.distanceUnits as string) || "meters";
-    if (!LINEAR_UNITS.has(distanceUnits)) {
+    if (!isDistanceUnit(distanceUnits)) {
       ctx.log(`Error: unknown distance units '${distanceUnits}'`);
       return;
     }
@@ -507,7 +499,7 @@ export const detectStopsTool: ProcessingAlgorithm = {
     const stops: Feature<Point>[] = [];
     // Convert the threshold to metres once, rather than converting every
     // measured distance inside the O(n²) scan below.
-    const maxMeters = maxDistance * METERS_PER_LINEAR_UNIT[distanceUnits as LinearUnit];
+    const maxMeters = maxDistance * LINEAR_UNIT_METERS[distanceUnits];
     const ellipsoid = getActiveEllipsoid();
     const bounds = geodesicRadiusBounds(ellipsoid);
     for (const [key, pts] of groups) {
@@ -636,11 +628,7 @@ export const spaceTimeProximityTool: ProcessingAlgorithm = {
       label: "Distance units",
       type: "select",
       default: "meters",
-      options: [
-        { value: "meters", label: "Meters" },
-        { value: "kilometers", label: "Kilometers" },
-        { value: "miles", label: "Miles" },
-      ],
+      options: DISTANCE_UNIT_OPTIONS,
     },
     {
       id: "maxTime",
@@ -674,7 +662,7 @@ export const spaceTimeProximityTool: ProcessingAlgorithm = {
     const idField = (ctx.parameters.idField as string)?.trim() || undefined;
     const maxDistance = numberParam(ctx, "maxDistance", 100);
     const distanceUnits = (ctx.parameters.distanceUnits as string) || "meters";
-    if (!LINEAR_UNITS.has(distanceUnits)) {
+    if (!isDistanceUnit(distanceUnits)) {
       ctx.log(`Error: unknown distance units '${distanceUnits}'`);
       return;
     }
@@ -751,7 +739,7 @@ export const spaceTimeProximityTool: ProcessingAlgorithm = {
     // As in stop detection: compare in metres so the O(n²) candidate scan does
     // no per-iteration conversion. Only the pairs that survive the test are
     // converted back to the chosen units for the reported `distance` property.
-    const metersPerUnit = METERS_PER_LINEAR_UNIT[distanceUnits as LinearUnit];
+    const metersPerUnit = LINEAR_UNIT_METERS[distanceUnits];
     const maxMeters = maxDistance * metersPerUnit;
     // Pairs whose lower bound is already past the threshold skip the geodesic.
     const ellipsoid = getActiveEllipsoid();

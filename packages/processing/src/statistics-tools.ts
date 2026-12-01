@@ -2627,13 +2627,14 @@ export const krigingDiagnosticsTool: ProcessingAlgorithm = {
     },
     {
       id: "maxLag",
-      label: "Maximum lag (m, 0 = full extent)",
+      label: "Maximum lag (0 = full extent)",
       type: "number",
       default: 0,
       min: 0,
       description:
         "Pairs farther apart are left out of the semivariogram. Half the extent is a common choice.",
     },
+    distanceUnitParameter("maxLagUnit", "Maximum lag unit", "meters"),
   ],
   run: (ctx) => {
     const layer = getLayer(ctx);
@@ -2691,7 +2692,11 @@ export const krigingDiagnosticsTool: ProcessingAlgorithm = {
     const z = sites.map((s) => s.sum / s.count);
     const dist = (i: number, j: number): number => greatCircleM(sites[i].coord, sites[j].coord);
     const lags = Math.min(50, Math.max(3, Math.round(Number(ctx.parameters.lags ?? 12)) || 12));
-    const rawMaxLag = Number(ctx.parameters.maxLag ?? 0);
+    const rawMaxLag = convertDistance(Number(ctx.parameters.maxLag ?? 0), ctx.parameters.maxLagUnit, "meters");
+    if (!Number.isFinite(rawMaxLag) || rawMaxLag < 0) {
+      ctx.log("Error: maximum lag must be a finite, non-negative distance in a supported unit");
+      return;
+    }
     const empirical = empiricalVariogram(n, dist, z, lags, rawMaxLag > 0 ? rawMaxLag : undefined);
     if (!empirical.bins.length || !(empirical.maxLag > 0)) {
       ctx.log(

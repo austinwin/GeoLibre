@@ -47,3 +47,15 @@ export function distanceUnitParameter(
 ): AlgorithmParameter {
   return { id, label, type: "select", default: defaultUnit, options: DISTANCE_UNIT_OPTIONS, visibleWhen };
 }
+
+/** Scale square units without treating area as a linear distance. */
+export function convertArea(value: number, from: DistanceUnit, to: DistanceUnit): number {
+  const ratio = convertDistance(1, from, to);
+  return value * ratio * ratio;
+}
+
+/** Scale cubic units without treating volume as a linear distance. */
+export function convertVolume(value: number, from: DistanceUnit, to: DistanceUnit): number {
+  const ratio = convertDistance(1, from, to);
+  return value * ratio * ratio * ratio;
+}
