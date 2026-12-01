@@ -516,7 +516,9 @@ function ensureAttributeLabelLayer(
         ...adaptiveLabelLayout(
           labels,
           !dedupedLabelFc && labels.placement === "line",
-          Boolean(polygonLabelFc) || ctx.profile.hasPolygon,
+          // Point-placed labels on lines are still line features: don't apply
+          // point-symbol alternatives to their generated anchor locations.
+          Boolean(polygonLabelFc) || ctx.profile.hasPolygon || ctx.profile.hasLine,
           ctx.profile.hasPoint && !ctx.profile.hasLine && !ctx.profile.hasPolygon
             ? styleValue(layer.style, "markerEnabled")
               ? styleValue(layer.style, "markerSize") / 2

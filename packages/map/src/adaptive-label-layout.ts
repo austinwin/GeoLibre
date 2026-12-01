@@ -31,6 +31,10 @@ export function adaptiveLabelLayout(labels: LabelStyle, line: boolean, polygon: 
   return {
     "text-variable-anchor": (adaptive ? anchors : null) as unknown as PropertyValueSpecification<LabelAnchor[]>,
     "text-radial-offset": (adaptive ? clearance : null) as unknown as number,
+    // Multi-line text aligns to its chosen anchor, rather than extending
+    // toward the symbol with centered justification. Restore default alignment
+    // when fixed placement is selected.
+    "text-justify": (adaptive ? "auto" : "center") as "auto" | "center",
     "text-padding": bounded(labels.collisionPadding, 2, 32),
     "text-max-angle": bounded(labels.maxLineAngle, 45, 90),
     // Fixed x/y offsets do not combine with radial offsets. Reset them in

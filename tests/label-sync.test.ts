@@ -654,9 +654,11 @@ it("uses ranked adaptive anchors, restores fixed offsets, and sets line curvatur
   assert.equal((layout()["text-variable-anchor"] as string[])[0], "top-left");
   assert.equal((layout()["text-variable-anchor"] as string[]).length, 8);
   assert.equal(layout()["text-radial-offset"], 1.25);
+  assert.equal(layout()["text-justify"], "auto");
   assert.equal(layout()["text-padding"], 5);
   syncLayer(map as never, labeledLayer({ enabled: true, field: "name", adaptivePlacement: false, offsetX: 2 }));
   assert.equal(layout()["text-variable-anchor"], null);
+  assert.equal(layout()["text-justify"], "center");
   assert.deepEqual(layout()["text-offset"], [2, 0]);
   syncLayer(map as never, labeledLayer({ enabled: true, field: "name", placement: "line", maxLineAngle: 20 }, "line"));
   assert.equal(layout()["text-max-angle"], 20);
