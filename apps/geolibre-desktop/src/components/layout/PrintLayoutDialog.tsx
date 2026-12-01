@@ -377,6 +377,7 @@ export function PrintLayoutDialog({
           <DialogTitle>{t("printLayout.title")}</DialogTitle>
           <DialogDescription>{t("printLayout.description")}</DialogDescription>
         </DialogHeader>
+        {namedLayouts.documents.length > 0 && <div className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30" role="group" aria-label={t("proLayout.tabs",{defaultValue:"Layout tabs"})}>{namedLayouts.documents.map(doc=><button key={doc.id} type="button" disabled={layoutLocked||!canEditLayouts} aria-pressed={doc.id===namedLayouts.activeId} className="h-8 shrink-0 border-b-2 border-transparent px-3 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-card" onClick={()=>chooseLayout(doc.id)}>{doc.name}</button>)}</div>}
 
         <div
           className={`grid min-h-0 grid-cols-1 gap-6 md:gap-2 md:[grid-template-columns:var(--pl-cols)] ${

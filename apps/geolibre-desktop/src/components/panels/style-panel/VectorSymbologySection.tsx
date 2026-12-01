@@ -65,6 +65,7 @@ export function VectorSymbologySection({
   const { t } = useTranslation();
   const setLayerStyle = useAppStore((s) => s.setLayerStyle);
   const { style } = layer;
+  const canApplyGallery = useAppStore(s => s.deploymentCapabilities.has("project:edit") && !s.collaboration.isActive && !s.collaboration.connecting);
   const {
     draftVectorStyleMode,
     setDraftVectorStyleMode,
@@ -377,6 +378,12 @@ export function VectorSymbologySection({
         </div>
       )}
       <div className="space-y-2">
+        <div className="space-y-1 border-b pb-2">
+          <div className="font-medium text-xs">{t("proSymbology.gallery",{defaultValue:"Single symbol gallery"})}</div>
+          <div className="grid grid-cols-3 gap-1">
+          {([{name:"Water",fill:"#91bde1",stroke:"#306e9f"},{name:"Utilities",fill:"#f0c47f",stroke:"#b87921"},{name:"Land",fill:"#b5d3a2",stroke:"#577d49"},{name:"Boundary",fill:"#f0e9d0",stroke:"#6b7280"},{name:"Alert",fill:"#e8abab",stroke:"#a53535"},{name:"Neutral",fill:"#ccd1d8",stroke:"#475569"}]).map(symbol=><button key={symbol.name} type="button" disabled={!canApplyGallery||draftVectorStyleMode!=="single"} title={symbol.name} onClick={()=>{const state=useAppStore.getState();if(!state.deploymentCapabilities.has("project:edit")||state.collaboration.isActive||state.collaboration.connecting||state.selectedLayerId!==layer.id)return;setLayerStyle(layer.id,{fillColor:symbol.fill,strokeColor:symbol.stroke,strokeWidth:2,circleRadius:5});}} className="flex flex-col items-center gap-1 border p-1 text-[10px] hover:border-primary hover:bg-accent disabled:opacity-40"><svg viewBox="0 0 40 24" className="h-6 w-10" aria-hidden="true"><path d="M2 4 22 2 25 19 5 22z" fill={symbol.fill} stroke={symbol.stroke} strokeWidth="1.5"/><path d="M25 20 31 6 38 13" fill="none" stroke={symbol.stroke} strokeWidth="2"/><circle cx="32" cy="17" r="3" fill={symbol.fill} stroke={symbol.stroke}/></svg>{symbol.name}</button>)}
+          </div>
+        </div>
         <Label htmlFor="vectorStyleMode">{t("style.symbology.styleType")}</Label>
         <Select
           id="vectorStyleMode"

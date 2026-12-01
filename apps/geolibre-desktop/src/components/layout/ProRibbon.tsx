@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Command } from "../../lib/commands";
 import { ProLabelingControls } from "./ProLabelingControls";
+import { ProGisIcon } from "./ProGisIcon";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@geolibre/ui";
 
 type RibbonGroup = { label: string; ids: readonly string[] };
 type RibbonTab = { label: string; contextual?: boolean; groups: readonly RibbonGroup[] };
@@ -14,7 +16,7 @@ const primaryCommands = new Set([
   "pro.select-attributes", "pro.geoprocessing", "pro.symbology",
   "pro.attribute-table", "pro.label-toggle", "project.print-layout",
   "plugin.maplibre-gl-geo-editor", "project.share", "pro.catalog",
-  "control.measure", "project.new", "project.save",
+  "control.measure", "project.new", "project.save", "pro.create-features", "pro.modify-features", "pro.attributes",
 ]);
 const tabs: readonly RibbonTab[] = [
   {
@@ -61,7 +63,8 @@ const tabs: readonly RibbonTab[] = [
     label: "Edit",
     groups: [
       { label: "Manage edits", ids: ["pro.undo", "pro.redo", "project.save-layer-edits"] },
-      { label: "Features", ids: ["plugin.maplibre-gl-geo-editor", "pro.select-attributes", "pro.select-location", "pro.clear-selection"] },
+      { label: "Features", ids: ["pro.create-features", "pro.modify-features", "pro.attributes", "plugin.maplibre-gl-geo-editor"] },
+      { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection"] },
       { label: "Field work", ids: ["control.field-collection", "control.gps-tracking"] },
     ],
   },
@@ -217,16 +220,18 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                     const large = big.length ? big : items.length <= 3 ? items : [];
                     const compact = big.length ? small : items.length <= 3 ? [] : items;
                     const renderCommand = (command: Command, large: boolean) => {
-                      const Icon = command.icon ?? Wrench;
-                      return (
+                      const alternatives = large && command.id === "add.vector" ? ["add.raster","add.geoparquet","add.flatgeobuf","add.pmtiles","add.stac"].flatMap(id => commandById.has(id) ? [commandById.get(id)!] : []) : [];
+                      const action = (
                         <button key={command.id} type="button" disabled={Boolean(command.disabledReason)}
                           data-ribbon-size={large ? "large" : "small"}
                           title={command.disabledReason ?? command.detail ?? command.title} onClick={command.run}
                           className={`pro-ribbon-command flex shrink-0 items-center border border-transparent text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${large ? "h-[72px] w-[64px] flex-col justify-start gap-1 px-1 py-1.5 text-center" : "h-[23px] max-w-[144px] justify-start gap-1 px-1 text-start"}`}>
-                          <Icon data-command={command.id} className={large ? "pro-command-icon h-7 w-7 shrink-0" : "pro-command-icon h-4 w-4 shrink-0"} aria-hidden="true" />
+                          <ProGisIcon command={command} large={large} />
                           <span className={large ? "line-clamp-2" : "truncate"}>{command.title}</span>
                         </button>
                       );
+                      if (!alternatives.length) return action;
+                      return <div key={command.id} className="flex h-[72px] flex-col border border-transparent hover:border-primary/30 [&>button:first-child]:h-[51px] [&>button:first-child]:py-0.5"><div className="contents">{action}</div><DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="flex h-5 w-full items-center justify-center hover:bg-accent" aria-label={t("proRibbon.addDataOptions",{defaultValue:"More add data options"})}><ChevronDown className="h-3.5 w-3.5"/></button></DropdownMenuTrigger><DropdownMenuContent align="start">{alternatives.map(item=><DropdownMenuItem key={item.id} disabled={Boolean(item.disabledReason)} onSelect={()=>item.run()}><ProGisIcon command={item}/>{item.title}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div>;
                     };
                     return <>{large.map((command) => renderCommand(command, true))}{compact.length > 0 && <div className="grid grid-flow-col auto-cols-max grid-rows-3 gap-x-1 gap-y-0.5">{compact.map((command) => renderCommand(command, false))}</div>}</>;
                   })()}

@@ -1,3 +1,4 @@
+import { PRO_CREATE_PANEL, PRO_MODIFY_PANEL, PRO_ATTRIBUTES_PANEL } from "./pro-editing-panels";
 import {
   DEFAULT_LAYER_STYLE,
   pluginOwnsPaint,
@@ -13,7 +14,7 @@ import {
 import type { MapEngine } from "@geolibre/map";
 import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
 import { openRightPanel } from "@geolibre/plugins/right-panel-registry";
-import { FolderOpen, Locate, MousePointer, Palette, Redo2, SquareDashed, SquareFunction, TableProperties, Type, Undo2, X } from "lucide-react";
+import { FolderOpen, Locate, MousePointer, Palette, Pencil, Plus, Redo2, SquareDashed, SquareFunction, TableProperties, Type, Undo2, X } from "lucide-react";
 import { useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
@@ -53,6 +54,11 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
     { id: "pro.catalog", title: t("proRibbon.catalog", { defaultValue: "Catalog" }), group: "Windows", icon: FolderOpen, run: () => { openRightPanel(BROWSER_PANEL_ID); } },
     { id: "pro.explore", title: t("proRibbon.explore", { defaultValue: "Explore" }), group: "Navigate", icon: MousePointer, disabledReason: geometryEditing ? t("proRibbon.editing", { defaultValue: "Finish the current edit first" }) : undefined, run: () => setIdentifyLayer(IDENTIFY_ALL_LAYERS_ID) },
   ];
+  if (isMenuVisible(profile,"edit") && capabilities.has("project:edit")) {
+    result.push({id:"pro.create-features",title:t("proEdit.create",{defaultValue:"Create Features"}),group:"Features",icon:Plus,run:()=>openRightPanel(PRO_CREATE_PANEL)});
+    result.push({id:"pro.modify-features",title:t("proEdit.modify",{defaultValue:"Modify Features"}),group:"Features",icon:Pencil,run:()=>openRightPanel(PRO_MODIFY_PANEL)});
+  }
+  if (activeLayer && canOpenLayerAttributeTable(activeLayer)) result.push({id:"pro.attributes",title:t("proEdit.attributes",{defaultValue:"Attributes"}),group:"Features",icon:TableProperties,run:()=>openRightPanel(PRO_ATTRIBUTES_PANEL)});
   const add = (menuId: string, command: Command, available: boolean) => {
     if (isEditVisible(menuId)) result.push({ ...command, disabledReason: available ? undefined : t("proRibbon.unavailable", { defaultValue: "Not available in the current context" }) });
   };

@@ -1,3 +1,4 @@
+import { isProEditingPanel } from "../../components/layout/pro-editing-panels";
 import { getRightPanel } from "@geolibre/plugins/runtime";
 import { notifyPanelRenderFailed } from "../../lib/panel-render-failure";
 import { useEffect, useState } from "react";
@@ -54,6 +55,7 @@ export function useRightPanelHost(layoutOptions: LayoutOptions) {
     el.className = "contents";
     return el;
   });
+  const proEditingContentEl = useState(() => { const el=document.createElement("div"); el.className="contents"; return el; })[0];
   const rightPanelState = useRightPanelState();
   const activePanelId = rightPanelState.activeId;
   const replaceStylePanelIds = rightPanelState.visibleIds.filter(
@@ -66,7 +68,7 @@ export function useRightPanelHost(layoutOptions: LayoutOptions) {
   // The dock slots adopt whichever host owns the active panel's content: the
   // Browser's dedicated portal host, the Comments dedicated portal host, or the shared imperative plugin host.
   const dockContentEl =
-    activePanelId === PRO_GEOPROCESSING_PANEL_ID
+    isProEditingPanel(activePanelId) ? proEditingContentEl : activePanelId === PRO_GEOPROCESSING_PANEL_ID
       ? geoprocessingContentEl
       : activePanelId === BROWSER_PANEL_ID
       ? browserContentEl
@@ -119,6 +121,7 @@ export function useRightPanelHost(layoutOptions: LayoutOptions) {
     activePanelId,
     browserContentEl,
     geoprocessingContentEl,
+    proEditingContentEl,
     commentsContentEl,
     dockContentEl,
     obiaContentEl,

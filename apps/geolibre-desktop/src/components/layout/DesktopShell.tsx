@@ -1,3 +1,7 @@
+import { createPortal } from "react-dom";
+import { ProEditingPane } from "../panels/ProEditingPane";
+import { isProEditingPanel } from "./pro-editing-panels";
+import { useRegisterProEditingPanels } from "../../hooks/useRegisterProEditingPanels";
 // @refresh reset
 import { useAppStore } from "@geolibre/core";
 import type { MapEngine } from "@geolibre/map";
@@ -224,6 +228,7 @@ export function DesktopShell({
       !layoutOptions.panelsCollapsed && !getIsMobileViewport(),
   );
   useRegisterObiaPanel();
+  useRegisterProEditingPanels(!layoutOptions.viewer && !layoutOptions.compact && !layoutOptions.panelsHidden && !getIsMobileViewport());
   // One shared project-file-actions instance for both the toolbar and the
   // Browser panel, so their "open recent" calls coordinate their aborts (two
   // instances would race). Lifted here for the same reason as `collaboration`.
@@ -258,6 +263,7 @@ export function DesktopShell({
     activePanelId,
     browserContentEl,
     geoprocessingContentEl,
+    proEditingContentEl,
     commentsContentEl,
     dockContentEl,
     obiaContentEl,
@@ -1149,6 +1155,7 @@ export function DesktopShell({
       {/* Trust prompt for a `?plugin=<registry id>` link to a plugin that is
           not installed yet; inert otherwise. */}
       <RegistryPluginTrustDialog link={registryPluginLink} />
+      {activePanelId && isProEditingPanel(activePanelId) && !layoutOptions.viewer && !mobileShell && createPortal(<ProEditingPane key={activePanelId} id={activePanelId} editTarget={geometryEditLayerId} canEditLayer={collaboration.canEditLayer} onToggle={handleToggleGeometryEdit} onCancel={handleCancelGeometryEdit} onEditFeature={handleEditFeatureGeometry}/>, proEditingContentEl)}
       <DesktopShellProcessingDialogs mapControllerRef={mapControllerRef} vectorDockHost={activePanelId === "pro-geoprocessing" && !layoutOptions.panelsHidden && layoutOptions.stylePanelVisible ? geoprocessingContentEl : undefined} />
       <StoryMapPanel mapControllerRef={mapControllerRef} />
       <StoryMapPresenter

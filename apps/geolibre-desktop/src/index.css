@@ -5386,3 +5386,6 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
 :root:not(.dark) [data-pro-workspace="true"] .pro-command-icon[data-command="control.bookmark"] { color: #957021; }
 [data-pro-workspace="true"] .pro-gp-dock input, [data-pro-workspace="true"] .pro-gp-dock select { border-radius: 2px; font-size: 12px; }
 [data-pro-workspace="true"] .pro-attribute-tabs button:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: -2px; }
+
+[data-pro-workspace="true"] .pro-ribbon-command { font-family: "Segoe UI", system-ui, sans-serif; }
+[data-pro-workspace="true"] .pro-ribbon-command:active { background: hsl(var(--accent)); }
