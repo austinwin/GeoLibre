@@ -46,7 +46,7 @@ const tabs: readonly RibbonTab[] = [
     label: "View",
     groups: [
       { label: "Map navigation", ids: ["view.reset-north", "view.reset-pitch", "view.set-view", "view.previous", "view.next"] },
-      { label: "Windows", ids: ["pro.catalog", "pro.geoprocessing", "pro.attribute-table", "settings.style-manager", "control.legend", "control.minimap"] },
+      { label: "Windows", ids: ["pro.catalog", "pro.geoprocessing", "pro.attribute-table", "project.print-layout", "settings.style-manager", "control.legend", "control.minimap"] },
       { label: "Display", ids: ["control.view-state", "view.theme"] },
     ],
   },
@@ -66,7 +66,7 @@ const tabs: readonly RibbonTab[] = [
     ],
   },
   { label: "Feature Layer", contextual: true, groups: [
-    { label: "Drawing", ids: ["pro.symbology"] },
+    { label: "Drawing", ids: ["pro.symbology", "pro.label-toggle"] },
     { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection", "pro.zoom-selection"] },
   ] },
   { label: "Labeling", contextual: true, groups: [
@@ -74,7 +74,7 @@ const tabs: readonly RibbonTab[] = [
   ] },
   { label: "Data", contextual: true, groups: [
     { label: "Table", ids: ["pro.attribute-table"] },
-    { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection"] },
+    { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection", "pro.zoom-selection"] },
   ] },
 ];
 

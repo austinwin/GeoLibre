@@ -30,6 +30,8 @@ import { addFavorite, isFavoritableKind, removeFavorite } from "../../lib/browse
 import { createAppAPI } from "../../hooks/usePlugins";
 import { restoreLibraryLayer } from "../../lib/restore-library-layer";
 import { useBrowserTree } from "../../hooks/useBrowserTree";
+import { useDesktopSettingsStore } from "../../hooks/useDesktopSettings";
+import { isMenuItemVisible, isMenuVisible } from "../../lib/ui-profile";
 import {
   augmentArcGISServices,
   augmentConnections,
@@ -126,6 +128,17 @@ export function BrowserPanel({
   const renameLayerLibraryEntry = useAppStore((s) => s.renameLayerLibraryEntry);
   const deleteLayerLibraryEntry = useAppStore((s) => s.deleteLayerLibraryEntry);
   const { tree, serviceById, favoriteIds, libraryLayerById } = useBrowserTree();
+  const profile = useDesktopSettingsStore((s) => s.desktopSettings.uiProfile);
+  const mapLayout = useAppStore((s) => s.mapLayout);
+  const primaryMapLabel = useAppStore((s) => s.primaryMapLabel);
+  const secondaryMapViews = useAppStore((s) => s.secondaryMapViews);
+  const setMapGrid = useAppStore((s) => s.setMapGrid);
+  const setPrimaryMapLabel = useAppStore((s) => s.setPrimaryMapLabel);
+  const setSecondaryMapLabel = useAppStore((s) => s.setSecondaryMapLabel);
+  const setSyncView = useAppStore((s) => s.setSyncView);
+  const showMapViews = isMenuVisible(profile, "view") && isMenuItemVisible(profile, "view.splitView");
+  const gridPresets = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x3"];
+  const gridKey = `${mapLayout.rows}x${mapLayout.cols}`;
 
   const [query, setQuery] = useState("");
   const [catalogScope, setCatalogScope] = useState<"project" | "services" | "favorites">("project");
@@ -921,6 +934,24 @@ export function BrowserPanel({
           actions out of view. A block wrapper keeps rows at the panel width,
           as LayerPanel does. */}
       <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block! [&_[data-radix-scroll-area-viewport]>div]:w-full! [&_[data-radix-scroll-area-viewport]>div]:min-w-0!">
+        {catalogScope === "project" && showMapViews && !query.trim() && (
+          <details className="border-b px-2 py-1 text-xs" open>
+            <summary className="cursor-pointer py-1 font-medium">{t("proCatalog.maps", { defaultValue: "Map Views" })}</summary>
+            <div className="space-y-1.5 pb-2 ps-3">
+              <label className="flex items-center justify-between gap-2">
+                {t("proCatalog.grid", { defaultValue: "Workspace layout" })}
+                <select className="min-w-0 border bg-background px-1 py-1" value={gridKey} onChange={(event) => { const [rows, cols] = event.target.value.split("x").map(Number); setMapGrid(rows, cols); }}>
+                  {[...new Set([...gridPresets, gridKey])].map((key) => <option key={key} value={key}>{key === "1x1" ? t("toolbar.item.splitViewSingle") : key.replace("x", " × ")}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={mapLayout.syncView} disabled={mapLayout.rows * mapLayout.cols <= 1} onChange={(event) => setSyncView(event.target.checked)} />{t("proCatalog.sync", { defaultValue: "Synchronize map views" })}</label>
+              <label className="flex items-center gap-2"><span className="shrink-0">{t("proCatalog.primary", { defaultValue: "Primary" })}</span><Input className="h-7 min-w-0 text-xs" value={primaryMapLabel} placeholder={t("mapGrid.labelPlaceholder")} onChange={(event) => setPrimaryMapLabel(event.target.value)} /></label>
+              {secondaryMapViews.map((pane, index) => (
+                <label key={pane.id} className="flex items-center gap-2"><span className="shrink-0">{t("proCatalog.mapNumber", { defaultValue: "Map {{number}}", number: index + 2 })}</span><Input className="h-7 min-w-0 text-xs" value={pane.label ?? ""} placeholder={t("mapGrid.labelPlaceholder")} onChange={(event) => setSecondaryMapLabel(pane.id, event.target.value)} /></label>
+              ))}
+            </div>
+          </details>
+        )}
         {hasContent ? (
           <ul
             ref={treeRef}
