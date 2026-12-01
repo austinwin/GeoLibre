@@ -42,6 +42,7 @@ import { isTauri } from "../../lib/tauri-io";
 import { MENU_MANAGED_PLUGIN_IDS, isMenuVisible, isPluginVisible } from "../../lib/ui-profile";
 import { SettingsDialog } from "./SettingsDialog";
 import { ProRibbon } from "./ProRibbon";
+import { useProRibbonCommands } from "./useProRibbonCommands";
 import type { MobileNavTabId } from "./mobile/MobileBottomNav";
 import { MobileToolbarChrome } from "./mobile/MobileToolbarChrome";
 import { AddDataMenu } from "./toolbar/AddDataMenu";
@@ -258,6 +259,9 @@ export function TopToolbar({
     ...dialogs,
   });
   const [processingMenuOpen, setProcessingMenuOpen] = useState(false);
+  const [legacyMenusVisible, setLegacyMenusVisible] = useState(false);
+  const useProfessionalRibbon = !viewer && !compact && showLabels && !mobileShell;
+  const proCommands = useProRibbonCommands(mapControllerRef, useProfessionalRibbon);
   // The palette lists what the menus would show under the active UI profile and
   // platform, plus one entry per processing tool (loaded when either searchable
   // surface first opens).
@@ -366,6 +370,15 @@ export function TopToolbar({
   // The header's key handler only routes arrow keys between the menu buttons inside.
   return (
     <>
+      {useProfessionalRibbon ? (
+        <ProRibbon
+          commands={[...paletteCommands.commands, ...proCommands]}
+          title={showProjectInfo ? `${projectName.trim() || appTitle} — ${appTitle}` : appTitle}
+          menusVisible={legacyMenusVisible}
+          onToggleMenus={() => setLegacyMenusVisible((visible) => !visible)}
+          onSearch={() => dialogs.setCommandPaletteOpen(true)}
+        />
+      ) : null}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <header
         onKeyDown={handleMenubarKeyDown}
@@ -374,6 +387,7 @@ export function TopToolbar({
           // instead of wrapping onto a second row (#871).
           "flex min-h-11 min-w-0 shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b bg-card py-1",
           compact ? "px-1.5" : "px-2",
+          useProfessionalRibbon && !legacyMenusVisible && "md:hidden",
         )}
       >
         <span className="me-1 flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary md:me-2">
@@ -638,12 +652,6 @@ export function TopToolbar({
           ) : null}
         </div>
       </header>
-      {!viewer && !compact && showLabels ? (
-        <ProRibbon
-          commands={paletteCommands.commands}
-          onSearch={() => dialogs.setCommandPaletteOpen(true)}
-        />
-      ) : null}
       {sharedDialogs}
     </>
   );

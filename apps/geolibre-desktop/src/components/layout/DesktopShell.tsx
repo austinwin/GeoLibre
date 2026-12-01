@@ -217,8 +217,11 @@ export function DesktopShell({
   const layerCount = useAppStore((s) => s.layers.length);
   // Register the Browser as a movable/dockable right panel; its body is portaled
   // into a dedicated content host (below) that the dock slots adopt.
-  useRegisterBrowserPanel();
   useRegisterCommentsPanel();
+  useRegisterBrowserPanel(
+    !layoutOptions.viewer && !layoutOptions.compact && !layoutOptions.panelsHidden &&
+      !layoutOptions.panelsCollapsed && !getIsMobileViewport(),
+  );
   useRegisterObiaPanel();
   // One shared project-file-actions instance for both the toolbar and the
   // Browser panel, so their "open recent" calls coordinate their aborts (two
@@ -583,7 +586,7 @@ export function DesktopShell({
                   pluginWidth={pluginPanelWidth}
                   onPluginWidthChange={setPluginPanelWidth}
                   builtinVisible={layoutOptions.layerPanelVisible}
-                  builtinTitle={t("sharedRail.layers")}
+                  builtinTitle={t("proRibbon.contents", { defaultValue: "Contents" })}
                   builtinIcon={<Layers className="h-4 w-4" />}
                   // The Browser docks here on by default but must not bury Layers:
                   // start with Layers expanded and Browser a collapsed rail entry.

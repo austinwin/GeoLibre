@@ -178,7 +178,7 @@ export function LayerPanelHeader({
   // can be resized down to MIN_SIDE_PANEL_WIDTH (usePanelResize.ts).
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2 border-b px-3 py-1.5">
-      <span className="text-sm font-semibold">{t("sharedRail.layers")}</span>
+      <span className="text-sm font-semibold">{t("proRibbon.contents", { defaultValue: "Contents" })}</span>
       <div className="ms-auto flex flex-wrap items-center justify-end">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

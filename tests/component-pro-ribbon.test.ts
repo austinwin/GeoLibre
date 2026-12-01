@@ -1,0 +1,57 @@
+import { fireEvent, render, screen, useAppStore } from "./helpers/dom";
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { createElement } from "react";
+import { renderHook } from "@testing-library/react";
+import type { Command } from "../apps/geolibre-desktop/src/lib/commands";
+
+const { ProRibbon } = await import("../apps/geolibre-desktop/src/components/layout/ProRibbon");
+const { useProRibbonCommands } = await import("../apps/geolibre-desktop/src/components/layout/useProRibbonCommands");
+
+it("switches ribbon groups, runs enabled commands and preserves disabled commands", () => {
+  let calls = 0;
+  let search = 0;
+  let menus = 0;
+  const commands: Command[] = [
+    { id: "view.zoom-in", title: "Zoom In", group: "Navigate", run: () => { calls++; } },
+    { id: "proc.vector.buffer", title: "Buffer", group: "Geoprocessing", run: () => { calls++; } },
+    { id: "proc.vector.intersection", title: "Intersect", group: "Geoprocessing", disabledReason: "Needs data", run: () => { calls++; } },
+  ];
+  const view = render(createElement(ProRibbon, {
+    commands,
+    title: "Test project",
+    menusVisible: false,
+    onToggleMenus: () => { menus++; },
+    onSearch: () => { search++; },
+  }));
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Zoom In" }));
+    assert.equal(calls, 1);
+    fireEvent.click(screen.getByRole("button", { name: "Analysis" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buffer" }));
+    assert.equal(calls, 2);
+    assert.equal((screen.getByRole("button", { name: "Intersect" }) as HTMLButtonElement).disabled, true);
+    fireEvent.click(screen.getByRole("button", { name: "Find tools" }));
+    fireEvent.click(screen.getByRole("button", { name: "All menus" }));
+    assert.equal(search, 1);
+    assert.equal(menus, 1);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse ribbon" }));
+    assert.equal(screen.queryByRole("button", { name: "Buffer" }), null);
+  } finally {
+    view.unmount();
+  }
+});
+
+it("omits professional ribbon actions outside the authoring layout and disables empty selections", () => {
+  useAppStore.getState().newProject({ name: "Ribbon test" });
+  const hook = renderHook(({ enabled }) => useProRibbonCommands({ current: null }, enabled), { initialProps: { enabled: false } });
+  try {
+    assert.deepEqual(hook.result.current, []);
+    hook.rerender({ enabled: true });
+    const select = hook.result.current.find((command) => command.id === "pro.select-attributes");
+    assert.ok(select?.disabledReason);
+    assert.ok(hook.result.current.some((command) => command.id === "pro.catalog"));
+  } finally {
+    hook.unmount();
+  }
+});

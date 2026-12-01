@@ -1,4 +1,5 @@
-import { ChevronDown, ChevronUp, Search, Wrench } from "lucide-react";
+import { ChevronDown, ChevronUp, Menu, Search, Wrench } from "lucide-react";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Command } from "../../lib/commands";
@@ -11,9 +12,10 @@ const tabs: readonly RibbonTab[] = [
   {
     label: "Map",
     groups: [
-      { label: "Navigate", ids: ["view.zoom-in", "view.zoom-out", "view.previous", "view.next", "view.reset-north", "view.set-view"] },
-      { label: "Layer", ids: ["add.vector", "add.raster", "add.geoparquet", "add.duckdb"] },
-      { label: "Inquiry", ids: ["control.search", "control.measure", "control.bookmark"] },
+      { label: "Navigate", ids: ["pro.explore", "view.zoom-in", "view.zoom-out", "view.previous", "view.next", "control.bookmark"] },
+      { label: "Layer", ids: ["plugin.maplibre-gl-basemap-control", "add.vector", "add.raster", "pro.catalog"] },
+      { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection", "pro.zoom-selection"] },
+      { label: "Inquiry", ids: ["control.measure", "control.search"] },
     ],
   },
   {
@@ -34,7 +36,7 @@ const tabs: readonly RibbonTab[] = [
   {
     label: "Analysis",
     groups: [
-      { label: "Geoprocessing", ids: ["proc.whitebox", "proc.vector.buffer", "proc.vector.clip", "proc.vector.dissolve", "proc.vector.intersect", "proc.vector.spatial-join"] },
+      { label: "Geoprocessing", ids: ["proc.whitebox", "proc.vector.buffer", "proc.vector.clip", "proc.vector.dissolve", "proc.vector.intersection", "proc.vector.spatial-join"] },
       { label: "Workflows", ids: ["proc.modelBuilder", "proc.batchTools", "proc.sql", "proc.python"] },
       { label: "Analysis", ids: ["proc.geocode", "proc.lineOfSight", "proc.assistant"] },
     ],
@@ -43,13 +45,15 @@ const tabs: readonly RibbonTab[] = [
     label: "View",
     groups: [
       { label: "Map navigation", ids: ["view.reset-north", "view.reset-pitch", "view.set-view", "view.previous", "view.next"] },
-      { label: "Display", ids: ["control.legend", "control.minimap", "control.view-state", "view.theme"] },
+      { label: "Windows", ids: ["pro.catalog", "settings.style-manager", "control.legend", "control.minimap"] },
+      { label: "Display", ids: ["control.view-state", "view.theme"] },
     ],
   },
   {
     label: "Edit",
     groups: [
-      { label: "Manage edits", ids: ["project.save-layer-edits", "settings.style-manager"] },
+      { label: "Manage edits", ids: ["pro.undo", "pro.redo", "project.save-layer-edits"] },
+      { label: "Features", ids: ["plugin.maplibre-gl-geo-editor", "pro.select-attributes", "pro.select-location", "pro.clear-selection"] },
       { label: "Field work", ids: ["control.field-collection", "control.gps-tracking"] },
     ],
   },
@@ -65,18 +69,22 @@ const tabs: readonly RibbonTab[] = [
 interface ProRibbonProps {
   commands: readonly Command[];
   onSearch: () => void;
+  title: ReactNode;
+  menusVisible: boolean;
+  onToggleMenus: () => void;
 }
 
 /** A desktop ribbon over the same commands used by the palette and shortcuts.
  * Unavailable commands are omitted; disabled commands retain their reason.
  * The original menu bar remains available for commands not promoted here.
  */
-export function ProRibbon({ commands, onSearch }: ProRibbonProps) {
+export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMenus }: ProRibbonProps) {
   const { t } = useTranslation();
   const [active, setActive] = useState("Map");
   const [collapsed, setCollapsed] = useState(false);
   const commandById = new Map(commands.map((command) => [command.id, command]));
-  const visibleTabs = tabs.filter((tab) =>
+  const orderedTabs = [...tabs].sort((a, b) => Number(b.label === "Project") - Number(a.label === "Project"));
+  const visibleTabs = orderedTabs.filter((tab) =>
     tab.groups.some((group) => group.ids.some((id) => commandById.has(id))),
   );
   const selected = visibleTabs.find((tab) => tab.label === active) ?? visibleTabs[0];
@@ -84,6 +92,23 @@ export function ProRibbon({ commands, onSearch }: ProRibbonProps) {
 
   return (
     <section className="hidden shrink-0 border-b bg-card md:block" aria-label={t("proRibbon.label", { defaultValue: "Workspace ribbon" })}>
+      <div className="flex h-8 min-w-0 items-center gap-1 border-b bg-muted/40 px-2">
+        {["project.new", "project.open-file", "project.save", "pro.undo", "pro.redo"].map((id) => {
+          const command = commandById.get(id);
+          if (!command) return null;
+          const Icon = command.icon ?? Wrench;
+          return (
+            <button key={id} type="button" title={command.disabledReason ?? command.title} aria-label={command.title} disabled={Boolean(command.disabledReason)} onClick={command.run} className="flex h-6 w-7 shrink-0 items-center justify-center rounded-sm hover:bg-accent focus-visible:outline focus-visible:outline-primary disabled:opacity-40">
+              <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
+            </button>
+          );
+        })}
+        <div className="min-w-0 flex-1 truncate px-3 text-center text-xs font-medium">{title}</div>
+        <button type="button" className="flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 text-xs hover:bg-accent focus-visible:outline focus-visible:outline-primary" aria-expanded={menusVisible} onClick={onToggleMenus}>
+          <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("proRibbon.menus", { defaultValue: "All menus" })}
+        </button>
+      </div>
       <div className="flex min-w-0 items-center border-b bg-muted/30">
         <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="group" aria-label={t("proRibbon.tabs", { defaultValue: "Ribbon tabs" })}>
           {visibleTabs.map((tab) => (
@@ -139,9 +164,9 @@ export function ProRibbon({ commands, onSearch }: ProRibbonProps) {
                         disabled={Boolean(command.disabledReason)}
                         title={command.disabledReason ?? command.title}
                         onClick={() => command.run()}
-                        className="flex min-h-14 w-[78px] shrink-0 flex-col items-center justify-start gap-1 rounded-sm px-1 py-1.5 text-center text-[11px] leading-tight text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex min-h-[68px] w-[72px] shrink-0 flex-col items-center justify-start gap-1 rounded-sm border border-transparent px-1 py-1.5 text-center text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                        <Icon className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
                         <span className="line-clamp-2">{command.title}</span>
                       </button>
                     );

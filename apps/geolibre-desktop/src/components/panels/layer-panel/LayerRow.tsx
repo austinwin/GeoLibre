@@ -45,6 +45,8 @@ import {
   Palette,
   PencilRuler,
   ShieldCheck,
+  Square,
+  SquareCheck,
   Trash2,
   ZoomIn,
 } from "lucide-react";
@@ -299,12 +301,12 @@ export function LayerRow({
       data-testid="layer-row"
       data-layer-name={layer.name}
       data-layer-id={layer.id}
-      className={`relative min-w-0 max-w-full rounded-md border transition-colors ${
+      className={`relative min-w-0 max-w-full rounded-sm border transition-colors ${
         showDetails ? "p-2" : "px-2 py-0.5"
       } ${
         selected
           ? "border-primary bg-primary/5"
-          : "border-border bg-background hover:border-muted-foreground/40 hover:bg-muted/20"
+          : "border-transparent bg-background hover:bg-muted/40"
       } ${dragged ? "opacity-50" : ""} ${
         // Nested rows get a calculated inline width below so
         // their indentation cannot overflow the panel.
@@ -372,16 +374,19 @@ export function LayerRow({
           // and not only a sighted hover.
           title={layerEditable ? visibilityToggleLabel : readOnlyHint}
           aria-label={visibilityToggleLabel}
+          aria-pressed={layer.visible}
           onClick={(e) => {
             e.stopPropagation();
             if (!layerEditable) return;
             setLayerVisibility(layer.id, !layer.visible);
           }}
         >
-          {layer.visible ? (
-            <Eye className={`h-3.5 w-3.5 ${groupHidden ? "text-muted-foreground" : ""}`} />
+          {touchUi ? (
+            layer.visible ? <Eye className={`h-3.5 w-3.5 ${groupHidden ? "text-muted-foreground" : ""}`} /> : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+          ) : layer.visible ? (
+            <SquareCheck className={`h-3.5 w-3.5 ${groupHidden ? "text-muted-foreground" : "text-primary"}`} />
           ) : (
-            <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+            <Square className="h-3.5 w-3.5 text-muted-foreground" />
           )}
         </button>
         <LayerSwatchIcon layer={layer} />
