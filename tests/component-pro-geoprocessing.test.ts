@@ -10,11 +10,15 @@ it("reveals tools beyond the initial page and keeps recent launches", () => {
   const view = render(createElement(ProGeoprocessingPane, { commands }));
   try {
     fireEvent.click(screen.getByRole("button", { name: "Toolboxes" }));
-    assert.equal(screen.queryByRole("button", { name: /Tool 124/ }), null);
+    assert.equal(screen.queryByRole("button", { name: /^Tool 124 Test$/ }), null);
     fireEvent.click(screen.getByRole("button", { name: "Show more tools" }));
-    fireEvent.click(screen.getByRole("button", { name: /Tool 124/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Tool 124 Test$/ }));
     assert.equal(runs, 1);
+    fireEvent.click(screen.getByRole("button", { name: "Add Tool 124 to favorites" }));
+    fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
+    assert.ok(screen.getByRole("button", { name: /^Tool 124 Test$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Tool 124 from favorites" }));
     fireEvent.click(screen.getByRole("button", { name: "Recent" }));
-    assert.ok(screen.getByRole("button", { name: /Tool 124/ }));
+    assert.ok(screen.getByRole("button", { name: /^Tool 124 Test$/ }));
   } finally { view.unmount(); }
 });

@@ -1,3 +1,4 @@
+import { DISTANCE_UNIT_OPTIONS, isDistanceUnit } from "@geolibre/processing";
 import {
   ARCGIS_PROJECTION_PRESETS,
   DEFAULT_PROJECT_PREFERENCES,
@@ -400,6 +401,15 @@ export function MapSection({ mapControllerRef, liveProjection }: MapSectionProps
           <option value="nautical">{t("settings.map.scaleUnitNautical")}</option>
         </Select>
         <p className="text-xs text-muted-foreground">{t("settings.map.scaleUnitHint")}</p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="settings-processing-distance-unit">{t("settings.map.processingDistanceUnit", { defaultValue: "Geoprocessing distance unit" })}</Label>
+        <Select id="settings-processing-distance-unit" value={draftPreferences.map.processingDistanceUnit ?? ""}
+          onChange={event => updateMapPreferences({ processingDistanceUnit: isDistanceUnit(event.target.value) ? event.target.value : undefined })}>
+          <option value="">{t("settings.map.processingDistanceToolDefault", { defaultValue: "Use tool defaults" })}</option>
+          {DISTANCE_UNIT_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </Select>
+        <p className="text-xs text-muted-foreground">{t("settings.map.processingDistanceUnitHint", { defaultValue: "Defaults for new supported processing forms. Existing history runs retain their saved units." })}</p>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="settings-map-crs">{t("settings.map.mapCrs")}</Label>

@@ -1,3 +1,4 @@
+import { preferredDistanceDefaults } from "@geolibre/processing";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
 import { shouldZoomToNewLayers, useAppStore, useLayersWhen } from "@geolibre/core";
 import { detectGeometryProfile, type MapEngine } from "@geolibre/map";
@@ -85,6 +86,7 @@ export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDia
   const addGeoJsonLayer = useAppStore((s) => s.addGeoJsonLayer);
   const rerun = useAppStore((s) => s.ui.processingRerun);
   const setProcessingRerun = useAppStore((s) => s.setProcessingRerun);
+  const preferredUnit = useAppStore((s) => s.preferences.map.processingDistanceUnit);
 
   const open = openTool !== null;
   const [selectedId, setSelectedId] = useState<string>(openTool ?? VECTOR_TOOLS[0].id);
@@ -118,7 +120,7 @@ export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDia
     for (const param of tool.parameters) {
       if (param.default !== undefined) defaults[param.id] = param.default;
     }
-    setParams(defaults);
+    setParams(preferredDistanceDefaults(tool.id, tool.parameters, defaults, preferredUnit));
     setLog([]);
     // Pick the engine that can actually run this tool: sidecar-only tools (e.g.
     // Reproject, whose client run just defers) default to "sidecar" so Run
@@ -129,7 +131,7 @@ export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDia
     // (the same Python, in-browser) instead.
     if (tool.requiresSidecar) setEngine(IS_MAS_BUILD ? "pyodide" : "sidecar");
     else if (!tool.supportsSidecar) setEngine("client");
-  }, [tool]);
+  }, [tool, preferredUnit]);
 
   // Pre-fill from a pending History re-run once the requested tool is selected.
   // Declared after the defaults-reset effect above so the recorded parameters

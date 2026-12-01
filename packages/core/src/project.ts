@@ -1574,6 +1574,7 @@ function normalizeProjectPreferences(preferences: unknown): ProjectPreferences {
 
   const candidate = preferences as Partial<ProjectPreferences>;
   const map = candidate.map ?? {};
+  const processingDistanceUnit = (map as Partial<ProjectPreferences["map"]>).processingDistanceUnit;
   // Every MapPreferences field is normalized explicitly below, so the map
   // object is not spread in: that would forward unknown keys from a
   // hand-edited project file straight into app state.
@@ -1612,6 +1613,9 @@ function normalizeProjectPreferences(preferences: unknown): ProjectPreferences {
       // Coerce unknown/missing bodies to Earth so measurements never break.
       ellipsoidId: getEllipsoid((map as Partial<ProjectPreferences["map"]>).ellipsoidId).id,
       scaleUnit: normalizeScaleUnit((map as Partial<ProjectPreferences["map"]>).scaleUnit),
+      ...(typeof processingDistanceUnit === "string" &&
+        ["kilometers", "meters", "miles", "feet", "us_survey_feet", "yards", "centimeters", "millimeters", "nautical_miles"].includes(processingDistanceUnit)
+        ? { processingDistanceUnit } : {}),
       // Absent in every project written before #1813, and the default is off,
       // so an older project opens without the elevation lookup enabled.
       showPointerElevation: normalizeBoolean(

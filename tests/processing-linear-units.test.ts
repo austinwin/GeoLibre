@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { convertDistance, convertArea, convertVolume, DISTANCE_UNIT_OPTIONS, isDistanceUnit } from "../packages/processing/src/linear-units";
+import { convertDistance, convertArea, convertVolume, preferredDistanceDefaults, DISTANCE_UNIT_OPTIONS, isDistanceUnit } from "../packages/processing/src/linear-units";
 import { formatCutFillSummary } from "../packages/processing/src/raster-volume";
 import { bufferTool, simplifyTool } from "../packages/processing/src/vector-tools-geoprocessing";
 import { pointsAlongGeometryTool } from "../packages/processing/src/vector-tools-geometry";
@@ -21,6 +21,14 @@ describe("processing distance units", () => {
     assert.ok(Math.abs(convertVolume(1, "yards", "meters") - 0.764554857984) < 1e-10);
     assert.ok(convertArea(1, "us_survey_feet", "meters") > convertArea(1, "feet", "meters"));
     assert.ok(convertVolume(1, "us_survey_feet", "meters") > convertVolume(1, "feet", "meters"));
+  });
+  it("applies project units to new physical defaults without reinterpreting the magnitude", () => {
+    const original = {distance:1,units:"kilometers"};
+    const next = preferredDistanceDefaults("buffer", bufferTool.parameters, original, "feet");
+    assert.equal(next.units, "feet");
+    assert.ok(Math.abs(Number(next.distance)*0.3048-1000)<1e-9);
+    assert.deepEqual(original, {distance:1,units:"kilometers"});
+    assert.deepEqual(preferredDistanceDefaults("buffer", bufferTool.parameters, original, undefined), original);
   });
   const layer: GeoLibreLayer = {
     id: "line", name: "line", type: "geojson", source: {type: "geojson"},

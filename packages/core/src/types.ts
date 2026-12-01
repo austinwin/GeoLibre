@@ -1897,6 +1897,8 @@ export interface MapPreferences {
    * `"imperial"` for feet/miles or `"nautical"` for nautical miles.
    */
   scaleUnit: MapScaleUnit;
+  /** Preferred unit for new supported geoprocessing forms; omitted = registry defaults. */
+  processingDistanceUnit?: "kilometers" | "meters" | "miles" | "feet" | "us_survey_feet" | "yards" | "centimeters" | "millimeters" | "nautical_miles";
   /**
    * Whether the status bar resolves and shows the ground elevation under the
    * pointer (issue #1813). **Defaults to `false`**: with 3D terrain off the

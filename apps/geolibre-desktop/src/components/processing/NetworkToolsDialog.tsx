@@ -1,3 +1,4 @@
+import { preferredDistanceDefaults } from "@geolibre/processing";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
 import {
   shouldZoomToNewLayers,
@@ -64,6 +65,7 @@ export function NetworkToolsDialog({ mapControllerRef }: NetworkToolsDialogProps
   const setLayerStyle = useAppStore((s) => s.setLayerStyle);
   const rerun = useAppStore((s) => s.ui.processingRerun);
   const setProcessingRerun = useAppStore((s) => s.setProcessingRerun);
+  const preferredUnit = useAppStore((s) => s.preferences.map.processingDistanceUnit);
 
   const open = openTool !== null;
   const [selectedId, setSelectedId] = useState<string>(openTool ?? NETWORK_TOOLS[0].id);
@@ -94,9 +96,9 @@ export function NetworkToolsDialog({ mapControllerRef }: NetworkToolsDialogProps
       if (param.id === "endpoint") defaults[param.id] = getRoutingConfig().endpoint;
       else if (param.default !== undefined) defaults[param.id] = param.default;
     }
-    setParams(defaults);
+    setParams(preferredDistanceDefaults(tool.id, tool.parameters, defaults, preferredUnit));
     setLog([]);
-  }, [tool]);
+  }, [tool, preferredUnit]);
 
   // Pre-fill from a pending History re-run once the requested tool is selected.
   // Declared after the defaults-reset effect above so the recorded parameters
