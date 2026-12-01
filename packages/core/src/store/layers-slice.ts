@@ -334,6 +334,7 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
           : s.selectedLayerId,
       selectedFeatureId: s.selectedLayerId === id ? null : s.selectedFeatureId,
       selectedFeatureIds: s.selectedLayerId === id ? [] : s.selectedFeatureIds,
+      attributeTableSessions: Object.fromEntries(Object.entries(s.attributeTableSessions).filter(([key]) => key !== id)),
       ...identifyStateWithoutLayers(s, new Set([id])),
       comparePin: comparePinWithoutLayers(s, new Set([id])),
       ui: {

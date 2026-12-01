@@ -1,4 +1,5 @@
-import { activateLayerPreservingSelection } from "../../lib/selection-actions";
+import { openLayerAttributeTable } from "../../lib/selection-actions";
+import { useTableDocumentState } from "./attribute-table/useTableDocumentState";
 import {
   canOpenLayerAttributeTable,
   canEditAttributeValues,
@@ -239,7 +240,7 @@ export function AttributeTable({
     setTableTabs({generation: projectGeneration, ids});
     if (id === selectedLayerId) {
       const next = ids.at(-1);
-      if (next) activateLayerPreservingSelection(next);
+      if (next) openLayerAttributeTable(next);
       else setAttributeTableOpen(false);
     }
   };
@@ -247,20 +248,21 @@ export function AttributeTable({
   const updateLayer = useAppStore((s) => s.updateLayer);
   const zoomToSelectedFeature = useAppStore((s) => s.ui.zoomToSelectedFeature);
   const setZoomToSelectedFeature = useAppStore((s) => s.setZoomToSelectedFeature);
-  const [sortSpecs, setSortSpecs] = useState<SortSpec[]>([
+  const tableDocumentKey = `${projectGeneration}:${selectedLayerId ?? ""}`;
+  const [sortSpecs, setSortSpecs] = useTableDocumentState<SortSpec[]>(tableDocumentKey, [
     { key: "__featureId", direction: "asc" },
   ]);
   const sort = sortSpecs[0] ?? {
     key: "__featureId" as SortKey,
     direction: "asc" as SortDirection,
   };
-  const [columnFilters, setColumnFilters] = useState<Record<string, ColumnFilterSpec>>({});
+  const [columnFilters, setColumnFilters] = useTableDocumentState<Record<string, ColumnFilterSpec>>(tableDocumentKey, {});
   const [columnFilterBarOpen, setColumnFilterBarOpen] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const [columnWidths, setColumnWidths] = useState<ColumnWidths>({});
+  const [columnWidths, setColumnWidths] = useTableDocumentState<ColumnWidths>(tableDocumentKey, {});
   // "all" shows every feature; "selected" restricts the table to the current
   // multi-selection (the Show All / Show Selected dropdown).
-  const [featureView, setFeatureView] = useState<"all" | "selected">("all");
+  const [featureView, setFeatureView] = useTableDocumentState<"all" | "selected">(tableDocumentKey, "all");
   const [tableHeight, setTableHeight] = useState(DEFAULT_TABLE_HEIGHT);
   // Collapsed shows only the toolbar header, hiding the table body, while the
   // panel stays open. Distinct from closing the panel entirely (the X button).
@@ -644,7 +646,6 @@ export function AttributeTable({
     setCalcExpression("");
     setCalcError(null);
     setCalcSelectedOnly(false);
-    setColumnFilters({});
     setBulkEditOpen(false);
   }, [selectedLayerId, hasLayer, isGeometryEditing]);
 
@@ -666,7 +667,7 @@ export function AttributeTable({
   // switching layers).
   useEffect(() => {
     if (selectedFeatureIds.length === 0) setFeatureView("all");
-  }, [selectedFeatureIds.length]);
+  }, [selectedFeatureIds.length, tableDocumentKey]);
 
   // O(1) lookups for the multi-selection while rendering thousands of rows.
   const selectedIdSet = useMemo(() => new Set(selectedFeatureIds), [selectedFeatureIds]);
@@ -1298,7 +1299,7 @@ export function AttributeTable({
           if (!tabLayer || !canOpenLayerAttributeTable(tabLayer)) return null;
           const active = id === selectedLayerId;
           return <div key={id} className={`flex shrink-0 items-center border-b-2 ${active ? "border-b-primary bg-card" : "border-transparent hover:bg-accent"}`}>
-            <button type="button" aria-pressed={active} className="flex h-7 max-w-48 items-center gap-1 px-2 text-xs" onClick={() => activateLayerPreservingSelection(id)}><TableProperties className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{tabLayer.name}</span></button>
+            <button type="button" aria-pressed={active} className="flex h-7 max-w-48 items-center gap-1 px-2 text-xs" onClick={() => openLayerAttributeTable(id)}><TableProperties className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{tabLayer.name}</span></button>
             <button type="button" className="px-1 hover:bg-accent" aria-label={t("proTable.closeTab", { defaultValue: "Close {{name}} table", name: tabLayer.name })} onClick={() => closeTableTab(id)}><X className="h-3 w-3" /></button>
           </div>;
         })}

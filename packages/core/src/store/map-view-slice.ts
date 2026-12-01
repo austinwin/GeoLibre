@@ -334,9 +334,24 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
     const target = collection.documents.find((doc) => doc.id === id);
     if (!target) return s;
     const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
+    const background = target.background;
+    const priorAnswer = background ? s.regionalBasemapAnswers[background.styleUrl] : undefined;
+    const gated = background ? gateRegionalBasemap(background.styleUrl, s.regionalBasemapPolicy, DEFAULT_BASEMAP, priorAnswer === true) : undefined;
+    const hold = gated?.held && !(gated.held === "prompt" && priorAnswer === false) ? gated.held : undefined;
     return {
       metadata: writeNamedMapViews(s.metadata, { activeId: id, documents }),
       mapView: target.view,
+      ...(background && gated ? {
+        basemapStyleUrl: gated.styleUrl, basemapVisible: background.visible,
+        basemapOpacity: background.opacity, blankBackgroundColor: background.color,
+        basemapChoiceGeneration: s.basemapChoiceGeneration + 1,
+        regionalBasemapHold: hold ? {styleUrl:background.styleUrl,reason:hold} : null,
+        preferences: { ...preferencesForBasemap(s), map: { ...preferencesForBasemap(s).map, mapCrs: background.mapCrs } },
+      } : {}),
+      selectedFeatureId: null,
+      selectedFeatureIds: [],
+      attributeFilter: "",
+      attributeTableSessions: {},
       layers: applyNamedPresentation(s.layers, target),
       layerGroups: applyNamedVisibility(s.layerGroups, target.groupVisibility),
       isDirty: true,

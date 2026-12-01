@@ -173,6 +173,9 @@ export interface SessionSlice {
   /** Live GPS fix for the status bar, or null while GPS tracking is off. */
   gpsStatus: GpsStatusFix | null;
   attributeFilter: string;
+  /** Session-only table state keyed by source layer; never serialized. */
+  attributeTableSessions: Record<string, {ids:string[];anchor:string|null;filter:string}>;
+  activateAttributeTableLayer: (id: string) => void;
 
   setPointerCoords: (coords: [number, number] | null) => void;
   setPointerElevation: (elevation: number | null) => void;
@@ -209,6 +212,7 @@ export const createSessionSlice: SliceCreator<SessionSlice> = (set) => ({
   cameraAltitude: null,
   gpsStatus: null,
   attributeFilter: "",
+  attributeTableSessions: {},
 
   setPointerCoords: (coords) =>
     set(coords ? { pointerCoords: coords } : { pointerCoords: null, pointerElevation: null }),
@@ -222,6 +226,26 @@ export const createSessionSlice: SliceCreator<SessionSlice> = (set) => ({
       selectedFeatureId: null,
       selectedFeatureIds: [],
     }),
+  activateAttributeTableLayer: (id) => set(s => {
+    if (!s.layers.some(l => l.id === id)) return s;
+    if (s.selectedLayerId === id) return {ui:{...s.ui,attributeTableOpen:true}};
+    const sessions = {...s.attributeTableSessions};
+    if (s.selectedLayerId && s.ui.attributeTableOpen) sessions[s.selectedLayerId] = {
+      ids:s.selectedFeatureIds,anchor:s.selectedFeatureId,filter:s.attributeFilter,
+    };
+    const previous = Object.hasOwn(sessions,id) ? sessions[id] : undefined;
+    // Restore only IDs that still exist for loaded GeoJSON sources. Remote
+    // rows may have been refreshed, so do not restore stale remote selection.
+    const target = s.layers.find(l => l.id === id);
+    const wanted = new Set(previous?.ids ?? []);
+    const ids = target?.geojson && wanted.size ? target.geojson.features.flatMap((f,index) => { const key = String(f.id ?? index); return wanted.has(key) ? [key] : []; }) : [];
+    return {
+      selectedLayerId:id,selectedFeatureIds:ids,
+      selectedFeatureId:previous?.anchor != null && ids.includes(previous.anchor) ? previous.anchor : ids.at(-1) ?? null,
+      attributeFilter:previous?.filter ?? "",
+      attributeTableSessions:sessions,ui:{...s.ui,attributeTableOpen:true},
+    };
+  }),
   // `""` is a valid feature id; only `null` clears the selection.
   selectFeature: (id) =>
     set({ selectedFeatureId: id, selectedFeatureIds: id === null ? [] : [id] }),

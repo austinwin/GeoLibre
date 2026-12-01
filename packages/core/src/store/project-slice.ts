@@ -244,6 +244,7 @@ export const createProjectSlice: SliceCreator<ProjectSlice> = (set, get) => ({
       pointerElevation: null,
       cameraAltitude: null,
       attributeFilter: "",
+      attributeTableSessions: {},
       // Don't carry an active story presentation into a different project.
       ui: {
         ...s.ui,

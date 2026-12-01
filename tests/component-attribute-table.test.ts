@@ -872,3 +872,20 @@ it("retains open table tabs while switching active layers, and closes one withou
     assert.ok(useAppStore.getState().layers.some(layer=>layer.id==="valves"));
   } finally { view.unmount(); }
 });
+
+it("restores selection and search on explicit table document switches", () => {
+  const view=renderTable();
+  try {
+    act(()=>{
+      const state=useAppStore.getState();
+      useAppStore.setState({layers:[...state.layers,geojsonLayer({id:"valves",name:"Valves",geojson:cities})]});
+      state.selectFeatures(["1"],"1");
+      state.setAttributeFilter("Oslo");
+      state.activateAttributeTableLayer("valves");
+      state.setAttributeFilter("Bergen");
+      state.activateAttributeTableLayer("cities");
+    });
+    assert.deepEqual(useAppStore.getState().selectedFeatureIds,["1"]);
+    assert.equal(useAppStore.getState().attributeFilter,"Oslo");
+  } finally {view.unmount();}
+});

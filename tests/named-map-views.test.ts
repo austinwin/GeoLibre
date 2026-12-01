@@ -49,3 +49,22 @@ it("restores per-map layer order and opacity without copying source data or resu
   assert.equal(next[0].geojson,roads.geojson);
   assert.equal(applyNamedPresentation([valves],restored).length,1);
 });
+
+it("captures independent background and CRS while sharing feature sources", () => {
+  const state = useAppStore.getState();
+  state.newProject({name:"Independent map settings"});
+  try {
+    const original = useAppStore.getState();
+    state.setBasemapOpacity(0.3);
+    state.setPreferences({...original.preferences,map:{...original.preferences.map,mapCrs:"EPSG:2278"}});
+    state.createNamedMapView("Detail");
+    const collection = readNamedMapViews(useAppStore.getState().metadata);
+    state.setBasemapOpacity(0.9);
+    state.setPreferences({...original.preferences,map:{...original.preferences.map,mapCrs:"EPSG:3857"}});
+    state.activateNamedMapView(collection.documents[0].id);
+    assert.equal(useAppStore.getState().basemapOpacity,0.3);
+    assert.equal(useAppStore.getState().preferences.map.mapCrs,"EPSG:2278");
+    state.activateNamedMapView(collection.documents[1].id);
+    assert.equal(useAppStore.getState().basemapOpacity,0.9);
+  } finally {state.newProject();}
+});

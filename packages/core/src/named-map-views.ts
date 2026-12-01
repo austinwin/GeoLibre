@@ -1,4 +1,5 @@
-import { normalizeMapViewState } from "./project";
+import { normalizeBlankBackgroundColor, normalizeMapViewState } from "./project";
+import { normalizeMapCrs } from "./map-crs";
 import { DEFAULT_LAYER_STYLE, type LayerStyle, type MapViewState } from "./types";
 
 /** Named camera/visibility workspaces share source layers and their data.
@@ -15,6 +16,7 @@ export interface NamedMapView {
   layerOrder?: string[];
   layerOpacity?: Record<string, number>;
   layerStyles?: Record<string, LayerStyle>;
+  background?: { styleUrl: string; visible: boolean; opacity: number; color: string | null; mapCrs?: string };
 }
 export interface NamedMapViews {
   activeId: string | null;
@@ -38,6 +40,12 @@ function styleMap(raw: unknown): Record<string, LayerStyle> {
 function layerOrder(raw: unknown): string[] {
   return Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === "string" && id.length <= 256))] : [];
 }
+function readBackground(raw: unknown): NamedMapView["background"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const b = raw as Record<string, unknown>;
+  if (typeof b.styleUrl !== "string" || !b.styleUrl || b.styleUrl.length > 8192) return undefined;
+  return { styleUrl: b.styleUrl, visible: b.visible !== false, opacity: typeof b.opacity === "number" && Number.isFinite(b.opacity) ? Math.max(0, Math.min(1,b.opacity)) : 1, color: normalizeBlankBackgroundColor(b.color), mapCrs: normalizeMapCrs(b.mapCrs) };
+}
 export function readNamedMapViews(metadata: Record<string, unknown>): NamedMapViews {
   const raw = metadata[NAMED_MAP_VIEWS_KEY];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { activeId: null, documents: [] };
@@ -50,7 +58,7 @@ export function readNamedMapViews(metadata: Record<string, unknown>): NamedMapVi
       const row = item as Record<string, unknown>;
       if (typeof row.id !== "string" || !row.id || row.id.length > 128 || ids.has(row.id) || typeof row.name !== "string" || !row.name.trim()) continue;
       ids.add(row.id);
-      documents.push({ id: row.id, name: row.name.trim().slice(0, 128), view: normalizeMapViewState(row.view), layerVisibility: visibilityMap(row.layerVisibility), groupVisibility: visibilityMap(row.groupVisibility), layerOrder: layerOrder(row.layerOrder), layerOpacity: opacityMap(row.layerOpacity), layerStyles: styleMap(row.layerStyles) });
+      documents.push({ id: row.id, name: row.name.trim().slice(0, 128), view: normalizeMapViewState(row.view), layerVisibility: visibilityMap(row.layerVisibility), groupVisibility: visibilityMap(row.groupVisibility), layerOrder: layerOrder(row.layerOrder), layerOpacity: opacityMap(row.layerOpacity), layerStyles: styleMap(row.layerStyles), background: readBackground(row.background) });
     }
   }
   return { activeId: typeof data.activeId === "string" && ids.has(data.activeId) ? data.activeId : null, documents };
@@ -59,8 +67,8 @@ export function writeNamedMapViews(metadata: Record<string, unknown>, collection
   return { ...metadata, [NAMED_MAP_VIEWS_KEY]: collection };
 }
 type VisibilityItem = { id: string; visible: boolean; opacity?: number; style?: LayerStyle };
-export function captureNamedMapView(id: string, name: string, state: { mapView: MapViewState; layers: readonly VisibilityItem[]; layerGroups: readonly VisibilityItem[] }): NamedMapView {
-  return { id, name, view: { ...state.mapView, center: [...state.mapView.center] }, layerVisibility: Object.fromEntries(state.layers.map((l) => [l.id, l.visible])), groupVisibility: Object.fromEntries(state.layerGroups.map((g) => [g.id, g.visible])), layerOrder: state.layers.map(l => l.id), layerOpacity: Object.fromEntries(state.layers.flatMap(l => typeof l.opacity === "number" ? [[l.id,l.opacity]] : [])), layerStyles: Object.fromEntries(state.layers.flatMap(l => l.style ? [[l.id,l.style]] : [])) };
+export function captureNamedMapView(id: string, name: string, state: { mapView: MapViewState; layers: readonly VisibilityItem[]; layerGroups: readonly VisibilityItem[]; basemapStyleUrl?: string; basemapVisible?: boolean; basemapOpacity?: number; blankBackgroundColor?: string | null; preferences?: {map:{mapCrs?:string}} }): NamedMapView {
+  return { id, name, view: { ...state.mapView, center: [...state.mapView.center] }, layerVisibility: Object.fromEntries(state.layers.map((l) => [l.id, l.visible])), groupVisibility: Object.fromEntries(state.layerGroups.map((g) => [g.id, g.visible])), layerOrder: state.layers.map(l => l.id), layerOpacity: Object.fromEntries(state.layers.flatMap(l => typeof l.opacity === "number" ? [[l.id,l.opacity]] : [])), layerStyles: Object.fromEntries(state.layers.flatMap(l => l.style ? [[l.id,l.style]] : [])), ...(state.basemapStyleUrl ? {background: {styleUrl:state.basemapStyleUrl,visible:state.basemapVisible !== false,opacity:state.basemapOpacity ?? 1,color:state.blankBackgroundColor ?? null,mapCrs:state.preferences?.map.mapCrs}} : {}) };
 }
 /** Missing entries represent layers added after the workspace was saved.
  * Do not hide those new layers or resurrect removed layers.

@@ -72,8 +72,7 @@ export function activateLayerPreservingSelection(layerId: string): void {
  * @param layerId - The layer whose attribute table to open.
  */
 export function openLayerAttributeTable(layerId: string): void {
-  activateLayerPreservingSelection(layerId);
-  useAppStore.getState().setAttributeTableOpen(true);
+  useAppStore.getState().activateAttributeTableLayer(layerId);
 }
 
 /**
