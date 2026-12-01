@@ -18,3 +18,7 @@ Reference: ArcGIS Pro professional desktop workflows, with independently authore
 | Deployment | Prior Vercel commit 2a71cb4 successful | Verify every new deployment and CI |
 
 Do not replace the existing renderer or geoprocessing engine solely to restyle the UI. Keep original icon artwork, accessibility, mobile/embed behavior, and existing access controls.
+
+## Labeling iteration
+
+Added live Labeling ribbon field, visibility, size, color and placement controls. MapLibre point labels now optionally try eight ranked anchors with configurable radial offset and collision clearance; regular line labels expose maximum glyph angle. Polygon interior placement remains separate. This is an incremental renderer enhancement, not a verified Maplex replacement. Remaining: label classes, obstacle weights, global optimization, conflict diagnostics, benchmark harness and reference screenshot comparison.

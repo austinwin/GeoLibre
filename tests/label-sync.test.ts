@@ -646,3 +646,18 @@ describe("label sync", () => {
     assert.deepEqual(label.layout["text-field"], ["get", "pop"]);
   });
 });
+
+it("uses ranked adaptive anchors, restores fixed offsets, and sets line curvature", () => {
+  const { map, layers } = makeMap();
+  syncLayer(map as never, labeledLayer({ enabled: true, field: "name", adaptivePlacement: true, anchor: "top-left", adaptiveOffset: 1.25, collisionPadding: 5 }));
+  const layout = () => layers.get(LABEL_ID)?.layout as Record<string, unknown>;
+  assert.equal((layout()["text-variable-anchor"] as string[])[0], "top-left");
+  assert.equal((layout()["text-variable-anchor"] as string[]).length, 8);
+  assert.equal(layout()["text-radial-offset"], 1.25);
+  assert.equal(layout()["text-padding"], 5);
+  syncLayer(map as never, labeledLayer({ enabled: true, field: "name", adaptivePlacement: false, offsetX: 2 }));
+  assert.equal(layout()["text-variable-anchor"], null);
+  assert.deepEqual(layout()["text-offset"], [2, 0]);
+  syncLayer(map as never, labeledLayer({ enabled: true, field: "name", placement: "line", maxLineAngle: 20 }, "line"));
+  assert.equal(layout()["text-max-angle"], 20);
+});

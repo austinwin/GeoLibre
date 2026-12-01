@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Command } from "../../lib/commands";
+import { ProLabelingControls } from "./ProLabelingControls";
 
 type RibbonGroup = { label: string; ids: readonly string[] };
 type RibbonTab = { label: string; contextual?: boolean; groups: readonly RibbonGroup[] };
@@ -191,6 +192,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
               </div>
             );
           })}
+          {selected.label === "Labeling" && <ProLabelingControls />}
         </div>
       ) : null}
     </section>

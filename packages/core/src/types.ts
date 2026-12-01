@@ -333,6 +333,14 @@ export interface LabelStyle {
    * e.g. `"top"` places the text above the point. Ignored for line placement.
    */
   anchor: LabelAnchor;
+  /** Try multiple ranked point label positions when the preferred position collides (MapLibre). */
+  adaptivePlacement?: boolean;
+  /** Distance from the anchor in ems when adaptive point placement is active. */
+  adaptiveOffset?: number;
+  /** Additional collision-box clearance in pixels. */
+  collisionPadding?: number;
+  /** Maximum angle between adjacent glyphs for curved line labels, in degrees. */
+  maxLineAngle?: number;
   /** Horizontal label offset in ems (MapLibre `text-offset` x). */
   offsetX: number;
   /** Vertical label offset in ems (MapLibre `text-offset` y; positive is down). */

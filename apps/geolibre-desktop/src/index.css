@@ -5339,3 +5339,9 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
   background-color: white;
   border-bottom-color: #0076bd;
 }
+
+.pro-labeling-group { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; min-width: 140px; padding: 3px 8px 0; border-inline-end: 1px solid hsl(var(--border)); }
+.pro-labeling-group label { display: grid; grid-template-columns: auto minmax(55px,1fr); align-items: center; gap: 5px; min-height: 21px; }
+.pro-labeling-group select, .pro-labeling-group input:not([type="checkbox"]) { max-width: 150px; min-width: 0; height: 22px; padding-inline: 3px; border: 1px solid hsl(var(--input)); background: hsl(var(--background)); font: inherit; }
+.pro-labeling-group input[type="color"] { width: 44px; }
+.pro-labeling-caption { border-top: 1px solid hsl(var(--border)); padding-top: 2px; font-size: 10px; text-align: center; color: hsl(var(--muted-foreground)); }

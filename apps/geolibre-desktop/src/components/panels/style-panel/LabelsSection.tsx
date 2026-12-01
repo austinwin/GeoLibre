@@ -200,6 +200,35 @@ export function LabelsSection({
               <p className="text-xs text-muted-foreground">{t("style.labels.onePerPolygonHint")}</p>
             </div>
           ) : null}
+          {!controlPainted && supportsPolygonAnchors && (
+            <fieldset className="rounded-sm border p-2 space-y-2">
+              <legend className="px-1 text-xs font-semibold">{t("proLabel.placement", { defaultValue: "Placement and conflict resolution" })}</legend>
+              {labels.placement === "point" && !hasPolygons && (
+                <>
+                  <label className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={labels.adaptivePlacement === true} onChange={(event) => updateLabels({ adaptivePlacement: event.target.checked })} />
+                    {t("proLabel.adaptive", { defaultValue: "Try alternate positions" })}
+                  </label>
+                  {labels.adaptivePlacement && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-muted-foreground">{t("proLabel.zones", { defaultValue: "Preferred zone (alternatives tried if blocked)" })}</p>
+                      <div className="mx-auto grid w-32 grid-cols-3 gap-1 rounded-full border bg-muted/30 p-3" role="group" aria-label={t("proLabel.zones", { defaultValue: "Preferred zone" })}>
+                        {(["bottom-right", "bottom", "bottom-left", "right", "center", "left", "top-right", "top", "top-left"] as const).map((anchor, index) => (
+                          <button key={anchor} type="button" disabled={anchor === "center"} aria-label={["Northwest", "North", "Northeast", "West", "Feature center", "East", "Southwest", "South", "Southeast"][index]} aria-pressed={anchor === labels.anchor} onClick={() => updateLabels({ anchor })} className="h-6 border bg-card text-[10px] hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/15 disabled:opacity-50">{anchor === "center" ? "•" : ["NW", "N", "NE", "W", "", "E", "SW", "S", "SE"][index]}</button>
+                        ))}
+                      </div>
+                    <NumericStyleInput id="adaptiveLabelOffset" label={t("proLabel.offset", { defaultValue: "Preferred offset (em)" })} min={0} max={10} step={0.25} value={labels.adaptiveOffset ?? 0.75} onChange={(adaptiveOffset) => updateLabels({ adaptiveOffset })} />
+                    </div>
+                  )}
+                </>
+              )}
+              <NumericStyleInput id="labelCollisionPadding" label={t("proLabel.padding", { defaultValue: "Collision clearance (px)" })} min={0} max={32} step={1} value={labels.collisionPadding ?? 2} onChange={(collisionPadding) => updateLabels({ collisionPadding })} />
+              {labels.placement === "line" && !labels.lineGap && (
+                <NumericStyleInput id="labelMaxLineAngle" label={t("proLabel.curve", { defaultValue: "Maximum glyph angle (degrees)" })} min={0} max={90} step={5} value={labels.maxLineAngle ?? 45} onChange={(maxLineAngle) => updateLabels({ maxLineAngle })} />
+              )}
+              {labels.lineGap && <p className="text-xs text-muted-foreground">{t("proLabel.gapHint", { defaultValue: "Line-gap labels use a separate placement routine." })}</p>}
+            </fieldset>
+          )}
           {labels.placement === "line" && !controlPainted ? (
             <div className="space-y-2">
               <label htmlFor="labelLineGap" className="flex items-center gap-2 text-sm font-medium">

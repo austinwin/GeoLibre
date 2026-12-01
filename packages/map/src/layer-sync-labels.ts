@@ -11,6 +11,7 @@ import {
   documentLocale,
 } from "@geolibre/core";
 import { DEDUPED_LABEL_PROPERTY, getDedupedLabelFeatures, parseLabelOverride } from "./label-style";
+import { adaptiveLabelLayout } from "./adaptive-label-layout";
 import { resolveVectorRenderMode } from "./cluster-input";
 import type { FeatureCollection, GeoJSON } from "geojson";
 import type * as maplibregl from "maplibre-gl";
@@ -413,6 +414,10 @@ function ensureLineGapLabelLayer(
         "text-ignore-placement": true,
         "text-anchor": "center",
         "text-offset": [0, 0],
+        "text-variable-anchor": null as unknown as PropertyValueSpecification<LabelStyle["anchor"][]>,
+        "text-radial-offset": null as unknown as number,
+        "text-padding": 2,
+        "text-max-angle": 45,
         "text-rotate": ["get", LINE_GAP_ANGLE_PROPERTY],
         "text-rotation-alignment": "map",
         "text-max-width": 1000,
@@ -508,7 +513,7 @@ function ensureAttributeLabelLayer(
         "text-allow-overlap": labels.allowOverlap,
         "text-ignore-placement": labels.allowOverlap,
         "text-anchor": labels.anchor,
-        "text-offset": [labels.offsetX, labels.offsetY],
+        ...adaptiveLabelLayout(labels, !dedupedLabelFc && labels.placement === "line", Boolean(polygonLabelFc) || ctx.profile.hasPolygon),
         "text-rotate": labels.rotation,
         "text-max-width": Math.max(1, labels.maxWidth),
         "text-transform": labels.transform,
