@@ -1,3 +1,4 @@
+import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
 import { readNamedMapViews } from "@geolibre/core";
 import {
   createLayerLibraryEntryId,
@@ -12,7 +13,7 @@ import type { MapEngine } from "@geolibre/map";
 import { fetchArcGISMapServiceSublayers } from "@geolibre/plugins/arcgis-layer";
 import { Input, ScrollArea } from "@geolibre/ui";
 import { Search } from "lucide-react";
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchMssqlBrowserTables, forgetMssqlBrowserConnection } from "../../lib/mssql-browser";
 import {
@@ -134,6 +135,8 @@ export function BrowserPanel({
   const namedMapMetadata = useAppStore(s => s.metadata);
   const namedMapViews = useMemo(() => readNamedMapViews(namedMapMetadata), [namedMapMetadata]);
   const activateNamedMapView = useAppStore(s => s.activateNamedMapView);
+  const canSwitchMap = useAppStore(s => s.deploymentCapabilities.has("project:edit") && !s.collaboration.isActive && !s.collaboration.connecting);
+  const geometryEditing = useSyncExternalStore(subscribeGeometryEdit, getGeometryEditTargetLayerId) !== null;
   const primaryMapLabel = useAppStore((s) => s.primaryMapLabel);
   const secondaryMapViews = useAppStore((s) => s.secondaryMapViews);
   const setMapGrid = useAppStore((s) => s.setMapGrid);
@@ -942,7 +945,7 @@ export function BrowserPanel({
           <details className="border-b px-2 py-1 text-xs" open>
             <summary className="cursor-pointer py-1 font-medium">{t("proCatalog.maps", { defaultValue: "Map Views" })}</summary>
             <div className="space-y-1.5 pb-2 ps-3">
-              {namedMapViews.documents.map(doc => <button type="button" key={doc.id} aria-pressed={doc.id === namedMapViews.activeId} onClick={() => activateNamedMapView(doc.id)} className="block w-full truncate border border-transparent px-1 py-1 text-start hover:bg-accent aria-pressed:border-primary/40 aria-pressed:bg-accent">{doc.name}</button>)}
+              {namedMapViews.documents.map(doc => <button type="button" key={doc.id} aria-pressed={doc.id === namedMapViews.activeId} disabled={!canSwitchMap || geometryEditing} onClick={() => activateNamedMapView(doc.id)} className="block w-full truncate border border-transparent px-1 py-1 text-start hover:bg-accent aria-pressed:border-primary/40 aria-pressed:bg-accent">{doc.name}</button>)}
               <label className="flex items-center justify-between gap-2">
                 {t("proCatalog.grid", { defaultValue: "Workspace layout" })}
                 <select className="min-w-0 border bg-background px-1 py-1" value={gridKey} onChange={(event) => { const [rows, cols] = event.target.value.split("x").map(Number); setMapGrid(rows, cols); }}>

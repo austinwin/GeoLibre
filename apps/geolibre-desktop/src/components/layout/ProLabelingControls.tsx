@@ -24,6 +24,7 @@ export function ProLabelingControls() {
     state.setLayerStyle(current.id, { labels: { ...DEFAULT_LAYER_STYLE.labels, ...styleValue(current.style, "labels"), ...patch } });
   };
   const classes = Array.isArray(labels.classes) ? labels.classes.filter((c) => c && typeof c.id === "string").slice(0, 32) : [];
+  const duplicateClass = (c: LabelClass, index: number) => c.enabled && classes.slice(0,index).some(other => other.enabled && other.matchField === c.matchField && (other.matchOperator ?? "equals") === (c.matchOperator ?? "equals") && other.matchValue === c.matchValue);
   const updateClass = (id: string, patch: Partial<LabelClass>) => write({ classes: classes.map((c) => c.id === id ? { ...c, ...patch } : c) });
   const moveClass = (id: string, direction: number) => {
     const index = classes.findIndex((c) => c.id === id);
@@ -58,12 +59,18 @@ export function ProLabelingControls() {
           </div>
           <div className="grid grid-cols-2 gap-1">
             <label>{t("proLabel.matchField", { defaultValue: "Match field" })}<select className="w-full border bg-background" value={c.matchField} onChange={(event) => updateClass(c.id, { matchField: event.target.value })}><option value="">—</option>{fields.map((field) => <option key={field}>{field}</option>)}</select></label>
-            <label>{t("proLabel.matchValue", { defaultValue: "Equals value" })}<input className="w-full border bg-background" value={c.matchValue} onChange={(event) => updateClass(c.id, { matchValue: event.target.value })} /></label>
+            <label>{t("proLabel.matchOperator", {defaultValue:"Match operator"})}<select className="w-full border bg-background" value={c.matchOperator ?? "equals"} onChange={event => updateClass(c.id,{matchOperator:event.target.value as LabelClass["matchOperator"]})}><option value="equals">Equals</option><option value="not-equals">Not equal</option><option value="contains">Contains</option></select></label>
+            <label>{t("proLabel.matchValue", { defaultValue: "Match value" })}<input className="w-full border bg-background" value={c.matchValue} onChange={(event) => updateClass(c.id, { matchValue: event.target.value })} /></label>
             <label>{t("proLabel.field", { defaultValue: "Field" })}<select className="w-full border bg-background" value={c.labelField} onChange={(event) => updateClass(c.id, { labelField: event.target.value })}><option value="">—</option>{fields.map((field) => <option key={field}>{field}</option>)}</select></label>
+            <label>{t("proLabel.prefix",{defaultValue:"Prefix"})}<input className="w-full border bg-background" maxLength={128} value={c.prefix ?? ""} onChange={event => updateClass(c.id,{prefix:event.target.value})}/></label>
+            <label>{t("proLabel.suffix",{defaultValue:"Suffix"})}<input className="w-full border bg-background" maxLength={128} value={c.suffix ?? ""} onChange={event => updateClass(c.id,{suffix:event.target.value})}/></label>
+            <label>{t("proLabel.wrap",{defaultValue:"Wrap width (em)"})}<input className="w-full border bg-background" type="number" min={1} max={1000} value={c.maxWidth ?? labels.maxWidth} onChange={event => {if(Number.isFinite(event.target.valueAsNumber)) updateClass(c.id,{maxWidth:Math.max(1,Math.min(1000,event.target.valueAsNumber))});}}/></label>
             <label>{t("proLabel.priority", { defaultValue: "Priority" })}<input className="w-full border bg-background" type="number" min={0} max={1000} value={c.priority} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) updateClass(c.id, { priority: Math.max(0, Math.min(1000, event.target.valueAsNumber)) }); }} /></label>
             <label>{t("proLabel.size", { defaultValue: "Size (px)" })}<input className="w-full border bg-background" type="number" min={1} max={96} value={c.size} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) updateClass(c.id, { size: Math.max(1, Math.min(96, event.target.valueAsNumber)) }); }} /></label>
             <label>{t("proLabel.color", { defaultValue: "Color" })}<input type="color" value={/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#111827"} onChange={(event) => updateClass(c.id, { color: event.target.value })} /></label>
           </div>
+          {duplicateClass(c,index) && <p role="status" className="text-amber-700">{t("proLabel.shadowed",{defaultValue:"An earlier class has the same predicate; this class cannot win."})}</p>}
+          {c.enabled && (!fields.includes(c.matchField) || !fields.includes(c.labelField)) && <p role="status" className="text-amber-700">{t("proLabel.missingField",{defaultValue:"Choose existing match and label fields."})}</p>}
         </fieldset>)}
       </div>}
       <div className="pro-labeling-group">

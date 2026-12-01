@@ -18,6 +18,10 @@ export function normalizeLabelClasses(raw: unknown): LabelClass[] {
       enabled: c.enabled !== false,
       matchField: typeof c.matchField === "string" ? c.matchField : "",
       matchValue: typeof c.matchValue === "string" ? c.matchValue : "",
+      ...(c.matchOperator === "not-equals" || c.matchOperator === "contains" ? { matchOperator: c.matchOperator } : {}),
+      ...(typeof c.prefix === "string" ? {prefix: c.prefix.slice(0,128)} : {}),
+      ...(typeof c.suffix === "string" ? {suffix: c.suffix.slice(0,128)} : {}),
+      ...(typeof c.maxWidth === "number" && Number.isFinite(c.maxWidth) ? { maxWidth: Math.max(1, Math.min(1000, c.maxWidth)) } : {}),
       labelField: typeof c.labelField === "string" ? c.labelField : "",
       size: typeof c.size === "number" && Number.isFinite(c.size) ? Math.max(1, Math.min(96, c.size)) : 13,
       color: typeof c.color === "string" && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#111827",
@@ -38,13 +42,38 @@ export function activeLabelClasses(labels: LabelStyle): LabelClass[] {
 export function compileLabelClasses(labels: LabelStyle, base: { text: unknown; size: unknown; color: unknown; priority: unknown }) {
   const classes = activeLabelClasses(labels);
   if (!classes.length) return null;
-  const condition = (c: LabelClass) => ["all", ["has", c.matchField], ["==", ["to-string", ["get", c.matchField]], c.matchValue]];
+  const condition = (c: LabelClass) => {
+    const value = ["to-string", ["get", c.matchField]];
+    const test = c.matchOperator === "contains" ? ["in", c.matchValue, value]
+      : [c.matchOperator === "not-equals" ? "!=" : "==", value, c.matchValue];
+    return ["all", ["has", c.matchField], test];
+  };
   const choose = (value: (c: LabelClass) => unknown, fallback: unknown): unknown[] =>
     ["case", ...classes.flatMap((c) => [condition(c), value(c)]), fallback];
   return {
-    text: choose((c) => ["to-string", ["coalesce", ["get", c.labelField], ""]], ["to-string", base.text]),
+    text: choose((c) => {
+      const field = ["to-string", ["coalesce", ["get", c.labelField], ""]];
+      return c.prefix || c.suffix ? ["case", ["==", field, ""], "", ["concat", c.prefix ?? "", field, c.suffix ?? ""]] : field;
+    }, ["to-string", base.text]),
+    maxWidth: choose(c => c.maxWidth ?? Math.max(1, labels.maxWidth), Math.max(1, labels.maxWidth)),
     size: choose((c) => c.size, base.size),
     color: choose((c) => c.color, base.color),
     priority: choose((c) => c.priority, base.priority ?? 1000),
   };
+}
+
+/** Identify unreachable identical predicates and fields missing from the layer
+ * schema. This does not claim to measure on-screen collision counts. */
+export function diagnoseLabelClasses(classes: readonly LabelClass[], fields: readonly string[]): { id: string; problem: "missing-field" | "shadowed" }[] {
+  const seen = new Set<string>();
+  const available = new Set(fields);
+  const result: {id:string; problem:"missing-field"|"shadowed"}[] = [];
+  for (const c of classes) {
+    if (!c.enabled) continue;
+    if (!available.has(c.matchField) || !available.has(c.labelField)) { result.push({id:c.id,problem:"missing-field"}); continue; }
+    const key = JSON.stringify([c.matchField,c.matchOperator ?? "equals",c.matchValue]);
+    if (seen.has(key)) result.push({id:c.id,problem:"shadowed"});
+    seen.add(key);
+  }
+  return result;
 }

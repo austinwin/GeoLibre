@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Database, Pencil, Lock, TableProperties, Type, X, SquareCheck, Shuffle, Save } from "lucide-react";
+import { Database, Magnet, Pencil, Lock, TableProperties, Type, X, SquareCheck, Shuffle, Save } from "lucide-react";
 import { canEditLayerGeometry } from "@geolibre/plugins/geo-editor-state";
-import { DEFAULT_LAYER_STYLE, featureSelectionId, pluginOwnsPaint, resolveLayerCapabilities, styleValue, useAppStore, type GeoLibreLayer } from "@geolibre/core";
+import { DEFAULT_LAYER_STYLE, DEFAULT_GEO_EDITOR_SETTINGS, geoEditorSnapTolerancePx, featureSelectionId, pluginOwnsPaint, resolveLayerCapabilities, styleValue, useAppStore, type GeoLibreLayer } from "@geolibre/core";
 import { activateLayerPreservingSelection, applyMatchedSelection, clearFeatureSelection, invertLayerSelection, openLayerAttributeTable } from "../../../lib/selection-actions";
 import { canOpenLayerAttributeTable } from "../../../lib/attribute-table-source";
 import { getAttributePropertyNames } from "../../../lib/expression-inputs";
 
-export type ContentsView = "drawing" | "source" | "selection" | "editing" | "labeling";
+export type ContentsView = "drawing" | "source" | "selection" | "editing" | "snapping" | "labeling";
 
 export function groupContentsSources(layers: readonly GeoLibreLayer[]) {
   const grouped = new Map<string, GeoLibreLayer[]>();
@@ -37,6 +37,16 @@ export function ContentsAlternateView({
 }: Props) {
   const { t } = useTranslation();
   const canEditProject = useAppStore((s) => s.deploymentCapabilities.has("project:edit"));
+  const geoEditor = useAppStore(s => s.preferences.map.geoEditor);
+  const setSnapTolerance = (value: number) => {
+    if (!Number.isFinite(value)) return;
+    const state = useAppStore.getState();
+    if (!state.deploymentCapabilities.has("project:edit")) return;
+    state.setPreferences({ ...state.preferences, map: { ...state.preferences.map, geoEditor: {
+      ...(state.preferences.map.geoEditor ?? DEFAULT_GEO_EDITOR_SETTINGS),
+      snapTolerancePx: geoEditorSnapTolerancePx({snapTolerancePx:value}),
+    } } });
+  };
   const groups = useMemo(() => {
     if (view === "source") return groupContentsSources(layers);
     const result = new Map<string, GeoLibreLayer[]>();
@@ -47,7 +57,7 @@ export function ContentsAlternateView({
         ? caps.query && (layer.geojson?.features.length ?? 0) > 0 ? "Selectable features" : "Not selectable"
         : view === "editing"
           ? canEditProject && canEditLayer(layer.id) && caps.update && canEditLayerGeometry(layer) ? "Editable" : "Read only"
-          : labelable ? "Feature labels" : "Other layers";
+          : view === "snapping" ? canEditLayerGeometry(layer) ? "Geometry layers" : "Other layers" : labelable ? "Feature labels" : "Other layers";
       const group = result.get(label) ?? [];
       group.push(layer);
       result.set(label, group);
@@ -64,6 +74,7 @@ export function ContentsAlternateView({
     state.setLayerStyle(current.id, { labels: { ...labels, field, enabled: !labels.enabled } });
   };
   return <div className="px-2 pb-2 text-xs" aria-label={t("proContents.viewItems", { defaultValue: "Contents items" })}>
+    {view === "snapping" && <div className="mb-2 space-y-2 border-b py-2"><label className="flex items-center justify-between gap-2">{t("proContents.snapTolerance", {defaultValue:"Snapping tolerance (px)"})}<input type="number" min={1} max={100} value={geoEditorSnapTolerancePx(geoEditor)} disabled={!canEditProject} onChange={event => setSnapTolerance(event.target.valueAsNumber)} className="w-16 border bg-background px-1" /></label><p className="text-muted-foreground">{t("proContents.snapScope", {defaultValue:"Project-wide editor tolerance. Per-layer snapping switches are not yet supported."})}</p></div>}
     {groups.map(([name, items]) => <details key={name} open className="mb-1">
       <summary className="cursor-pointer py-1 font-medium">{t(`proContents.group.${name}`, { defaultValue: name })}</summary>
       {items.map((layer) => {
@@ -81,7 +92,7 @@ export function ContentsAlternateView({
           applyMatchedSelection(current.id, current.geojson.features.map(featureSelectionId), "new");
         };
         return <div key={layer.id} className={`ms-3 flex min-w-0 items-center gap-1 border border-transparent px-1 py-0.5 ${active ? "border-primary/50 bg-accent" : "hover:bg-muted/50"}`}>
-          {view === "labeling" && labelable ? <input type="checkbox" aria-label={t("proContents.toggleLabels", { defaultValue: "Labels for {{name}}", name: layer.name })} checked={labels.enabled} disabled={!canEditProject || !canEditLayer(layer.id)} onChange={() => toggleLabel(layer)} /> : view === "editing" ? editable ? <Pencil className="h-3.5 w-3.5 text-primary" /> : <Lock className="h-3.5 w-3.5 text-muted-foreground" /> : view === "source" ? <Database className="h-3.5 w-3.5 text-primary" /> : <Type className="h-3.5 w-3.5 text-muted-foreground" />}
+          {view === "labeling" && labelable ? <input type="checkbox" aria-label={t("proContents.toggleLabels", { defaultValue: "Labels for {{name}}", name: layer.name })} checked={labels.enabled} disabled={!canEditProject || !canEditLayer(layer.id)} onChange={() => toggleLabel(layer)} /> : view === "editing" ? editable ? <Pencil className="h-3.5 w-3.5 text-primary" /> : <Lock className="h-3.5 w-3.5 text-muted-foreground" /> : view === "snapping" ? <Magnet className="h-3.5 w-3.5 text-primary" /> : view === "source" ? <Database className="h-3.5 w-3.5 text-primary" /> : <Type className="h-3.5 w-3.5 text-muted-foreground" />}
           <button type="button" className="min-w-0 flex-1 truncate text-start" title={layer.name} aria-pressed={active} onClick={() => activateLayerPreservingSelection(layer.id)}>{layer.name}</button>
           {view === "selection" && selectable && <>
             {active && <span className="tabular-nums" aria-label={t("proContents.selectedCount", { defaultValue: "Selected features: {{count}}", count: selectedFeatureCount })}>{selectedFeatureCount}</span>}

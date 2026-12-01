@@ -289,7 +289,11 @@ export interface LabelClass {
   enabled: boolean;
   matchField: string;
   matchValue: string;
+  matchOperator?: "equals" | "not-equals" | "contains";
   labelField: string;
+  prefix?: string;
+  suffix?: string;
+  maxWidth?: number;
   size: number;
   color: string;
   priority: number;

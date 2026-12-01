@@ -540,7 +540,7 @@ function ensureAttributeLabelLayer(
             : 0,
         ),
         "text-rotate": labels.rotation,
-        "text-max-width": Math.max(1, labels.maxWidth),
+        "text-max-width": (classStyles?.maxWidth ?? Math.max(1, labels.maxWidth)) as PropertyValueSpecification<number>,
         "text-transform": labels.transform,
         // Lower sort keys place first, so they win when space is tight.
         // Without an explicit priority, one-per-polygon labels place the

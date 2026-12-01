@@ -66,6 +66,21 @@ const tabs: readonly RibbonTab[] = [
     ],
   },
   {
+    label: "Imagery",
+    groups: [
+      { label: "Data", ids: ["add.raster", "add.stac", "add.netcdf", "proc.planetary-computer", "proc.earth-engine"] },
+      { label: "Analysis", ids: ["proc.georeferencer", "proc.obiaWorkbench", "proc.segmentation", "proc.objectDetection", "proc.segmentEverything"] },
+      { label: "Raster tools", ids: ["proc.raster.slope", "proc.raster.cut-fill"] },
+    ],
+  },
+  {
+    label: "Help",
+    groups: [
+      { label: "Resources", ids: ["help.website", "help.shortcuts", "help.github"] },
+      { label: "Support", ids: ["help.diagnostics", "help.feedback", "help.updates", "help.about"] },
+    ],
+  },
+  {
     label: "Share",
     groups: [
       { label: "Publish and export", ids: ["project.share", "project.export-geojson-zip", "project.print-layout"] },
@@ -208,7 +223,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                           data-ribbon-size={large ? "large" : "small"}
                           title={command.disabledReason ?? command.detail ?? command.title} onClick={command.run}
                           className={`pro-ribbon-command flex shrink-0 items-center border border-transparent text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${large ? "h-[72px] w-[64px] flex-col justify-start gap-1 px-1 py-1.5 text-center" : "h-[23px] max-w-[144px] justify-start gap-1 px-1 text-start"}`}>
-                          <Icon className={large ? "h-7 w-7 shrink-0 text-primary" : "h-4 w-4 shrink-0 text-primary"} aria-hidden="true" />
+                          <Icon data-command={command.id} className={large ? "pro-command-icon h-7 w-7 shrink-0" : "pro-command-icon h-4 w-4 shrink-0"} aria-hidden="true" />
                           <span className={large ? "line-clamp-2" : "truncate"}>{command.title}</span>
                         </button>
                       );

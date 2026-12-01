@@ -68,3 +68,12 @@ These are the current acceptance gates, not completion claims. The original refe
 - Tool favorites and recent launches persist in local application storage. The dock opens the existing Processing History dialog; vector, network and statistics execution forms share a dock host while retaining their original modal fallback.
 - Isolated verification: 25 assertions passed against the exact Git blob of `linear-units.ts` at commit `d61bec4`. Full build, i18n generator, repository tests, CRS/grid-shift validation and visual verification could not be executed from the current environment. Regression coverage was added, not represented as executed.
 - Still open: universal raster/Whitebox/batch dock, full processing environments, projected/geodesic method selection throughout the catalog, default units for all measurement/geometry/snapping tools, independent map and layout documents, complete edit/symbology workflows, advanced label optimization, and live parity/performance acceptance.
+
+## Desktop interaction iteration
+
+- P0: Imagery and Help ribbon tabs reuse existing gated commands; semantic icon colors and compact dock form styles. No pixel-comparison claim.
+- P1: Shared vector/network/statistics/raster/batch dock frame and Whitebox dock integration. Environments reports project context only; general output CRS/extent/workspace overrides remain pending.
+- P2: Named maps retain layer order, opacity and styling over shared source data; table tab navigation reuses the active virtualized grid. Independent layer membership, basemap/CRS, independent table selection, and layout tabs remain pending.
+- P3: Catalog exposes named map activation and respects geometry-edit/collaboration restrictions. Contents Snapping view edits actual project-wide tolerance; per-layer snapping, selection eligibility and editing panes remain pending.
+- P4: Class match operators, prefix/suffix, wrap width and duplicate/missing field diagnostics. This is not full cross-layer Maplex placement optimization.
+- P5: Added regression assertions. Full build, browser screenshot comparison and performance verification are required before parity is claimed.

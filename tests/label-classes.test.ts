@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { DEFAULT_LAYER_STYLE, validateMapExpression } from "../packages/core/src/index";
-import { activeLabelClasses, compileLabelClasses, normalizeLabelClasses } from "../packages/map/src/label-classes";
+import { activeLabelClasses, compileLabelClasses, normalizeLabelClasses, diagnoseLabelClasses } from "../packages/map/src/label-classes";
 it("compiles first-match attribute label classes with a common collision priority", () => {
   const first = { id: "a", name: "Major", enabled: true, matchField: "type", matchValue: "main", labelField: "name", size: 18, color: "#112233", priority: 1 };
   const second = { ...first, id: "b", matchValue: "minor", priority: 10 };
@@ -21,4 +21,16 @@ it("bounds untrusted class styles and drops duplicate ids", () => {
   assert.equal(classes[0].size, 13);
   assert.equal(classes[0].priority, 0);
   assert.equal(classes[0].color, "#111827");
+});
+
+it("supports formatted classes and detects shadowed or missing predicates", () => {
+  const a = { id:"a",name:"Main",enabled:true,matchField:"type",matchValue:"main",matchOperator:"contains" as const,labelField:"name",prefix:"WM ",suffix:" ft",maxWidth:8,size:12,color:"#123456",priority:2 };
+  const b = {...a,id:"b"};
+  const c = {...a,id:"c",matchField:"missing"};
+  const labels = {...DEFAULT_LAYER_STYLE.labels, classes:[a,b,c]};
+  const compiled = compileLabelClasses(labels,{text:"",size:12,color:"#000000",priority:100});
+  assert.ok(compiled);
+  assert.ok(validateMapExpression(JSON.stringify(compiled.text),{expectedType:"string"}).ok);
+  assert.ok(validateMapExpression(JSON.stringify(compiled.maxWidth),{expectedType:"number"}).ok);
+  assert.deepEqual(diagnoseLabelClasses([a,b,c],["name","type"]),[{id:"b",problem:"shadowed"},{id:"c",problem:"missing-field"}]);
 });

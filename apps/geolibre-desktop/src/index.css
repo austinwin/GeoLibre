@@ -5375,3 +5375,14 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
   [data-pro-workspace="true"] .pro-project-tab > button > svg { display: none; }
   :root:not(.dark) [data-pro-workspace="true"] .pro-project-tab > button { background: #0078b9; color: white; }
 }
+
+/* Professional desktop command roles use restrained semantic color, while
+   retaining original Lucide artwork and the native theme's focus behavior. */
+[data-pro-workspace="true"] .pro-command-icon { color: hsl(var(--primary)); stroke-width: 1.6; }
+:root:not(.dark) [data-pro-workspace="true"] .pro-command-icon[data-command^="add."],
+:root:not(.dark) [data-pro-workspace="true"] .pro-command-icon[data-command*="basemap"] { color: #447943; }
+:root:not(.dark) [data-pro-workspace="true"] .pro-command-icon[data-command="pro.clear-selection"] { color: #b54542; }
+:root:not(.dark) [data-pro-workspace="true"] .pro-command-icon[data-command^="project.save"] { color: #285b83; }
+:root:not(.dark) [data-pro-workspace="true"] .pro-command-icon[data-command="control.bookmark"] { color: #957021; }
+[data-pro-workspace="true"] .pro-gp-dock input, [data-pro-workspace="true"] .pro-gp-dock select { border-radius: 2px; font-size: 12px; }
+[data-pro-workspace="true"] .pro-attribute-tabs button:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: -2px; }
