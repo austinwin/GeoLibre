@@ -27,7 +27,7 @@ import {
 } from "../types";
 import type { AppState, SliceCreator } from "./types";
 import { replaceHistoryBasemap, withoutHistory } from "./undo-history";
-import { applyNamedVisibility, captureNamedMapView, MAX_NAMED_MAP_VIEWS, readNamedMapViews, writeNamedMapViews } from "../named-map-views";
+import { applyNamedPresentation, applyNamedVisibility, captureNamedMapView, MAX_NAMED_MAP_VIEWS, readNamedMapViews, writeNamedMapViews } from "../named-map-views";
 
 /** An explicit background choice replaces the active renderer's override. */
 function preferencesForBasemap(state: AppState, ellipsoidId = state.preferences.map.ellipsoidId) {
@@ -337,7 +337,7 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
     return {
       metadata: writeNamedMapViews(s.metadata, { activeId: id, documents }),
       mapView: target.view,
-      layers: applyNamedVisibility(s.layers, target.layerVisibility),
+      layers: applyNamedPresentation(s.layers, target),
       layerGroups: applyNamedVisibility(s.layerGroups, target.groupVisibility),
       isDirty: true,
     };

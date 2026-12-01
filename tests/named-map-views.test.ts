@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createEmptyProject, parseProject, serializeProject, useAppStore } from "@geolibre/core";
 import { geojsonLayer } from "./helpers/layer-fixtures";
-import { applyNamedVisibility, captureNamedMapView, readNamedMapViews, writeNamedMapViews } from "../packages/core/src/named-map-views";
+import { applyNamedPresentation, applyNamedVisibility, captureNamedMapView, readNamedMapViews, writeNamedMapViews } from "../packages/core/src/named-map-views";
 it("saves named views independently while sharing source features", () => {
   const layer = { id: "roads", visible: true, geojson: { features: [{}] } };
   const a = captureNamedMapView("a", "Overview", { mapView: { center: [1, 2], zoom: 5, bearing: 0, pitch: 0 }, layers: [layer], layerGroups: [] });
@@ -36,4 +36,16 @@ it("switches map tabs in the real project store and persists both views", () => 
     assert.equal(useAppStore.getState().mapView.zoom, 12);
     assert.equal(useAppStore.getState().layers[0].visible, false);
   } finally { state.newProject(); }
+});
+
+it("restores per-map layer order and opacity without copying source data or resurrecting deleted layers", () => {
+  const roads = { id:"roads", visible:true, opacity:0.4, geojson:{features:[{}]} };
+  const valves = { id:"valves", visible:true, opacity:0.8, geojson:{features:[]} };
+  const view = captureNamedMapView("a", "Map", {mapView:{center:[0,0],zoom:5,bearing:0,pitch:0},layers:[roads,valves],layerGroups:[]});
+  const restored = readNamedMapViews(writeNamedMapViews({}, {activeId:"a",documents:[view]})).documents[0];
+  const next = applyNamedPresentation([{...valves, opacity:0.1},{...roads, opacity:1},{id:"new",visible:true,opacity:1,geojson:{features:[]}}],restored);
+  assert.deepEqual(next.map(l=>l.id),["roads","valves","new"]);
+  assert.equal(next[0].opacity,0.4);
+  assert.equal(next[0].geojson,roads.geojson);
+  assert.equal(applyNamedPresentation([valves],restored).length,1);
 });

@@ -1,4 +1,6 @@
+import { activateLayerPreservingSelection } from "../../lib/selection-actions";
 import {
+  canOpenLayerAttributeTable,
   canEditAttributeValues,
   isReadOnlyAttributeLayer,
   isVectorControlAttributeSource,
@@ -218,6 +220,29 @@ export function AttributeTable({
   const useCardView = mobileShell && (cardViewOverride ?? true);
   const attributeTableOpen = useAppStore((s) => s.ui.attributeTableOpen);
   const setAttributeTableOpen = useAppStore((s) => s.setAttributeTableOpen);
+  const projectGeneration = useAppStore(s => s.projectGeneration);
+  const [tableTabs, setTableTabs] = useState<{ generation: number; ids: string[] }>({ generation: projectGeneration, ids: [] });
+  // Retain only IDs. One virtualized editor is reused, so switching tabs cannot
+  // mount multiple expensive grids or duplicate a writeback session.
+  useEffect(() => {
+    if (!attributeTableOpen || mobileShell || !selectedLayerId) return;
+    const selected = useAppStore.getState().layers.find(l => l.id === selectedLayerId);
+    if (!selected || !canOpenLayerAttributeTable(selected)) return;
+    setTableTabs(current => {
+      const ids = current.generation === projectGeneration ? current.ids : [];
+      return ids.includes(selectedLayerId) ? current : { generation: projectGeneration, ids: [...ids, selectedLayerId].slice(-32) };
+    });
+  }, [attributeTableOpen, mobileShell, selectedLayerId, projectGeneration]);
+  const openTableTabs = tableTabs.generation === projectGeneration ? tableTabs.ids : [];
+  const closeTableTab = (id: string) => {
+    const ids = openTableTabs.filter(tabId => tabId !== id && useAppStore.getState().layers.some(l => l.id === tabId));
+    setTableTabs({generation: projectGeneration, ids});
+    if (id === selectedLayerId) {
+      const next = ids.at(-1);
+      if (next) activateLayerPreservingSelection(next);
+      else setAttributeTableOpen(false);
+    }
+  };
   const setDashboardOpen = useAppStore((s) => s.setDashboardOpen);
   const updateLayer = useAppStore((s) => s.updateLayer);
   const zoomToSelectedFeature = useAppStore((s) => s.ui.zoomToSelectedFeature);
@@ -1267,6 +1292,17 @@ export function AttributeTable({
         ref={tableResizeGuideRef}
         className="pointer-events-none fixed left-0 right-0 z-50 hidden h-px bg-primary shadow-[0_0_0_1px_hsl(var(--primary)/0.25)]"
       />
+      {!mobileShell && openTableTabs.length > 0 && <div className="pro-attribute-tabs flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30 px-1" role="group" aria-label={t("proTable.tabs", { defaultValue: "Open attribute tables" })}>
+        {openTableTabs.map(id => {
+          const tabLayer = useAppStore.getState().layers.find(l => l.id === id);
+          if (!tabLayer || !canOpenLayerAttributeTable(tabLayer)) return null;
+          const active = id === selectedLayerId;
+          return <div key={id} className={`flex shrink-0 items-center border-b-2 ${active ? "border-b-primary bg-card" : "border-transparent hover:bg-accent"}`}>
+            <button type="button" aria-pressed={active} className="flex h-7 max-w-48 items-center gap-1 px-2 text-xs" onClick={() => activateLayerPreservingSelection(id)}><TableProperties className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{tabLayer.name}</span></button>
+            <button type="button" className="px-1 hover:bg-accent" aria-label={t("proTable.closeTab", { defaultValue: "Close {{name}} table", name: tabLayer.name })} onClick={() => closeTableTab(id)}><X className="h-3 w-3" /></button>
+          </div>;
+        })}
+      </div>}
       <div className="pro-table-toolbar flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
         <TableProperties className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-semibold">{t("attributeTable.title")}</span>

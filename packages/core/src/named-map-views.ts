@@ -1,5 +1,5 @@
 import { normalizeMapViewState } from "./project";
-import type { MapViewState } from "./types";
+import { DEFAULT_LAYER_STYLE, type LayerStyle, type MapViewState } from "./types";
 
 /** Named camera/visibility workspaces share source layers and their data.
  * The root project fields remain authoritative for the active workspace.
@@ -12,6 +12,9 @@ export interface NamedMapView {
   view: MapViewState;
   layerVisibility: Record<string, boolean>;
   groupVisibility: Record<string, boolean>;
+  layerOrder?: string[];
+  layerOpacity?: Record<string, number>;
+  layerStyles?: Record<string, LayerStyle>;
 }
 export interface NamedMapViews {
   activeId: string | null;
@@ -20,6 +23,20 @@ export interface NamedMapViews {
 function visibilityMap(raw: unknown): Record<string, boolean> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   return Object.fromEntries(Object.entries(raw).filter(([key, value]) => key.length <= 256 && typeof value === "boolean")) as Record<string, boolean>;
+}
+function opacityMap(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([id,v]) => id.length <= 256 && typeof v === "number" && Number.isFinite(v)).map(([id,v]) => [id, Math.max(0, Math.min(1, v as number))]));
+}
+function styleMap(raw: unknown): Record<string, LayerStyle> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([id,v]) => id.length <= 256 && v && typeof v === "object" && !Array.isArray(v)).map(([id,v]) => {
+    const style = v as Partial<LayerStyle>;
+    return [id, { ...DEFAULT_LAYER_STYLE, ...style, labels: { ...DEFAULT_LAYER_STYLE.labels, ...(style.labels && typeof style.labels === "object" && !Array.isArray(style.labels) ? style.labels : {}) } }];
+  }));
+}
+function layerOrder(raw: unknown): string[] {
+  return Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === "string" && id.length <= 256))] : [];
 }
 export function readNamedMapViews(metadata: Record<string, unknown>): NamedMapViews {
   const raw = metadata[NAMED_MAP_VIEWS_KEY];
@@ -33,7 +50,7 @@ export function readNamedMapViews(metadata: Record<string, unknown>): NamedMapVi
       const row = item as Record<string, unknown>;
       if (typeof row.id !== "string" || !row.id || row.id.length > 128 || ids.has(row.id) || typeof row.name !== "string" || !row.name.trim()) continue;
       ids.add(row.id);
-      documents.push({ id: row.id, name: row.name.trim().slice(0, 128), view: normalizeMapViewState(row.view), layerVisibility: visibilityMap(row.layerVisibility), groupVisibility: visibilityMap(row.groupVisibility) });
+      documents.push({ id: row.id, name: row.name.trim().slice(0, 128), view: normalizeMapViewState(row.view), layerVisibility: visibilityMap(row.layerVisibility), groupVisibility: visibilityMap(row.groupVisibility), layerOrder: layerOrder(row.layerOrder), layerOpacity: opacityMap(row.layerOpacity), layerStyles: styleMap(row.layerStyles) });
     }
   }
   return { activeId: typeof data.activeId === "string" && ids.has(data.activeId) ? data.activeId : null, documents };
@@ -41,13 +58,28 @@ export function readNamedMapViews(metadata: Record<string, unknown>): NamedMapVi
 export function writeNamedMapViews(metadata: Record<string, unknown>, collection: NamedMapViews): Record<string, unknown> {
   return { ...metadata, [NAMED_MAP_VIEWS_KEY]: collection };
 }
-type VisibilityItem = { id: string; visible: boolean };
+type VisibilityItem = { id: string; visible: boolean; opacity?: number; style?: LayerStyle };
 export function captureNamedMapView(id: string, name: string, state: { mapView: MapViewState; layers: readonly VisibilityItem[]; layerGroups: readonly VisibilityItem[] }): NamedMapView {
-  return { id, name, view: { ...state.mapView, center: [...state.mapView.center] }, layerVisibility: Object.fromEntries(state.layers.map((l) => [l.id, l.visible])), groupVisibility: Object.fromEntries(state.layerGroups.map((g) => [g.id, g.visible])) };
+  return { id, name, view: { ...state.mapView, center: [...state.mapView.center] }, layerVisibility: Object.fromEntries(state.layers.map((l) => [l.id, l.visible])), groupVisibility: Object.fromEntries(state.layerGroups.map((g) => [g.id, g.visible])), layerOrder: state.layers.map(l => l.id), layerOpacity: Object.fromEntries(state.layers.flatMap(l => typeof l.opacity === "number" ? [[l.id,l.opacity]] : [])), layerStyles: Object.fromEntries(state.layers.flatMap(l => l.style ? [[l.id,l.style]] : [])) };
 }
 /** Missing entries represent layers added after the workspace was saved.
  * Do not hide those new layers or resurrect removed layers.
  */
 export function applyNamedVisibility<T extends VisibilityItem>(items: readonly T[], visibility: Record<string, boolean>): T[] {
   return items.map((item) => Object.prototype.hasOwnProperty.call(visibility, item.id) && item.visible !== visibility[item.id] ? { ...item, visible: visibility[item.id] } : item);
+}
+
+/** Restore presentation only: source features, connections, edits and schemas
+ * remain shared. Missing/new sources stay available; removed sources never revive. */
+export function applyNamedPresentation<T extends VisibilityItem>(items: readonly T[], view: NamedMapView): T[] {
+  const visible = applyNamedVisibility(items, view.layerVisibility);
+  const byId = new Map(visible.map(item => [item.id, item]));
+  const order = [...new Set([...(view.layerOrder ?? []), ...visible.map(item => item.id)])];
+  return order.flatMap(id => {
+    const item = byId.get(id);
+    if (!item) return [];
+    const opacity = view.layerOpacity && Object.hasOwn(view.layerOpacity, id) ? view.layerOpacity[id] : item.opacity;
+    const style = view.layerStyles && Object.hasOwn(view.layerStyles, id) ? view.layerStyles[id] : item.style;
+    return [opacity === item.opacity && style === item.style ? item : { ...item, opacity, style }];
+  });
 }
