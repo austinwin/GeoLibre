@@ -81,6 +81,7 @@ import { KnowledgeCardPanel } from "./KnowledgeCardPanel";
 import { KnowledgeCardConsentDialog } from "./KnowledgeCardConsentDialog";
 import { CvdPreview } from "./CvdPreview";
 import { MapGrid } from "./MapGrid";
+import { MapViewTabs } from "./MapViewTabs";
 import { PrimaryMapboxCanvas } from "./PrimaryMapboxCanvas";
 import { PrimaryArcgisCanvas } from "./PrimaryArcgisCanvas";
 import { PrimaryCesiumCanvas } from "./PrimaryCesiumCanvas";
@@ -684,6 +685,7 @@ export function DesktopShell({
             layoutOptions.compact ? "min-h-0" : "md:min-h-0"
           }`}
         >
+          {!layoutOptions.viewer && !layoutOptions.compact && !layoutOptions.panelsHidden && !storymapPresenting && <MapViewTabs key={projectGeneration} />}
           <main
             ref={mapAreaRef}
             // `isolate` creates a stacking context so map-panel z-indexes (up to 10000) stay below body-portaled dialogs. See #451.

@@ -27,6 +27,7 @@ import {
 } from "../types";
 import type { AppState, SliceCreator } from "./types";
 import { replaceHistoryBasemap, withoutHistory } from "./undo-history";
+import { applyNamedVisibility, captureNamedMapView, MAX_NAMED_MAP_VIEWS, readNamedMapViews, writeNamedMapViews } from "../named-map-views";
 
 /** An explicit background choice replaces the active renderer's override. */
 function preferencesForBasemap(state: AppState, ellipsoidId = state.preferences.map.ellipsoidId) {
@@ -196,6 +197,10 @@ export interface MapViewSlice {
   primaryRenderer: MapRendererKind;
 
   setMapView: (view: Partial<MapViewState>, markDirty?: boolean) => void;
+  createNamedMapView: (name: string) => void;
+  activateNamedMapView: (id: string) => void;
+  renameNamedMapView: (id: string, name: string) => void;
+  deleteNamedMapView: (id: string) => void;
   /**
    * Resize the map grid. Clamps `rows`/`cols` into range and grows/shrinks
    * `secondaryMapViews` so it always holds `rows * cols - 1` panes; new panes
@@ -308,6 +313,50 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
       mapView: { ...s.mapView, ...view },
       isDirty: markDirty || s.isDirty,
     })),
+  createNamedMapView: (name) => {
+    const title = name.trim().slice(0, 128);
+    if (!title) return;
+    withoutHistory(() => set((s) => {
+      if (!s.deploymentCapabilities.has("project:edit")) return s;
+      const collection = readNamedMapViews(s.metadata);
+      if (collection.documents.length >= MAX_NAMED_MAP_VIEWS) return s;
+      const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
+      if (documents.length === 0) documents.push(captureNamedMapView(uuidv4(), s.primaryMapLabel || "Map", s));
+      const id = uuidv4();
+      documents.push(captureNamedMapView(id, title, s));
+      return { metadata: writeNamedMapViews(s.metadata, { activeId: id, documents }), isDirty: true };
+    }));
+  },
+  activateNamedMapView: (id) => withoutHistory(() => set((s) => {
+    if (!s.deploymentCapabilities.has("project:edit")) return s;
+    const collection = readNamedMapViews(s.metadata);
+    if (collection.activeId === id) return s;
+    const target = collection.documents.find((doc) => doc.id === id);
+    if (!target) return s;
+    const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
+    return {
+      metadata: writeNamedMapViews(s.metadata, { activeId: id, documents }),
+      mapView: target.view,
+      layers: applyNamedVisibility(s.layers, target.layerVisibility),
+      layerGroups: applyNamedVisibility(s.layerGroups, target.groupVisibility),
+      isDirty: true,
+    };
+  })),
+  renameNamedMapView: (id, name) => withoutHistory(() => set((s) => {
+    const title = name.trim().slice(0, 128);
+    if (!title || !s.deploymentCapabilities.has("project:edit")) return s;
+    const collection = readNamedMapViews(s.metadata);
+    if (!collection.documents.some((doc) => doc.id === id)) return s;
+    return { metadata: writeNamedMapViews(s.metadata, { ...collection, documents: collection.documents.map((doc) => doc.id === id ? { ...doc, name: title } : doc) }), isDirty: true };
+  })),
+  deleteNamedMapView: (id) => withoutHistory(() => set((s) => {
+    if (!s.deploymentCapabilities.has("project:edit")) return s;
+    const collection = readNamedMapViews(s.metadata);
+    // Keep one view and only delete inactive views; users switch before closing
+    // an active view so the visible map cannot unexpectedly jump.
+    if (collection.documents.length <= 1 || collection.activeId === id || !collection.documents.some((doc) => doc.id === id)) return s;
+    return { metadata: writeNamedMapViews(s.metadata, { ...collection, documents: collection.documents.filter((doc) => doc.id !== id) }), isDirty: true };
+  })),
   setMapGrid: (rows, cols) =>
     set((s) => {
       const clampedRows = clampGridDim(rows);

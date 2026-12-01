@@ -75,6 +75,7 @@ export * from "./layer-groups";
 export * from "./pixel-format";
 export * from "./s3";
 export * from "./print-layout-config";
+export * from "./named-map-views";
 export { createSampleStoryMap } from "./storymap-sample";
 export * from "./storymap-duration";
 export {
