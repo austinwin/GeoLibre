@@ -70,3 +70,29 @@ it("shows Data only when an attribute-table command is available", () => {
     assert.equal(opens, 1);
   } finally { view.unmount(); }
 });
+
+it("navigates visible ribbon tabs with arrows, Home and End", () => {
+  const commands: Command[] = [
+    { id: "view.zoom-in", title: "Zoom In", group: "Navigate", run: () => {} },
+    { id: "proc.vector.buffer", title: "Buffer", group: "Geoprocessing", run: () => {} },
+  ];
+  const view = render(createElement(ProRibbon, {
+    commands, title: "Keyboard test", menusVisible: false,
+    onToggleMenus: () => {}, onSearch: () => {},
+  }));
+  try {
+    const map = screen.getByRole("button", { name: "Map", exact: true });
+    const analysis = screen.getByRole("button", { name: "Analysis", exact: true });
+    map.focus();
+    fireEvent.keyDown(map, { key: "ArrowRight" });
+    assert.equal(document.activeElement, analysis);
+    assert.equal(analysis.getAttribute("aria-pressed"), "true");
+    assert.ok(screen.getByRole("button", { name: "Buffer" }));
+    fireEvent.keyDown(analysis, { key: "Home" });
+    assert.equal(document.activeElement, map);
+    fireEvent.keyDown(map, { key: "End" });
+    assert.equal(document.activeElement, analysis);
+    fireEvent.keyDown(analysis, { key: "ArrowRight" });
+    assert.equal(document.activeElement, map);
+  } finally { view.unmount(); }
+});

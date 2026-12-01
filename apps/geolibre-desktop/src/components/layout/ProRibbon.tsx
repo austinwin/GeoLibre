@@ -124,7 +124,24 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
         </button>
       </div>
       <div className="pro-ribbon-tabs flex min-w-0 items-center border-b bg-muted/30">
-        <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="group" aria-label={t("proRibbon.tabs", { defaultValue: "Ribbon tabs" })}>
+        <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="group" aria-label={t("proRibbon.tabs", { defaultValue: "Ribbon tabs" })} onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+          const index = buttons.findIndex((button) => button === event.target);
+          if (index < 0 || buttons.length === 0) return;
+          const rtl = getComputedStyle(event.currentTarget).direction === "rtl" || event.currentTarget.closest("[dir]")?.getAttribute("dir") === "rtl";
+          let next: number;
+          switch (event.key) {
+            case "Home": next = 0; break;
+            case "End": next = buttons.length - 1; break;
+            case "ArrowRight": next = (index + (rtl ? -1 : 1) + buttons.length) % buttons.length; break;
+            case "ArrowLeft": next = (index + (rtl ? 1 : -1) + buttons.length) % buttons.length; break;
+            default: return;
+          }
+          event.preventDefault();
+          buttons[next].focus();
+          buttons[next].click();
+        }}>
           {visibleTabs.map((tab) => (
             <button
               key={tab.label}

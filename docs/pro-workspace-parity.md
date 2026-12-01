@@ -26,3 +26,7 @@ Added live Labeling ribbon field, visibility, size, color and placement controls
 ## Workspace and symbol-clearance iteration
 
 Added a right-docked searchable Geoprocessing pane backed by the existing gated processing registry, with common tools and tool groups. Adaptive point label offsets can now account for the nominal point symbol radius. This does not model per-feature symbol sizes, global feature obstacles or guarantee non-overlap. CI and Vercel remain independent validation gates.
+
+## Ribbon keyboard iteration
+
+Added arrow-key navigation with wrapping, Home/End and RTL direction handling to visible ribbon tabs, activating the focused tab. Added a component regression test. Existing legacy-menu keyboard failures and browser verification remain open; this is not a claim of a clean CI baseline.
