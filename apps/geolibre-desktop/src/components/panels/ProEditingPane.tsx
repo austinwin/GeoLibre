@@ -27,7 +27,7 @@ export function ProEditingPane({id,editTarget,canEditLayer,onToggle,onCancel,onE
   const selected=layers.find(l=>l.id===selectedLayerId);
   const create=id===PRO_CREATE_PANEL;
   const attributes=id===PRO_ATTRIBUTES_PANEL;
-  const candidates=layers.filter(l=>allowed&&canEditLayer(l.id)&&resolveLayerCapabilities(l).update&&canEditLayerGeometry(l)&&l.name.toLowerCase().includes(query.toLowerCase()));
+  const candidates=layers.filter(l=>allowed&&canEditLayer(l.id)&&(create?resolveLayerCapabilities(l).create:resolveLayerCapabilities(l).update)&&canEditLayerGeometry(l)&&l.name.toLowerCase().includes(query.toLowerCase()));
   const run=async(action:()=>Promise<void>)=>{if(busy)return;setBusy(true);try{await action()}finally{setBusy(false)}};
   if(attributes) {
     const feature=selected?.geojson?.features.find((f,index)=>String(f.id??index)===selectedId);

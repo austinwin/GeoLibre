@@ -5,6 +5,7 @@
  * tracked by undo history.
  */
 import type { ComparePin } from "../compare";
+import { featureSelectionId } from "../selection";
 import type { SliceCreator } from "./types";
 
 /**
@@ -229,16 +230,17 @@ export const createSessionSlice: SliceCreator<SessionSlice> = (set) => ({
   activateAttributeTableLayer: (id) => set(s => {
     if (!s.layers.some(l => l.id === id)) return s;
     if (s.selectedLayerId === id) return {ui:{...s.ui,attributeTableOpen:true}};
-    const sessions = {...s.attributeTableSessions};
-    if (s.selectedLayerId && s.ui.attributeTableOpen) sessions[s.selectedLayerId] = {
-      ids:s.selectedFeatureIds,anchor:s.selectedFeatureId,filter:s.attributeFilter,
-    };
+    const source = s.layers.find(l => l.id === s.selectedLayerId);
+    const stableIds = new Set(source?.geojson?.features.flatMap((f, index) => f.id == null ? [] : [featureSelectionId(f,index)]) ?? []);
+    const sessions = {...s.attributeTableSessions, ...(s.selectedLayerId && s.ui.attributeTableOpen ? {
+      [s.selectedLayerId]: {ids:s.selectedFeatureIds.filter(id=>stableIds.has(id)),anchor:s.selectedFeatureId,filter:s.attributeFilter},
+    } : {})};
     const previous = Object.hasOwn(sessions,id) ? sessions[id] : undefined;
     // Restore only IDs that still exist for loaded GeoJSON sources. Remote
     // rows may have been refreshed, so do not restore stale remote selection.
     const target = s.layers.find(l => l.id === id);
     const wanted = new Set(previous?.ids ?? []);
-    const ids = target?.geojson && wanted.size ? target.geojson.features.flatMap((f,index) => { const key = String(f.id ?? index); return wanted.has(key) ? [key] : []; }) : [];
+    const ids = target?.geojson && wanted.size ? target.geojson.features.flatMap((f,index) => { const key = featureSelectionId(f,index); return f.id != null && wanted.has(key) ? [key] : []; }) : [];
     return {
       selectedLayerId:id,selectedFeatureIds:ids,
       selectedFeatureId:previous?.anchor != null && ids.includes(previous.anchor) ? previous.anchor : ids.at(-1) ?? null,

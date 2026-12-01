@@ -31,6 +31,7 @@ const CORE_SPECS = [
   "drop-overlay.spec.ts",
   "error-handling.spec.ts",
   "attribute-status.spec.ts",
+  "pro-workspace.spec.ts",
   "rtl.spec.ts",
   "mobile-shell.spec.ts",
   "pwa.spec.ts",

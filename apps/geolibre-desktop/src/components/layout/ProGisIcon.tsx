@@ -1,4 +1,5 @@
 import { Wrench } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Command } from "../../lib/commands";
 
 /** Original glyphs for spatial operations. The imagery describes the operation
@@ -6,7 +7,7 @@ import type { Command } from "../../lib/commands";
  * application's existing icon. */
 export function ProGisIcon({command,large=false}:{command:Command;large?:boolean}) {
   const className = large ? "pro-command-icon h-7 w-7 shrink-0" : "pro-command-icon h-4 w-4 shrink-0";
-  const glyphs: Record<string,React.ReactNode> = {
+  const glyphs: Record<string,ReactNode> = {
     "proc.vector.buffer": <><path d="M6 16 11 7l7 7" stroke="#77a9d3" strokeWidth="10" strokeLinejoin="round" strokeLinecap="round" opacity=".5"/><path d="M6 16 11 7l7 7" stroke="#28668c" strokeWidth="2" fill="none" strokeLinejoin="round"/><circle cx="11" cy="7" r="1.5" fill="#245785"/></>,
     "proc.vector.clip": <><path d="M3 4h15v14H3z" fill="#c8dce9" stroke="#467ba2"/><path d="M8 8h13v13H8z" fill="#b5d5a7" stroke="#547c48" strokeDasharray="2 1"/><path d="M8 8h10v10H8z" fill="#6ba661" stroke="#456f3b"/></>,
     "proc.vector.intersection": <><circle cx="9" cy="12" r="7" fill="#abcbe1" stroke="#447ca1"/><circle cx="15" cy="12" r="7" fill="#afd09f" fillOpacity=".75" stroke="#507d45"/><path d="M12 5.7a7 7 0 0 1 0 12.6 7 7 0 0 1 0-12.6z" fill="#4d957d" stroke="#39755f"/></>,

@@ -90,12 +90,12 @@ function syncPointLabelObstacle(ctx:VectorRenderContext,labels:LabelStyle):void 
   const id=labelObstacleLayerId(layer.id);
   const raw=labels.obstacleRadiusPx;
   const radius=typeof raw==="number"&&Number.isFinite(raw)?Math.max(0,Math.min(128,raw)):0;
-  if(!radius||!layer.visible||layer.opacity<=0||!profile.hasPoint||profile.hasLine||profile.hasPolygon||ctx.renderer==="heatmap"){
+  if(!radius||!layer.visible||layer.opacity<=0||!profile.hasPoint||profile.hasLine||profile.hasPolygon||(ctx.renderer==="heatmap"||ctx.renderer==="cluster")){
     removeIfExists(map,id);return;
   }
   const image="geolibre-label-collision-reservation";
   if(!map.hasImage(image))map.addImage(image,{width:2,height:2,data:new Uint8Array(16)});
-  ensureLayer(map,id,{id,type:"symbol",...sourceSpec,minzoom:clampLayerZoom(styleValue(layer.style,"minZoom")),maxzoom:clampLayerZoom(styleValue(layer.style,"maxZoom")),filter:withFeatureFilters(layer,["!",textMarkerShapeFilter] as unknown as maplibregl.FilterSpecification),layout:{"icon-image":image,"icon-size":radius,"icon-allow-overlap":true,"icon-ignore-placement":false,"icon-padding":0,visibility:"visible"},paint:{"icon-opacity":1}},beforeId);
+  ensureLayer(map,id,{id,type:"symbol",...sourceSpec,minzoom:clampLayerZoom(styleValue(layer.style,"minZoom"), MIN_LAYER_ZOOM),maxzoom:clampLayerZoom(styleValue(layer.style,"maxZoom"), MAX_LAYER_ZOOM),filter:withFeatureFilters(layer,["!",textMarkerShapeFilter] as unknown as maplibregl.FilterSpecification),layout:{"icon-image":image,"icon-size":radius,"icon-allow-overlap":true,"icon-ignore-placement":false,"icon-padding":0,visibility:"visible"},paint:{"icon-opacity":1}},beforeId);
 }
 
 /**

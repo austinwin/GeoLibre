@@ -14,6 +14,7 @@ export function labelPriorityOrder(layers:readonly GeoLibreLayer[], present:(id:
 /** Reorder only managed symbol layers, preserving unrelated overlays' relative
  * order. Opt-in weights use the renderer's live cross-source collision index. */
 export function applyLabelPriorityOrder(map:Map,layers:readonly GeoLibreLayer[]):void {
+  if (!layers.some(layer=>{const labels=styleValue(layer.style,"labels");return typeof labels.layerWeight==="number"||Number(labels.obstacleRadiusPx)>0;})) return;
   const desired=labelPriorityOrder(layers,id=>Boolean(map.getLayer(id)));
   if(desired.length<2)return;
   const ids=new Set(desired);
