@@ -608,3 +608,19 @@ it("searches Contents without changing layer visibility or drawing order", () =>
     assert.deepEqual(rowNames(), ["Parks", "Rivers"]);
   } finally { view.unmount(); }
 });
+
+it("expands a layer's symbology legend without changing selection or visibility", () => {
+  useAppStore.setState({ layers: [geojsonLayer({ id: "parks", name: "Parks" })] });
+  const view = renderLayerPanel();
+  try {
+    const toggle = within(row("Parks")).getByRole("button", { name: "Legend for Parks" });
+    const selected = useAppStore.getState().selectedLayerId;
+    fireEvent.click(toggle);
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    assert.ok(within(row("Parks")).getByRole("list", { name: "Layer symbols" }));
+    assert.equal(useAppStore.getState().selectedLayerId, selected);
+    assert.equal(layer("parks")?.visible, true);
+    fireEvent.click(toggle);
+    assert.equal(within(row("Parks")).queryByRole("list", { name: "Layer symbols" }), null);
+  } finally { view.unmount(); }
+});

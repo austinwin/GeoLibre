@@ -55,6 +55,9 @@ import { activateLayerPreservingSelection } from "../../../lib/selection-actions
 import { getLayerRefreshConfig } from "../../../lib/layer-refresh";
 import { notify } from "../../../lib/notify";
 import { LayerSwatchIcon } from "../LayerSwatchIcon";
+import { legendSwatchesForLayer, NON_LEGEND_TYPES } from "../../../lib/print-legend";
+import { layerSwatchShape } from "../../../lib/layer-swatch";
+import { GeometrySwatch, MarkerSwatch } from "../../legend/LegendSwatch";
 import {
   hasNativeIdentifyLayers,
   layerTypeLabel,
@@ -154,6 +157,9 @@ export function LayerRow({
   const { i18n, t } = useTranslation();
   const { touchUi } = useTouchUi();
   const [touchActionsOpen, setTouchActionsOpen] = useState(false);
+  const [legendExpanded, setLegendExpanded] = useState(false);
+  const legend = useMemo(() => legendExpanded ? legendSwatchesForLayer(layer) : [], [layer, legendExpanded]);
+  const legendMaxSize = legend.reduce((max, swatch) => Math.max(max, swatch.size ?? 0), 0);
   const setLayerVisibility = useAppStore((s) => s.setLayerVisibility);
   const setLayerOpacity = useAppStore((s) => s.setLayerOpacity);
   const primaryRenderer = useAppStore((s) => s.primaryRenderer);
@@ -389,6 +395,14 @@ export function LayerRow({
             <Square className="h-3.5 w-3.5 text-muted-foreground" />
           )}
         </button>
+        {!NON_LEGEND_TYPES.has(layer.type) && (
+          <button type="button" aria-expanded={legendExpanded}
+            aria-label={t("proRibbon.layerLegend", { defaultValue: "Legend for {{name}}", name: layer.name })}
+            className="shrink-0 rounded p-0.5 hover:bg-muted focus-visible:outline focus-visible:outline-primary"
+            onClick={(event) => { event.stopPropagation(); setLegendExpanded((value) => !value); }}>
+            <ChevronDown aria-hidden="true" className={`h-3 w-3 ${legendExpanded ? "" : "-rotate-90 rtl:rotate-90"}`} />
+          </button>
+        )}
         <LayerSwatchIcon layer={layer} />
         {editing ? (
           <input
@@ -535,6 +549,17 @@ export function LayerRow({
           {layerTypeLabel(layer, t)}
         </span>
       </div>
+      {legendExpanded && legend.length > 0 && (
+        <ul className="ms-8 mt-1 space-y-1 border-s ps-2 text-xs" aria-label={t("proRibbon.layerSymbols", { defaultValue: "Layer symbols" })}>
+          {legend.map((swatch, index) => (
+            <li key={index} className="flex min-w-0 items-center gap-2">
+              {swatch.marker ? <MarkerSwatch marker={swatch.marker} size={swatch.size} maxSize={legendMaxSize} /> :
+                <GeometrySwatch shape={layerSwatchShape(layer)} color={swatch.color} size={swatch.size} maxSize={legendMaxSize} />}
+              <span className="min-w-0 break-words">{swatch.label ?? layer.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {/* Placeholder detection checks MapLibre source ids, which the
           globe's own layers never create. Suppress it only for the
           kinds Cesium actually draws — a kind it cannot draw (e.g.

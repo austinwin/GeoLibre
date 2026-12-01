@@ -34,3 +34,7 @@ Added arrow-key navigation with wrapping, Home/End and RTL direction handling to
 ## Contents search iteration
 
 Added local case-insensitive layer-name search, match counts and empty results. Search reveals matching layers inside collapsed groups without changing persisted collapse state or drawing order; pointer drag initiation is disabled during filtering. Group headers and basemap remain available. Full hierarchy-aware filtering, legend expansion and browser verification remain open.
+
+## Contents legend iteration
+
+Added per-layer expandable symbol lists using the existing print legend derivation and shared marker/geometry swatches. Legend computation is deferred until expanded. Raster/service entries remain representative rather than full service legends; display modes and hierarchy-aware search remain pending. Component regression coverage added; execution and visual verification pending.
