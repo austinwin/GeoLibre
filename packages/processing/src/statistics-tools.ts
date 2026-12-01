@@ -2230,7 +2230,7 @@ export const gwrTool: ProcessingAlgorithm = {
   id: "gwr",
   name: "Geographically weighted regression (GWR)",
   description:
-    "Local regression whose coefficients vary over space, with a bisquare or Gaussian kernel and a fixed (metres) or adaptive (nearest neighbors) bandwidth, chosen by AICc when left at 0. Writes local coefficients, t values, fitted values, residuals and local R² to each feature.",
+    "Local regression whose coefficients vary over space, with a bisquare or Gaussian kernel and a fixed (distance) or adaptive (nearest neighbors) bandwidth, chosen by AICc when left at 0. Writes local coefficients, t values, fitted values, residuals and local R² to each feature.",
   group: "Spatial Regression",
   parameters: [
     ...MODEL_FIELD_PARAMS,
@@ -2251,7 +2251,7 @@ export const gwrTool: ProcessingAlgorithm = {
       default: "adaptive",
       options: [
         { value: "adaptive", label: "Adaptive (nearest neighbors)" },
-        { value: "fixed", label: "Fixed distance (metres)" },
+        { value: "fixed", label: "Fixed distance" },
       ],
     },
     {
@@ -2261,8 +2261,9 @@ export const gwrTool: ProcessingAlgorithm = {
       default: 0,
       min: 0,
       description:
-        "Neighbor count for an adaptive kernel (the feature itself included), or a distance in metres for a fixed one.",
+        "Neighbor count for an adaptive kernel (the feature itself included), or a distance in the selected unit for a fixed one.",
     },
+    distanceUnitParameter("bandwidthUnit", "Fixed bandwidth unit", "meters", { param: "bandwidthType", in: ["fixed"] }),
   ],
   run: (ctx) => {
     const fields = readModelFields(ctx);
@@ -2294,6 +2295,13 @@ export const gwrTool: ProcessingAlgorithm = {
     const dm = new DistanceMatrix(n, (i, j) => greatCircleM(sample.coords[i], sample.coords[j]));
     let bandwidth = Number(ctx.parameters.bandwidth ?? 0);
     if (!Number.isFinite(bandwidth) || bandwidth < 0) bandwidth = 0;
+    if (!adaptive) {
+      bandwidth = convertDistance(bandwidth, ctx.parameters.bandwidthUnit, "meters");
+      if (!Number.isFinite(bandwidth)) {
+        ctx.log("Error: invalid fixed bandwidth unit");
+        return;
+      }
+    }
     if (adaptive && bandwidth > 0) {
       bandwidth = Math.round(bandwidth);
       if (bandwidth < k + 1 || bandwidth > n) {

@@ -1,3 +1,4 @@
+import { convertDistance, distanceUnitParameter, isDistanceUnit } from "./linear-units";
 import { featureCollection } from "@turf/helpers";
 import buffer from "@turf/buffer";
 import {
@@ -188,7 +189,7 @@ const LOCAL_NETWORK_PARAMS: AlgorithmParameter[] = [
   },
   {
     id: "snapTolerance",
-    label: "Snap tolerance (m)",
+    label: "Snap tolerance",
     type: "number",
     default: 1,
     min: 0,
@@ -196,6 +197,7 @@ const LOCAL_NETWORK_PARAMS: AlgorithmParameter[] = [
     description:
       "Line ends closer than this to another line are joined to it. Lines that share a vertex are always connected; lines that only cross are not.",
   },
+  distanceUnitParameter("snapToleranceUnit", "Snap tolerance unit", "meters"),
   {
     id: "turns",
     label: "Turn rules",
@@ -350,12 +352,16 @@ async function buildNetworkFromParams(ctx: ProcessingContext): Promise<{
     return null;
   }
   const directionField = ((ctx.parameters.directionField as string | undefined) ?? "").trim();
-  const rawTolerance = Number(ctx.parameters.snapTolerance ?? 1);
+  const rawTolerance = convertDistance(Number(ctx.parameters.snapTolerance ?? 1), ctx.parameters.snapToleranceUnit, "meters");
+  if (!Number.isFinite(rawTolerance) || rawTolerance < 0) {
+    ctx.log("Error: snap tolerance must be non-negative with a valid distance unit");
+    return null;
+  }
   const net = buildLocalNetwork(features, {
     costMode: mode,
     costField,
     directionField: directionField || undefined,
-    snapToleranceM: Number.isFinite(rawTolerance) ? Math.max(0, rawTolerance) : 1,
+    snapToleranceM: rawTolerance,
   });
   const { stats } = net;
   if (!net.edges.length) {
@@ -506,7 +512,7 @@ function placePoints(
       "Local network point placement is too large; reduce points or use a smaller extract",
     );
   const placed: PlacedPoint[] = [];
-  const rawTolerance = Number(ctx.parameters.snapTolerance ?? 1);
+  const rawTolerance = convertDistance(Number(ctx.parameters.snapTolerance ?? 1), ctx.parameters.snapToleranceUnit, "meters");
   const warningDistance = Math.max(1000, 10 * (Number.isFinite(rawTolerance) ? rawTolerance : 1));
   let far = 0;
   let maxDistance = 0;
@@ -682,6 +688,7 @@ export const localClosestFacilityTool: ProcessingAlgorithm = {
       default: 0,
       min: 0,
     },
+    distanceUnitParameter("maxCostUnit", "Maximum distance unit", "meters", { param: "costMode", in: ["length"] }),
     {
       id: "travelDirection",
       label: "Travel direction",
@@ -716,7 +723,13 @@ export const localClosestFacilityTool: ProcessingAlgorithm = {
       );
       return;
     }
-    const rawMax = Number(ctx.parameters.maxCost ?? 0);
+    const rawMax = built.mode === "length"
+      ? convertDistance(Number(ctx.parameters.maxCost ?? 0), ctx.parameters.maxCostUnit, "meters")
+      : Number(ctx.parameters.maxCost ?? 0);
+    if (!Number.isFinite(rawMax) || rawMax < 0) {
+      ctx.log("Error: maximum cost must be non-negative with a valid distance unit");
+      return;
+    }
     const maxCost = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : Infinity;
     const fromFacility = (ctx.parameters.travelDirection as string) === "from";
     const placedFacilities = placePoints(net, facilities, ctx);
@@ -822,8 +835,9 @@ export const localServiceAreaTool: ProcessingAlgorithm = {
       label: "Cost breaks",
       type: "string",
       default: "500,1000,2000",
-      description: "Comma-separated costs in the edge cost unit (metres, field units, or minutes).",
+      description: "Comma-separated costs in the selected distance unit, field units, or minutes.",
     },
+    distanceUnitParameter("breakUnit", "Cost break distance unit", "meters", { param: "costMode", in: ["length"] }),
     {
       id: "overlap",
       label: "Overlapping areas",
@@ -846,12 +860,13 @@ export const localServiceAreaTool: ProcessingAlgorithm = {
     },
     {
       id: "polygonWidth",
-      label: "Polygon trim width (m, 0 = lines only)",
+      label: "Polygon trim width (0 = lines only)",
       type: "number",
       default: 50,
       min: 0,
       description: "Also output polygons by buffering the reachable lines by this distance.",
     },
+    distanceUnitParameter("polygonWidthUnit", "Polygon trim width unit", "meters"),
   ],
   run: async (ctx) => {
     const facilities = layerToRoutingPoints(getLayer(ctx, "facilities"));
@@ -863,7 +878,16 @@ export const localServiceAreaTool: ProcessingAlgorithm = {
       ctx.log(`Error: at most ${MAX_LOCAL_FACILITIES} facilities are supported per run`);
       return;
     }
-    const breaks = parseCostBreaks(String(ctx.parameters.breaks ?? ""));
+    const enteredBreaks = parseCostBreaks(String(ctx.parameters.breaks ?? ""));
+    const lengthMode = (ctx.parameters.costMode ?? "length") === "length";
+    const selectedBreakUnit = ctx.parameters.breakUnit ?? "meters";
+    if (lengthMode && !isDistanceUnit(selectedBreakUnit)) {
+      ctx.log("Error: invalid cost break distance unit");
+      return;
+    }
+    const breaks = lengthMode
+      ? enteredBreaks.map((value) => convertDistance(value, selectedBreakUnit, "meters"))
+      : enteredBreaks;
     if (!breaks.length) {
       ctx.log("Error: enter at least one positive cost break");
       return;
@@ -877,7 +901,11 @@ export const localServiceAreaTool: ProcessingAlgorithm = {
     const { net, unit, budget } = built;
     const separate = (ctx.parameters.overlap as string) === "separate";
     const toward = (ctx.parameters.travelDirection as string) === "to";
-    const width = Math.max(0, Number(ctx.parameters.polygonWidth ?? 0) || 0);
+    const width = convertDistance(Number(ctx.parameters.polygonWidth ?? 0), ctx.parameters.polygonWidthUnit, "meters");
+    if (!Number.isFinite(width) || width < 0) {
+      ctx.log("Error: polygon trim width must be non-negative with a valid distance unit");
+      return;
+    }
     const placed = placePoints(net, facilities, ctx);
     logSearchEngine(ctx, net);
     const passes = (separate ? facilities.length : 1) * breaks.length;
@@ -912,6 +940,12 @@ export const localServiceAreaTool: ProcessingAlgorithm = {
         const pieces = net.reachableSegments(result, brk, toward);
         if (!pieces.length) continue;
         const properties: Record<string, unknown> = { break: brk };
+        if (lengthMode && selectedBreakUnit !== "meters" && isDistanceUnit(selectedBreakUnit)) {
+          // The solver is in metres; report the original entered break for styling and tables.
+          properties.break = enteredBreaks[breaks.indexOf(brk)];
+          properties.break_unit = selectedBreakUnit;
+          properties.break_m = brk;
+        }
         if (group.id !== null) properties.facility = group.id;
         const lineFeat: Feature = {
           type: "Feature",
@@ -948,7 +982,7 @@ export const localServiceAreaTool: ProcessingAlgorithm = {
       return;
     }
     ctx.log(
-      `Service areas for ${placed.length} facilit${placed.length === 1 ? "y" : "ies"} at ${breaks.join(", ")} ${unit}.`,
+      `Service areas for ${placed.length} facilit${placed.length === 1 ? "y" : "ies"} at ${enteredBreaks.join(", ")} ${lengthMode ? selectedBreakUnit : unit}.`,
     );
     ctx.addResultLayer?.("Service area lines", featureCollection(lines), {
       graduatedField: "break",

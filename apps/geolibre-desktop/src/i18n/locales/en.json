@@ -8434,8 +8434,22 @@
               "description": "yes, true, 1 or FT: travel only in the digitized direction. -1, reverse or TF: only against it. N or closed: no travel. Anything else: both ways."
             },
             "snapTolerance": {
-              "label": "Snap tolerance (m)",
+              "label": "Snap tolerance",
               "description": "Line ends closer than this to another line are joined to it. Lines that share a vertex are always connected; lines that only cross are not."
+            },
+            "snapToleranceUnit": {
+              "label": "Snap tolerance unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "turns": {
               "label": "Turn rules",
@@ -8524,8 +8538,22 @@
               "description": "yes, true, 1 or FT: travel only in the digitized direction. -1, reverse or TF: only against it. N or closed: no travel. Anything else: both ways."
             },
             "snapTolerance": {
-              "label": "Snap tolerance (m)",
+              "label": "Snap tolerance",
               "description": "Line ends closer than this to another line are joined to it. Lines that share a vertex are always connected; lines that only cross are not."
+            },
+            "snapToleranceUnit": {
+              "label": "Snap tolerance unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "turns": {
               "label": "Turn rules",
@@ -8586,6 +8614,20 @@
             "maxCost": {
               "label": "Maximum cost (0 = no limit)"
             },
+            "maxCostUnit": {
+              "label": "Maximum distance unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
+            },
             "travelDirection": {
               "label": "Travel direction",
               "options": {
@@ -8619,8 +8661,22 @@
               "description": "yes, true, 1 or FT: travel only in the digitized direction. -1, reverse or TF: only against it. N or closed: no travel. Anything else: both ways."
             },
             "snapTolerance": {
-              "label": "Snap tolerance (m)",
+              "label": "Snap tolerance",
               "description": "Line ends closer than this to another line are joined to it. Lines that share a vertex are always connected; lines that only cross are not."
+            },
+            "snapToleranceUnit": {
+              "label": "Snap tolerance unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "turns": {
               "label": "Turn rules",
@@ -8674,7 +8730,21 @@
             },
             "breaks": {
               "label": "Cost breaks",
-              "description": "Comma-separated costs in the edge cost unit (metres, field units, or minutes)."
+              "description": "Comma-separated costs in the selected distance unit, field units, or minutes."
+            },
+            "breakUnit": {
+              "label": "Cost break distance unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "overlap": {
               "label": "Overlapping areas",
@@ -8691,8 +8761,22 @@
               }
             },
             "polygonWidth": {
-              "label": "Polygon trim width (m, 0 = lines only)",
+              "label": "Polygon trim width (0 = lines only)",
               "description": "Also output polygons by buffering the reachable lines by this distance."
+            },
+            "polygonWidthUnit": {
+              "label": "Polygon trim width unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             }
           }
         }
@@ -8999,7 +9083,7 @@
         },
         "gwr": {
           "name": "Geographically weighted regression (GWR)",
-          "description": "Local regression whose coefficients vary over space, with a bisquare or Gaussian kernel and a fixed (metres) or adaptive (nearest neighbors) bandwidth, chosen by AICc when left at 0. Writes local coefficients, t values, fitted values, residuals and local R² to each feature.",
+          "description": "Local regression whose coefficients vary over space, with a bisquare or Gaussian kernel and a fixed (distance) or adaptive (nearest neighbors) bandwidth, chosen by AICc when left at 0. Writes local coefficients, t values, fitted values, residuals and local R² to each feature.",
           "params": {
             "layer": {
               "label": "Layer"
@@ -9022,12 +9106,26 @@
               "label": "Bandwidth type",
               "options": {
                 "adaptive": "Adaptive (nearest neighbors)",
-                "fixed": "Fixed distance (metres)"
+                "fixed": "Fixed distance"
               }
             },
             "bandwidth": {
               "label": "Bandwidth (0 = optimize by AICc)",
-              "description": "Neighbor count for an adaptive kernel (the feature itself included), or a distance in metres for a fixed one."
+              "description": "Neighbor count for an adaptive kernel (the feature itself included), or a distance in the selected unit for a fixed one."
+            },
+            "bandwidthUnit": {
+              "label": "Fixed bandwidth unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             }
           }
         },
