@@ -743,3 +743,37 @@ export function scrubPrintLayoutForRemovedLayers(
   if (removed.size === 0) return config;
   return clearBlocksForMissingLayers(config, (id) => removed.has(id));
 }
+
+/** Named print documents use project metadata for backward-compatible storage.
+ * The legacy printLayout field still holds the active layout for older readers.
+ */
+export const NAMED_PRINT_LAYOUTS_KEY = "geolibre.printLayouts";
+export const MAX_NAMED_PRINT_LAYOUTS = 64;
+export interface NamedPrintLayout { id: string; name: string; layout: PrintLayoutConfig }
+export interface NamedPrintLayouts { activeId: string | null; documents: NamedPrintLayout[] }
+
+export function readNamedPrintLayouts(metadata: Record<string, unknown>): NamedPrintLayouts {
+  const raw = metadata[NAMED_PRINT_LAYOUTS_KEY];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { activeId: null, documents: [] };
+  const record = raw as Record<string, unknown>;
+  const documents: NamedPrintLayout[] = [];
+  const ids = new Set<string>();
+  if (Array.isArray(record.documents)) {
+    for (const value of record.documents.slice(0, MAX_NAMED_PRINT_LAYOUTS)) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const doc = value as Record<string, unknown>;
+      const layout = normalizePrintLayoutConfig(doc.layout);
+      if (typeof doc.id !== "string" || !doc.id || doc.id.length > 128 || ids.has(doc.id) || typeof doc.name !== "string" || !doc.name.trim() || !layout) continue;
+      ids.add(doc.id);
+      documents.push({ id: doc.id, name: doc.name.trim().slice(0, 128), layout });
+    }
+  }
+  return { activeId: typeof record.activeId === "string" && ids.has(record.activeId) ? record.activeId : null, documents };
+}
+
+export function writeNamedPrintLayouts(metadata: Record<string, unknown>, collection: NamedPrintLayouts): Record<string, unknown> {
+  const next = { ...metadata };
+  if (collection.documents.length === 0) delete next[NAMED_PRINT_LAYOUTS_KEY];
+  else next[NAMED_PRINT_LAYOUTS_KEY] = collection;
+  return next;
+}

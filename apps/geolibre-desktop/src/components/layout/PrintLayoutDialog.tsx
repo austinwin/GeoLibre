@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useReducer, useRef } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useAppStore, useLayersWhen } from "@geolibre/core";
+import { createDefaultPrintLayout, MAX_NAMED_PRINT_LAYOUTS, readNamedPrintLayouts, scrubPrintLayoutForLayers, useAppStore, useLayersWhen, type NamedPrintLayouts, type PrintLayoutConfig } from "@geolibre/core";
 import type { MapEngine } from "@geolibre/map";
 import {
+  Button,
+  Input,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -93,6 +95,12 @@ export function PrintLayoutDialog({
   const prefMinZoom = useAppStore((s) => s.preferences.map.minZoom);
   const prefMaxZoom = useAppStore((s) => s.preferences.map.maxZoom);
   const setPrintLayout = useAppStore((s) => s.setPrintLayout);
+  const metadata = useAppStore((s) => s.metadata);
+  const setNamedPrintLayouts = useAppStore((s) => s.setNamedPrintLayouts);
+  const canEditLayouts = useAppStore((s) => s.deploymentCapabilities.has("project:edit"));
+  const namedLayouts = useMemo(() => readNamedPrintLayouts(metadata), [metadata]);
+  const [layoutName, setLayoutName] = useState("");
+  const activeLayout = namedLayouts.documents.find((doc) => doc.id === namedLayouts.activeId);
   // The composer's settings belong to the project, so the controls start from
   // what it was saved with. Read once per mount: the dialog is remounted on
   // every project load (see the `key` at its render site), which is what makes
@@ -291,6 +299,42 @@ export function PrintLayoutDialog({
   });
 
   const { dialogSize, controlsWidth } = state;
+  const layoutLocked = atlasBusy || exporting || state.drawingExtent;
+  const saveCurrent = (): NamedPrintLayouts => ({
+    ...namedLayouts,
+    documents: namedLayouts.documents.map((doc) => doc.id === namedLayouts.activeId ? { ...doc, layout } : doc),
+  });
+  const switchLayout = (collection: NamedPrintLayouts, next: PrintLayoutConfig) => {
+    const cleaned = scrubPrintLayoutForLayers(next, new Set(useAppStore.getState().layers.map((layer) => layer.id)));
+    const documents = collection.documents.map((doc) => doc.id === collection.activeId ? { ...doc, layout: cleaned } : doc);
+    setNamedPrintLayouts({ ...collection, documents }, cleaned);
+    dispatch({ type: "replaceLayout", layout: cleaned });
+    setLayoutName("");
+    void recapture(cleaned.captureMode === "extent" ? cleaned.extentBbox : null);
+  };
+  const createLayout = (duplicate: boolean) => {
+    const collection = saveCurrent();
+    if (collection.documents.length >= MAX_NAMED_PRINT_LAYOUTS || !layoutName.trim()) return;
+    // Preserve an unnamed legacy layout before creating the first new document.
+    if (!collection.activeId && collection.documents.length === 0 && !duplicate) {
+      collection.documents.push({ id: crypto.randomUUID(), name: t("proLayout.original", { defaultValue: "Original layout" }), layout });
+    }
+    const id = crypto.randomUUID();
+    const next = duplicate ? layout : createDefaultPrintLayout();
+    collection.documents.push({ id, name: layoutName.trim().slice(0, 128), layout: next });
+    switchLayout({ ...collection, activeId: id }, next);
+  };
+  const chooseLayout = (id: string) => {
+    const collection = saveCurrent();
+    const target = collection.documents.find((doc) => doc.id === id);
+    if (target) switchLayout({ ...collection, activeId: target.id }, target.layout);
+  };
+  const deleteLayout = () => {
+    if (!activeLayout || !window.confirm(t("proLayout.confirmDelete", { defaultValue: "Delete this layout?" }))) return;
+    const documents = namedLayouts.documents.filter((doc) => doc.id !== activeLayout.id);
+    const next = documents[0];
+    switchLayout({ documents, activeId: next?.id ?? null }, next?.layout ?? createDefaultPrintLayout());
+  };
   const editorProps = { layout, dispatch };
   return (
     <Dialog open={open} onOpenChange={actions.handleDialogOpenChange}>
@@ -350,6 +394,25 @@ export function PrintLayoutDialog({
               dialogSize ? "h-full" : "max-h-[60vh]"
             }`}
           >
+            {canEditLayouts && <section className="space-y-2 rounded-sm border p-2 text-xs" aria-label={t("proLayout.documents", { defaultValue: "Layout documents" })}>
+              <label className="flex flex-col gap-1 font-medium">{t("proLayout.documents", { defaultValue: "Layout documents" })}
+                <select className="h-7 min-w-0 border bg-background px-1 font-normal" value={namedLayouts.activeId ?? ""} disabled={layoutLocked} onChange={(event) => chooseLayout(event.target.value)}>
+                  {!namedLayouts.activeId && <option value="">{t("proLayout.unnamed", { defaultValue: "Current layout" })}</option>}
+                  {namedLayouts.documents.map((doc) => <option key={doc.id} value={doc.id}>{doc.name}</option>)}
+                </select>
+              </label>
+              <Input className="h-7 text-xs" maxLength={128} value={layoutName} onChange={(event) => setLayoutName(event.target.value)} placeholder={t("proLayout.name", { defaultValue: "Layout name" })} aria-label={t("proLayout.name", { defaultValue: "Layout name" })} />
+              <div className="flex flex-wrap gap-1">
+                <Button size="sm" variant="outline" className="h-7" disabled={layoutLocked || !layoutName.trim() || namedLayouts.documents.length >= MAX_NAMED_PRINT_LAYOUTS} onClick={() => createLayout(false)}>{t("proLayout.new", { defaultValue: "New" })}</Button>
+                <Button size="sm" variant="outline" className="h-7" disabled={layoutLocked || !layoutName.trim() || namedLayouts.documents.length >= MAX_NAMED_PRINT_LAYOUTS} onClick={() => createLayout(true)}>{t("proLayout.duplicate", { defaultValue: "Duplicate" })}</Button>
+                <Button size="sm" variant="outline" className="h-7" disabled={layoutLocked || !activeLayout || !layoutName.trim()} onClick={() => {
+                  const collection = saveCurrent();
+                  setNamedPrintLayouts({ ...collection, documents: collection.documents.map((doc) => doc.id === collection.activeId ? { ...doc, name: layoutName.trim().slice(0, 128) } : doc) }, layout);
+                  setLayoutName("");
+                }}>{t("proLayout.rename", { defaultValue: "Rename" })}</Button>
+                <Button size="sm" variant="outline" className="h-7" disabled={layoutLocked || !activeLayout} onClick={deleteLayout}>{t("proLayout.delete", { defaultValue: "Delete" })}</Button>
+              </div>
+            </section>}
             <TitleEditor {...editorProps} projectName={projectName} />
 
             <Separator />

@@ -95,6 +95,7 @@ export interface PrintLayoutState extends PrintLayoutUiState {
 export type PrintLayoutAction =
   /** Set persisted fields directly (a plain input bound to one field). */
   | { type: "setLayout"; patch: Partial<PrintLayoutConfig> }
+  | { type: "replaceLayout"; layout: PrintLayoutConfig }
   /** Set session-only fields directly. */
   | { type: "setUi"; patch: Partial<Omit<PrintLayoutUiState, "customLegendSeq">> }
   /** Custom page size; each side is floored at 1. */
@@ -276,6 +277,8 @@ export function printLayoutReducer(
   switch (action.type) {
     case "setLayout":
       return patchLayout(state, action.patch);
+    case "replaceLayout":
+      return { ...createPrintLayoutState(action.layout), controlsWidth: state.controlsWidth, dialogSize: state.dialogSize };
     case "setUi":
       return patchUi(state, action.patch);
     case "setCustomSize": {

@@ -13,6 +13,9 @@ import {
 import {
   createDefaultPrintLayout,
   printLayoutConfigsEqual,
+  readNamedPrintLayouts,
+  writeNamedPrintLayouts,
+  type NamedPrintLayouts,
   type PrintLayoutConfig,
 } from "../print-layout-config";
 import { reapplyLayerJoins } from "../joins";
@@ -96,6 +99,7 @@ export interface ProjectSlice {
    * dialog) never marks the project dirty.
    */
   setPrintLayout: (printLayout: PrintLayoutConfig) => void;
+  setNamedPrintLayouts: (collection: NamedPrintLayouts, printLayout: PrintLayoutConfig) => void;
   setProjectPlugins: (projectPlugins: ProjectPluginState | null, shouldMarkDirty?: boolean) => void;
   /**
    * Start a new, untitled project. `layers` and `layerGroups` seed it with
@@ -154,9 +158,20 @@ export const createProjectSlice: SliceCreator<ProjectSlice> = (set, get) => ({
   setLegend: (legend) => set({ legend, isDirty: true }),
 
   setPrintLayout: (printLayout) =>
-    set((s) =>
-      printLayoutConfigsEqual(s.printLayout, printLayout) ? s : { printLayout, isDirty: true },
-    ),
+    set((s) => {
+      if (printLayoutConfigsEqual(s.printLayout, printLayout)) return s;
+      const collection = readNamedPrintLayouts(s.metadata);
+      const metadata = collection.activeId
+        ? writeNamedPrintLayouts(s.metadata, { ...collection, documents: collection.documents.map((doc) => doc.id === collection.activeId ? { ...doc, layout: printLayout } : doc) })
+        : s.metadata;
+      return { printLayout, metadata, isDirty: true };
+    }),
+  setNamedPrintLayouts: (collection, printLayout) =>
+    set((s) => ({
+      metadata: writeNamedPrintLayouts(s.metadata, collection),
+      printLayout,
+      isDirty: true,
+    })),
   // When shouldMarkDirty is false the existing dirty flag is preserved rather
   // than set; it cannot clear the flag (only markSaved() does that).
   setProjectPlugins: (projectPlugins, shouldMarkDirty = true) =>
