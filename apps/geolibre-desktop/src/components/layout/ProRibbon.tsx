@@ -9,6 +9,13 @@ type RibbonGroup = { label: string; ids: readonly string[] };
 type RibbonTab = { label: string; contextual?: boolean; groups: readonly RibbonGroup[] };
 
 /** Presentation only: IDs refer to the existing, permission-filtered registry. */
+const primaryCommands = new Set([
+  "pro.explore", "plugin.maplibre-gl-basemap-control", "add.vector",
+  "pro.select-attributes", "pro.geoprocessing", "pro.symbology",
+  "pro.attribute-table", "pro.label-toggle", "project.print-layout",
+  "plugin.maplibre-gl-geo-editor", "project.share", "pro.catalog",
+  "control.measure", "project.new", "project.save",
+]);
 const tabs: readonly RibbonTab[] = [
   {
     label: "Map",
@@ -117,7 +124,11 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
             </button>
           );
         })}
-        <div className="min-w-0 flex-1 truncate px-3 text-center text-xs font-medium">{title}</div>
+        <div className="min-w-0 flex-1 truncate px-3 text-start text-xs">{title}</div>
+        <button type="button" className="pro-command-search flex h-6 w-[210px] shrink-0 items-center gap-1.5 border bg-background px-2 text-start text-xs text-muted-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary" onClick={onSearch} aria-label={t("proRibbon.search", { defaultValue: "Find tools" })}>
+          <span className="flex-1 truncate">{t("proRibbon.commandSearch", { defaultValue: "Command Search" })}</span><kbd className="text-[10px]">Ctrl+K</kbd><Search className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <div className="flex-1" />
         <button type="button" className="flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 text-xs hover:bg-accent focus-visible:outline focus-visible:outline-primary" aria-expanded={menusVisible} onClick={onToggleMenus}>
           <Menu className="h-3.5 w-3.5" aria-hidden="true" />
           {t("proRibbon.menus", { defaultValue: "All menus" })}
@@ -152,20 +163,13 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                 setActive(tab.label);
                 setCollapsed(false);
               }}
+              onDoubleClick={() => setCollapsed(true)}
               className={`shrink-0 border-b-2 px-4 py-1.5 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected?.label === tab.label ? "border-primary bg-card text-primary" : tab.contextual ? "border-transparent bg-primary/5 text-primary hover:bg-accent" : "border-transparent text-foreground hover:bg-accent"}`}
             >
               {t(`proRibbon.tab.${tab.label}`, { defaultValue: tab.label })}
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="flex shrink-0 items-center gap-1.5 border-s px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-          onClick={onSearch}
-        >
-          <Search className="h-3.5 w-3.5" />
-          {t("proRibbon.search", { defaultValue: "Find tools" })}
-        </button>
         <button
           type="button"
           className="shrink-0 px-2 py-1.5 text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
@@ -186,23 +190,28 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
             if (!items.length) return null;
             return (
               <div key={group.label} className="flex shrink-0 flex-col justify-between border-e px-1.5" role="group" aria-label={t(`proRibbon.group.${group.label}`, { defaultValue: group.label })}>
-                <div className={items.length >= 4 ? "grid grid-flow-col auto-cols-max grid-rows-3 gap-x-1 gap-y-0.5" : "flex items-stretch"}>
-                  {items.map((command) => {
-                    const Icon = command.icon ?? Wrench;
-                    return (
-                      <button
-                        key={command.id}
-                        type="button"
-                        disabled={Boolean(command.disabledReason)}
-                        title={command.disabledReason ?? command.detail ?? command.title}
-                        onClick={() => command.run()}
-                        className={`flex shrink-0 items-center rounded-sm border border-transparent text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${items.length >= 4 ? "h-[22px] max-w-[132px] justify-start gap-1 px-1 text-start" : "min-h-[68px] w-[72px] flex-col justify-start gap-1 px-1 py-1.5 text-center"}`}
-                      >
-                        <Icon className={items.length >= 4 ? "h-4 w-4 shrink-0 text-primary" : "h-7 w-7 shrink-0 text-primary"} aria-hidden="true" />
-                        <span className={items.length >= 4 ? "truncate" : "line-clamp-2"}>{command.title}</span>
-                      </button>
-                    );
-                  })}
+                <div className="flex items-stretch gap-0.5">
+                  {(() => {
+                    const big = items.filter((command) => primaryCommands.has(command.id));
+                    const small = items.filter((command) => !primaryCommands.has(command.id));
+                    // Keep primary commands in the original order and stack the
+                    // remaining commands in columns of three.
+                    const large = big.length ? big : items.length <= 3 ? items : [];
+                    const compact = big.length ? small : items.length <= 3 ? [] : items;
+                    const renderCommand = (command: Command, large: boolean) => {
+                      const Icon = command.icon ?? Wrench;
+                      return (
+                        <button key={command.id} type="button" disabled={Boolean(command.disabledReason)}
+                          data-ribbon-size={large ? "large" : "small"}
+                          title={command.disabledReason ?? command.detail ?? command.title} onClick={command.run}
+                          className={`pro-ribbon-command flex shrink-0 items-center border border-transparent text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${large ? "h-[72px] w-[64px] flex-col justify-start gap-1 px-1 py-1.5 text-center" : "h-[23px] max-w-[144px] justify-start gap-1 px-1 text-start"}`}>
+                          <Icon className={large ? "h-7 w-7 shrink-0 text-primary" : "h-4 w-4 shrink-0 text-primary"} aria-hidden="true" />
+                          <span className={large ? "line-clamp-2" : "truncate"}>{command.title}</span>
+                        </button>
+                      );
+                    };
+                    return <>{large.map((command) => renderCommand(command, true))}{compact.length > 0 && <div className="grid grid-flow-col auto-cols-max grid-rows-3 gap-x-1 gap-y-0.5">{compact.map((command) => renderCommand(command, false))}</div>}</>;
+                  })()}
                 </div>
                 <div className="border-t pt-0.5 text-center text-[10px] leading-4 text-muted-foreground">
                   {t(`proRibbon.group.${group.label}`, { defaultValue: group.label })}

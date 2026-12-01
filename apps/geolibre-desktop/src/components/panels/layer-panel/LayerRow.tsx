@@ -307,6 +307,7 @@ export function LayerRow({
       data-testid="layer-row"
       data-layer-name={layer.name}
       data-layer-id={layer.id}
+      data-pro-selected={selected || undefined}
       className={`relative min-w-0 max-w-full rounded-sm border transition-colors ${
         showDetails ? "p-2" : "px-2 py-0.5"
       } ${
@@ -341,7 +342,7 @@ export function LayerRow({
       {dropTarget && draggedDisplayIndex >= 0 && draggedDisplayIndex < displayIndex && (
         <div className="pointer-events-none absolute -bottom-1 left-2 right-2 h-1 rounded-full bg-primary shadow-[0_0_0_2px_hsl(var(--background))]" />
       )}
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="pro-layer-row-header flex min-w-0 items-center gap-1">
         {/* Dedicated non-scroll drag grip (`touch-none` prevents browser
             vertical pan from cancelling an active reorder drag while the rest
             of the layer row scrolls naturally). */}
@@ -639,7 +640,7 @@ export function LayerRow({
           />
         )}
       {showDetails && (
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="pro-layer-row-actions mt-2 flex flex-wrap gap-1">
           <Button
             variant="ghost"
             size="icon"

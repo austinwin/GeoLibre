@@ -47,7 +47,8 @@ import {
   isPluginVisible,
 } from "../../lib/ui-profile";
 import { Button, ScrollArea, Separator } from "@geolibre/ui";
-import { Layers, PanelLeftOpen } from "lucide-react";
+import { Database, Filter, Layers, Map as MapIcon, MousePointer2, PanelLeftOpen, Pencil, Search, Tags, X } from "lucide-react";
+import { ContentsAlternateView, type ContentsView } from "./layer-panel/ContentsAlternateView";
 import { filterContents, type ContentsMode } from "./layer-panel/contents-filter";
 import { PasteStyleDialog } from "./PasteStyleDialog";
 import { participantCanEditLayer } from "../../lib/collab-protocol";
@@ -357,6 +358,9 @@ export function LayerPanel({
   const [layerSearch, setLayerSearch] = useState("");
   const searchTerm = layerSearch.trim().toLocaleLowerCase();
   const [contentsMode, setContentsMode] = useState<ContentsMode>("drawing");
+  const [contentsView, setContentsView] = useState<ContentsView>("drawing");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const primaryMapLabel = useAppStore((s) => s.primaryMapLabel);
   const filtering = Boolean(searchTerm) || contentsMode !== "drawing";
   const { layerIds: matchingLayerIds, groupIds: matchingGroupIds } = useMemo(
     () => filterContents(layers, layerGroups, searchTerm, contentsMode),
@@ -615,25 +619,33 @@ export function LayerPanel({
           identifyLayerId={identifyLayerId}
           onCollapse={() => setIsCollapsed(true)}
         />
-        <div className="flex items-center gap-1 border-b px-2 py-1">
-          <input type="search" value={layerSearch}
-            onChange={(event) => setLayerSearch(event.target.value)}
-            aria-label={t("proRibbon.searchLayers", { defaultValue: "Search layers" })}
-            placeholder={t("proRibbon.searchLayers", { defaultValue: "Search layers" })}
-            className="h-7 min-w-0 flex-1 rounded-sm border bg-background px-2 text-xs focus-visible:outline focus-visible:outline-primary"
-          />
-          {filtering && <span className="shrink-0 text-xs text-muted-foreground" role="status">{matchingLayerIds.size}/{layers.length}</span>}
+        <div className="pro-contents-search flex items-center gap-1 px-2 py-1">
+          <button type="button" className="flex h-6 w-6 shrink-0 items-center justify-center border border-transparent hover:bg-accent aria-pressed:bg-accent" aria-label={t("proContents.filter", { defaultValue: "Filter contents" })} aria-pressed={filterOpen || contentsMode !== "drawing"} onClick={() => setFilterOpen((value) => !value)}><Filter className="h-4 w-4" /></button>
+          <div className="relative min-w-0 flex-1">
+            <input type="search" value={layerSearch}
+              onChange={(event) => setLayerSearch(event.target.value)}
+              aria-label={t("proRibbon.searchLayers", { defaultValue: "Search layers" })}
+              placeholder={t("proRibbon.searchLayers", { defaultValue: "Search layers" })}
+              className="h-6 w-full rounded-none border bg-background ps-2 pe-6 text-xs focus-visible:outline focus-visible:outline-primary" />
+            <Search className="pointer-events-none absolute end-1.5 top-1 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          </div>
+          {filtering && <span className="shrink-0 text-[10px] text-muted-foreground" role="status">{matchingLayerIds.size}/{layers.length}</span>}
         </div>
-        <div className="flex items-center gap-1 border-b px-2 py-1">
-          <label htmlFor="contents-display-mode" className="shrink-0 text-xs text-muted-foreground">{t("proRibbon.listBy", { defaultValue: "List by" })}</label>
-          <select id="contents-display-mode" value={contentsMode} onChange={(event) => setContentsMode(event.target.value as ContentsMode)} className="h-7 min-w-0 flex-1 rounded-sm border bg-background px-1 text-xs">
-            <option value="drawing">{t("proRibbon.drawingOrder", { defaultValue: "Drawing Order" })}</option>
+        {filterOpen && <div className="flex items-center gap-1 px-2 pb-1">
+          <label htmlFor="contents-display-mode" className="text-xs">{t("proContents.filter", { defaultValue: "Filter contents" })}</label>
+          <select id="contents-display-mode" value={contentsMode} onChange={(event) => setContentsMode(event.target.value as ContentsMode)} className="h-6 min-w-0 flex-1 border bg-background text-xs">
+            <option value="drawing">{t("proContents.all", { defaultValue: "All layers" })}</option>
             <option value="visible">{t("proRibbon.visibleLayers", { defaultValue: "Visible Layers" })}</option>
             <option value="hidden">{t("proRibbon.hiddenLayers", { defaultValue: "Hidden Layers" })}</option>
             <option value="selectable">{t("proRibbon.selectableLayers", { defaultValue: "Selectable Layers" })}</option>
           </select>
+        </div>}
+        {contentsMode !== "drawing" && <div className="mx-2 mb-1 flex items-center gap-1 bg-accent px-2 py-0.5 text-xs"><span className="flex-1">{contentsMode === "visible" ? t("proRibbon.visibleLayers", { defaultValue: "Visible Layers" }) : contentsMode === "hidden" ? t("proRibbon.hiddenLayers", { defaultValue: "Hidden Layers" }) : t("proRibbon.selectableLayers", { defaultValue: "Selectable Layers" })}</span><button type="button" aria-label={t("proContents.clearFilter", { defaultValue: "Clear contents filter" })} onClick={() => setContentsMode("drawing")}><X className="h-3.5 w-3.5" /></button></div>}
+        <div className="pro-contents-tabs flex items-stretch border-b px-2" role="group" aria-label={t("proContents.views", { defaultValue: "Contents views" })}>
+          {([{id:"drawing", Icon:Layers, label:"Drawing Order"}, {id:"source", Icon:Database, label:"Data Source"}, {id:"selection", Icon:MousePointer2, label:"Selection"}, {id:"editing", Icon:Pencil, label:"Editing"}, {id:"labeling", Icon:Tags, label:"Labeling"}] as const).map(({id,Icon,label}) => <button key={id} type="button" aria-label={t(`proContents.view.${id}`, { defaultValue: label })} title={t(`proContents.view.${id}`, { defaultValue: label })} aria-pressed={contentsView === id} onClick={() => setContentsView(id)} className="flex h-8 w-9 shrink-0 items-center justify-center border-b-2 border-transparent hover:bg-accent aria-pressed:border-primary"><Icon className="h-5 w-5 text-primary" aria-hidden="true" /></button>)}
         </div>
-        <LayerHoverControls className="border-b px-3 py-1.5" />
+        <div className="pro-contents-heading px-3 py-1.5 text-xs font-semibold">{t(`proContents.view.${contentsView}`, { defaultValue: {drawing:"Drawing Order",source:"Data Source",selection:"Selection",editing:"Editing",labeling:"Labeling"}[contentsView] })}</div>
+        <LayerHoverControls className="pro-contents-hover-controls border-b px-3 py-1.5" />
       </div>
       <ScrollArea
         className="min-h-0 [&_[data-radix-scroll-area-viewport]]:touch-pan-y [&_[data-radix-scroll-area-viewport]]:overscroll-contain [&_[data-radix-scroll-area-viewport]>div]:block! [&_[data-radix-scroll-area-viewport]>div]:w-full! [&_[data-radix-scroll-area-viewport]>div]:min-w-0!"
@@ -652,12 +664,13 @@ export function LayerPanel({
         )}
         {/* Rows, group headers and the Background card are listitems carrying
             their nesting depth as aria-level. */}
-        <div
+        {contentsView !== "drawing" ? <ContentsAlternateView view={contentsView} layers={selectionLayers} selectedLayerId={selectedLayerId} selectedFeatureCount={selectedFeatureCount} canEditLayer={canEditLayer} /> : <div
           data-layer-list=""
           role="list"
           aria-label={t("sharedRail.layers")}
           className={`w-full min-w-0 p-2 ${compactLayerList ? "space-y-0.5" : "space-y-1"}`}
         >
+          <div className="pro-contents-map-root flex items-center gap-1 px-1 py-0.5 text-xs font-medium"><MapIcon className="h-4 w-4 text-primary" aria-hidden="true" />{primaryMapLabel || t("proMap.map", { defaultValue: "Map" })}</div>
           {visibleLayers.map((layer, displayIndex) => {
             const group = layer.groupId ? groupById.get(layer.groupId) : undefined;
             const groupCollapsed = group?.collapsed ?? false;
@@ -719,7 +732,7 @@ export function LayerPanel({
             onOpenBasemapPicker={() => setBasemapPickerOpen(true)}
             onOpenAppearance={() => setBackgroundAppearanceOpen(true)}
           />}
-        </div>
+        </div>}
       </ScrollArea>
       <Separator />
       <LayerPanelPlaceSearch mapControllerRef={mapControllerRef} />
