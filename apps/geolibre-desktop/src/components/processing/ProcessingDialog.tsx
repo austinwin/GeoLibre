@@ -43,6 +43,7 @@ import { isRunDisabled, runtimeStatusText } from "../../lib/processing-dialog-mo
 import { ExtentParameterGroup, ParameterField } from "./ProcessingDialogFields";
 
 interface ProcessingDialogProps {
+  dockHost?: HTMLDivElement;
   mapControllerRef: React.RefObject<MapEngine | null>;
   // Renders a raster tool output (a Cloud Optimized GeoTIFF, from the WASM
   // runner) as a new map layer. Wired by the desktop shell, which owns the
@@ -69,6 +70,7 @@ export function ProcessingDialog({
   onAddRaster,
   onAddLidar,
   services,
+  dockHost,
 }: ProcessingDialogProps) {
   const {
     open,
@@ -157,6 +159,7 @@ export function ProcessingDialog({
   } | null>(null);
 
   const onDragStart = (event: React.PointerEvent) => {
+    if (dockHost) return;
     if (window.innerWidth < 640 && document.documentElement.dataset.touchUi === "true") return;
     // Never begin a drag from an interactive control: the pointer capture would
     // swallow the ensuing click (e.g. the close button).
@@ -193,6 +196,7 @@ export function ProcessingDialog({
   };
 
   const onResizeStart = (event: React.PointerEvent) => {
+    if (dockHost) return;
     if (window.innerWidth < 640 && document.documentElement.dataset.touchUi === "true") return;
     // Don't also start a header drag; the grip lives outside the header but stop
     // propagation defensively.
@@ -362,7 +366,7 @@ export function ProcessingDialog({
 
   if (!open) return null;
 
-  return (
+  const panel = (
     <div
       ref={panelRef}
       data-processing-dialog=""
@@ -371,7 +375,7 @@ export function ProcessingDialog({
       tabIndex={-1}
       aria-labelledby="whitebox-toolbox-title"
       aria-modal={false}
-      style={{
+      style={dockHost ? undefined : {
         // Inline width/height (once resized) override the responsive w-/h- classes.
         ...(pos ? { left: pos.x, top: pos.y } : null),
         ...(size ? { width: size.w, height: size.h } : null),
@@ -387,8 +391,8 @@ export function ProcessingDialog({
         // w-[min(72rem,95vw)] class - so a viewport media query would keep the
         // two-column layout after the user has dragged the panel down to 400px
         // on a desktop, which is the same squeeze as a phone.
-        "@container/panel fixed z-40 flex h-[min(760px,calc(100vh-6rem))] w-[min(72rem,95vw)] flex-col overflow-hidden rounded-lg border bg-background shadow-xl",
-        pos ? "" : "left-1/2 top-16 -translate-x-1/2",
+        dockHost ? "@container/panel flex h-full min-h-0 w-full flex-col overflow-hidden bg-card" : "@container/panel fixed z-40 flex h-[min(760px,calc(100vh-6rem))] w-[min(72rem,95vw)] flex-col overflow-hidden rounded-lg border bg-background shadow-xl",
+        !dockHost && !pos ? "left-1/2 top-16 -translate-x-1/2" : "",
       )}
     >
       {/* Draw-bbox preview, portaled to <body> as a viewport-space SVG overlay
@@ -422,17 +426,17 @@ export function ProcessingDialog({
         onPointerMove={onDragMove}
         onPointerUp={onDragEnd}
         onPointerCancel={onDragEnd}
-        className="flex cursor-move touch-none select-none items-start justify-between gap-3 border-b px-5 py-3"
+        className={cn("flex select-none items-start justify-between gap-3 border-b", dockHost ? "px-2 py-2" : "cursor-move touch-none px-5 py-3")}
       >
         <div className="flex min-w-0 items-start gap-2">
           <GripHorizontal
-            className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+            className={cn("mt-0.5 h-4 w-4 shrink-0 text-muted-foreground", dockHost && "hidden")}
             aria-hidden="true"
           />
           <div className="min-w-0">
             <h2
               id="whitebox-toolbox-title"
-              className="text-lg font-semibold leading-none tracking-tight"
+              className={dockHost ? "text-sm font-medium" : "text-lg font-semibold leading-none tracking-tight"}
             >
               {t("processing.whitebox.toolbox")}
             </h2>
@@ -470,7 +474,7 @@ export function ProcessingDialog({
           wrapped to one word per line and its input ran off the right edge).
           Under @xl the two stack into equal-height rows instead, each scrolling
           on its own. */}
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-4 overflow-hidden p-5 @xl/panel:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] @xl/panel:grid-rows-[minmax(0,1fr)]">
+      <div className={cn("grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_minmax(0,1fr)] overflow-hidden @xl/panel:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] @xl/panel:grid-rows-[minmax(0,1fr)]", dockHost ? "gap-2 p-2" : "gap-4 p-5")}>
         {/* Divider follows the axis: a bottom rule between stacked rows, an end
             rule between side-by-side columns. */}
         <div className="flex min-h-0 flex-col gap-3 border-b pb-4 @xl/panel:border-b-0 @xl/panel:border-e @xl/panel:pb-0 @xl/panel:pe-4">
@@ -882,7 +886,7 @@ export function ProcessingDialog({
       {/* Resize grip (bottom-right). The diagonal lines hint the affordance.
           Pointer-only, so it is presentational - there is no keyboard resize to
           expose to assistive tech. */}
-      <div
+      {!dockHost && <div
         role="presentation"
         data-processing-resize-handle=""
         // eslint-disable-next-line local/no-physical-tailwind -- the resize grip's drag math and cursor are physical (bottom-right).
@@ -895,9 +899,10 @@ export function ProcessingDialog({
         <svg viewBox="0 0 10 10" className="h-full w-full text-muted-foreground" aria-hidden="true">
           <path d="M9 1 L1 9 M9 5 L5 9" stroke="currentColor" strokeWidth={1} fill="none" />
         </svg>
-      </div>
+      </div>}
     </div>
   );
+  return dockHost ? createPortal(panel, dockHost) : panel;
 }
 
 function JobOutputPanel({ job }: { job: WhiteboxJob }) {

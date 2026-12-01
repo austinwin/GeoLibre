@@ -35,12 +35,19 @@ export function DesktopShellProcessingDialogs({
   const vectorOpen = useAppStore(state => state.ui.vectorToolOpen !== null);
   const networkOpen = useAppStore(state => state.ui.networkToolOpen !== null);
   const networkDockHost = vectorOpen ? undefined : vectorDockHost;
+  const statisticsOpen = useAppStore(state => state.ui.statisticsToolOpen !== null);
+  const rasterOpen = useAppStore(state => state.ui.rasterToolOpen !== null);
+  const whiteboxOpen = useAppStore(state => state.ui.processingOpen);
   const statisticsDockHost = vectorOpen || networkOpen ? undefined : vectorDockHost;
+  const rasterDockHost = vectorOpen || networkOpen || statisticsOpen ? undefined : vectorDockHost;
+  const whiteboxDockHost = vectorOpen || networkOpen || statisticsOpen || rasterOpen ? undefined : vectorDockHost;
+  const batchDockHost = vectorOpen || networkOpen || statisticsOpen || rasterOpen || whiteboxOpen ? undefined : vectorDockHost;
   return (
     <>
       <MountWhenOpened isOpen={(ui) => ui.processingOpen}>
         <Suspense fallback={null}>
           <ProcessingDialog
+            dockHost={whiteboxDockHost}
             mapControllerRef={mapControllerRef}
             onAddRaster={async (bytes, name, fileName, { signal }) => {
               // Cast required: TS types Uint8Array as Uint8Array<ArrayBufferLike>,
@@ -109,7 +116,7 @@ export function DesktopShellProcessingDialogs({
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.batchToolsOpen}>
         <Suspense fallback={null}>
-          <BatchToolsDialog mapControllerRef={mapControllerRef} />
+          <BatchToolsDialog mapControllerRef={mapControllerRef} dockHost={batchDockHost} />
         </Suspense>
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.statisticsToolOpen}>
@@ -129,7 +136,7 @@ export function DesktopShellProcessingDialogs({
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.rasterToolOpen}>
         <Suspense fallback={null}>
-          <RasterToolsDialog mapControllerRef={mapControllerRef} />
+          <RasterToolsDialog mapControllerRef={mapControllerRef} dockHost={rasterDockHost} />
         </Suspense>
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.segmentationOpen}>

@@ -1,3 +1,4 @@
+import { ProcessingDockFrame } from "./ProcessingDockFrame";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
 import { useAppCapability, useAppStore, useLayersWhen } from "@geolibre/core";
 import type { GeoLibreLayer } from "@geolibre/core";
@@ -135,6 +136,7 @@ function toolDefaults(tool: RasterTool): Record<string, unknown> {
 }
 
 interface RasterToolsDialogProps {
+  dockHost?: HTMLDivElement;
   mapControllerRef: RefObject<MapEngine | null>;
 }
 
@@ -154,7 +156,7 @@ function sidecarRestriction(
   return privileges.includes("processing:sidecar") ? null : "toolbar.rasterTool.sidecarRestricted";
 }
 
-export function RasterToolsDialog({ mapControllerRef }: RasterToolsDialogProps): ReactElement {
+export function RasterToolsDialog({ mapControllerRef, dockHost }: RasterToolsDialogProps): ReactElement {
   const { t } = useTranslation();
   const openTool = useAppStore((s) => s.ui.rasterToolOpen);
   const setRasterToolOpen = useAppStore((s) => s.setRasterToolOpen);
@@ -997,52 +999,8 @@ export function RasterToolsDialog({ mapControllerRef }: RasterToolsDialogProps):
       ? t("toolbar.rasterTool.computingInBackground")
       : t("toolbar.rasterTool.readingInputs");
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next: boolean) => {
-        if (!next) {
-          // Clear the job so the poll effect's cleanup stops fetching; Radix
-          // keeps the dialog mounted for the exit animation otherwise.
-          setRasterToolOpen(null);
-          setJob(null);
-        }
-      }}
-    >
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{t("toolbar.rasterTool.dialogTitle")}</DialogTitle>
-          <DialogDescription>{t("toolbar.rasterTool.dialogDescription")}</DialogDescription>
-        </DialogHeader>
-
-        <div className="flex gap-4">
-          {/* Tool list */}
-          <ScrollArea className="h-[26rem] w-48 shrink-0 rounded-md border">
-            <div className="p-1">
-              {groups.map((group) => (
-                <div key={group.group} className="mb-1">
-                  <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                    {translateToolGroup(t, group.group)}
-                  </div>
-                  {group.tools.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => setSelectedId(entry.id)}
-                      className={cn(
-                        "w-full rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-accent",
-                        entry.id === selectedId && "bg-accent font-medium text-accent-foreground",
-                      )}
-                    >
-                      {translateToolName(t, "raster", entry)}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </ScrollArea>
-
-          {/* Parameter form + run + log */}
+  const closeTool = () => { setRasterToolOpen(null); setJob(null); };
+  const parameterForm = (
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <p className="text-sm text-muted-foreground">
               {translateToolDescription(t, "raster", tool)}
@@ -1378,6 +1336,57 @@ export function RasterToolsDialog({ mapControllerRef }: RasterToolsDialogProps):
               </div>
             )}
           </div>
+
+  );
+  if (open && dockHost) {
+    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "raster", tool)} onBack={closeTool}>{parameterForm}</ProcessingDockFrame>;
+  }
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next: boolean) => {
+        if (!next) {
+          // Clear the job so the poll effect's cleanup stops fetching; Radix
+          // keeps the dialog mounted for the exit animation otherwise.
+          setRasterToolOpen(null);
+          setJob(null);
+        }
+      }}
+    >
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{t("toolbar.rasterTool.dialogTitle")}</DialogTitle>
+          <DialogDescription>{t("toolbar.rasterTool.dialogDescription")}</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex gap-4">
+          {/* Tool list */}
+          <ScrollArea className="h-[26rem] w-48 shrink-0 rounded-md border">
+            <div className="p-1">
+              {groups.map((group) => (
+                <div key={group.group} className="mb-1">
+                  <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
+                    {translateToolGroup(t, group.group)}
+                  </div>
+                  {group.tools.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => setSelectedId(entry.id)}
+                      className={cn(
+                        "w-full rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-accent",
+                        entry.id === selectedId && "bg-accent font-medium text-accent-foreground",
+                      )}
+                    >
+                      {translateToolName(t, "raster", entry)}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+
+          {parameterForm}
         </div>
       </DialogContent>
     </Dialog>

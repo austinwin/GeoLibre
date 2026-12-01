@@ -1,4 +1,4 @@
-import { createPortal } from "react-dom";
+import { ProcessingDockFrame } from "./ProcessingDockFrame";
 import { preferredDistanceDefaults } from "@geolibre/processing";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
 import {
@@ -28,7 +28,7 @@ import {
   cn,
 } from "@geolibre/ui";
 import type { FeatureCollection } from "geojson";
-import { ArrowLeft, Loader2, Play } from "lucide-react";
+import { Loader2, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { buildSymbologyStyle } from "../../lib/assistant/symbology";
@@ -402,15 +402,7 @@ export function NetworkToolsDialog({ mapControllerRef, dockHost }: NetworkToolsD
           </div>
   );
   if (open && dockHost) {
-    return createPortal(
-      <section className="flex h-full min-h-0 flex-col bg-card" aria-label={t("network.title")}>
-        <header className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeTool} aria-label={t("proGP.back", { defaultValue: "Back to tools" })}><ArrowLeft className="h-4 w-4" /></Button>
-          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{translateToolName(t, "network", tool)}</h3>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">{parameterForm}</div>
-      </section>, dockHost
-    );
+    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "network", tool)} onBack={closeTool}>{parameterForm}</ProcessingDockFrame>;
   }
   return (
     <Dialog

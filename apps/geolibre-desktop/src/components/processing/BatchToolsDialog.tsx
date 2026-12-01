@@ -1,3 +1,4 @@
+import { ProcessingDockFrame } from "./ProcessingDockFrame";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
@@ -40,6 +41,7 @@ import { rejectOnAbort } from "../../lib/abortable";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 
 interface BatchToolsDialogProps {
+  dockHost?: HTMLDivElement;
   mapControllerRef: React.RefObject<MapEngine | null>;
 }
 
@@ -173,10 +175,11 @@ function viewportBoundsReader(
  * with shared parameters, on the client engine. Chaining tools into a model
  * moved to the Model Builder canvas (`model-builder/ModelBuilderPanel.tsx`).
  */
-export function BatchToolsDialog({ mapControllerRef }: BatchToolsDialogProps): ReactElement {
+export function BatchToolsDialog({ mapControllerRef, dockHost }: BatchToolsDialogProps): ReactElement {
   const { t } = useTranslation();
   const open = useAppStore((s) => s.ui.batchToolsOpen);
   const setOpen = useAppStore((s) => s.setBatchToolsOpen);
+  if (open && dockHost) return <ProcessingDockFrame host={dockHost} title={t("processing.batchTools.title")} onBack={() => setOpen(false)}><BatchPanel mapControllerRef={mapControllerRef} /></ProcessingDockFrame>;
 
   return (
     <Dialog
@@ -411,7 +414,7 @@ function BatchPanel({ mapControllerRef }: BatchToolsDialogProps): ReactElement {
   useEffect(() => () => abortRef.current?.abort(), []);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <Label className="text-xs">{t("processing.batchTools.tool")}</Label>
         <Select value={toolId} onChange={(e) => setToolId(e.target.value)}>
@@ -422,7 +425,7 @@ function BatchPanel({ mapControllerRef }: BatchToolsDialogProps): ReactElement {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
         {/* Shared parameters */}
         <div className="flex flex-col gap-3">
           <Label className="text-xs font-medium">

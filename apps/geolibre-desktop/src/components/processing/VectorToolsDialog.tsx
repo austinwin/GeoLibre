@@ -42,8 +42,8 @@ import {
   translateToolName,
 } from "../../lib/processing-tool-i18n";
 import { ParameterField } from "./ParameterField";
-import { ArrowLeft, Loader2, Play, Server, Square } from "lucide-react";
-import { createPortal } from "react-dom";
+import { Loader2, Play, Server, Square } from "lucide-react";
+import { ProcessingDockFrame } from "./ProcessingDockFrame";
 import type { FeatureCollection } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
@@ -629,15 +629,7 @@ export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDia
 
   );
   if (open && dockHost) {
-    return createPortal(
-      <section className="flex h-full min-h-0 flex-col bg-card" aria-label={t("processing.vectorTools.title")}>
-        <header className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeTool} aria-label={t("proGP.back", { defaultValue: "Back to tools" })}><ArrowLeft className="h-4 w-4" /></Button>
-          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{translateToolName(t, "vector", tool)}</h3>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">{parameterForm}</div>
-      </section>, dockHost
-    );
+    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "vector", tool)} onBack={closeTool}>{parameterForm}</ProcessingDockFrame>;
   }
   return (
     <Dialog open={open} onOpenChange={(next: boolean) => { if (!next) closeTool(); }}>

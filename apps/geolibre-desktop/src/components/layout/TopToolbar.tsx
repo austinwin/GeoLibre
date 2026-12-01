@@ -273,7 +273,8 @@ export function TopToolbar({
   const processingPaneAllowed = Boolean(geoprocessingHost) && useProfessionalRibbon && isMenuVisible(uiProfile, "processing") && deploymentCapabilities.has("processing:run");
   const processingPaneActive = useRightPanelState().activeId === PRO_GEOPROCESSING_PANEL_ID && processingPaneAllowed;
   const dockedToolOpen = useAppStore((state) => state.ui.vectorToolOpen !== null ||
-    state.ui.networkToolOpen !== null || state.ui.statisticsToolOpen !== null);
+    state.ui.networkToolOpen !== null || state.ui.statisticsToolOpen !== null ||
+    state.ui.rasterToolOpen !== null || state.ui.processingOpen || state.ui.batchToolsOpen);
   useEffect(() => {
     if (!processingPaneAllowed) return;
     return registerRightPanel({ id: PRO_GEOPROCESSING_PANEL_ID, title: () => t("proRibbon.geoprocessing", { defaultValue: "Geoprocessing" }), dock: "replace-style", defaultWidth: 340, render: () => {} });
