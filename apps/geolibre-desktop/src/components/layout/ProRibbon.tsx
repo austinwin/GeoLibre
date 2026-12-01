@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { Command } from "../../lib/commands";
 
 type RibbonGroup = { label: string; ids: readonly string[] };
-type RibbonTab = { label: string; groups: readonly RibbonGroup[] };
+type RibbonTab = { label: string; contextual?: boolean; groups: readonly RibbonGroup[] };
 
 /** Presentation only: IDs refer to the existing, permission-filtered registry. */
 const tabs: readonly RibbonTab[] = [
@@ -45,7 +45,7 @@ const tabs: readonly RibbonTab[] = [
     label: "View",
     groups: [
       { label: "Map navigation", ids: ["view.reset-north", "view.reset-pitch", "view.set-view", "view.previous", "view.next"] },
-      { label: "Windows", ids: ["pro.catalog", "settings.style-manager", "control.legend", "control.minimap"] },
+      { label: "Windows", ids: ["pro.catalog", "pro.attribute-table", "settings.style-manager", "control.legend", "control.minimap"] },
       { label: "Display", ids: ["control.view-state", "view.theme"] },
     ],
   },
@@ -64,6 +64,17 @@ const tabs: readonly RibbonTab[] = [
       { label: "Collaboration", ids: ["project.collaborate", "add.comment", "view.comments"] },
     ],
   },
+  { label: "Feature Layer", contextual: true, groups: [
+    { label: "Drawing", ids: ["pro.symbology"] },
+    { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection", "pro.zoom-selection"] },
+  ] },
+  { label: "Labeling", contextual: true, groups: [
+    { label: "Layer", ids: ["pro.label-toggle", "pro.symbology"] },
+  ] },
+  { label: "Data", contextual: true, groups: [
+    { label: "Table", ids: ["pro.attribute-table"] },
+    { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection"] },
+  ] },
 ];
 
 interface ProRibbonProps {
@@ -85,6 +96,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
   const commandById = new Map(commands.map((command) => [command.id, command]));
   const orderedTabs = [...tabs].sort((a, b) => Number(b.label === "Project") - Number(a.label === "Project"));
   const visibleTabs = orderedTabs.filter((tab) =>
+    (!tab.contextual || (tab.label === "Feature Layer" ? commandById.has("pro.symbology") : tab.label === "Labeling" ? commandById.has("pro.label-toggle") : commandById.has("pro.attribute-table"))) &&
     tab.groups.some((group) => group.ids.some((id) => commandById.has(id))),
   );
   const selected = visibleTabs.find((tab) => tab.label === active) ?? visibleTabs[0];
@@ -115,6 +127,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
             <button
               key={tab.label}
               type="button"
+              data-contextual={tab.contextual || undefined}
               aria-pressed={selected?.label === tab.label}
               onClick={() => {
                 setActive(tab.label);
@@ -162,7 +175,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                         key={command.id}
                         type="button"
                         disabled={Boolean(command.disabledReason)}
-                        title={command.disabledReason ?? command.title}
+                        title={command.disabledReason ?? command.detail ?? command.title}
                         onClick={() => command.run()}
                         className="flex min-h-[68px] w-[72px] shrink-0 flex-col items-center justify-start gap-1 rounded-sm border border-transparent px-1 py-1.5 text-center text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
                       >

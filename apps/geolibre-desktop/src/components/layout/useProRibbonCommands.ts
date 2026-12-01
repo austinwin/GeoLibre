@@ -1,4 +1,7 @@
 import {
+  DEFAULT_LAYER_STYLE,
+  pluginOwnsPaint,
+  styleValue,
   canRedoProjectRestore,
   canUndoProjectRestore,
   IDENTIFY_ALL_LAYERS_ID,
@@ -10,7 +13,7 @@ import {
 import type { MapEngine } from "@geolibre/map";
 import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
 import { openRightPanel } from "@geolibre/plugins/right-panel-registry";
-import { FolderOpen, Locate, MousePointer, Redo2, SquareDashed, SquareFunction, Undo2, X } from "lucide-react";
+import { FolderOpen, Locate, MousePointer, Palette, Redo2, SquareDashed, SquareFunction, TableProperties, Type, Undo2, X } from "lucide-react";
 import { useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
@@ -18,11 +21,13 @@ import { useDesktopSettingsStore } from "../../hooks/useDesktopSettings";
 import { BROWSER_PANEL_ID } from "../../hooks/useRegisterBrowserPanel";
 import type { Command } from "../../lib/commands";
 import { editMenuItemCapability } from "../../lib/deployment-gates";
-import { clearFeatureSelection, zoomToSelection } from "../../lib/selection-actions";
+import { clearFeatureSelection, openLayerAttributeTable, zoomToSelection } from "../../lib/selection-actions";
+import { canOpenLayerAttributeTable } from "../../lib/attribute-table-source";
+import { getAttributePropertyNames } from "../../lib/expression-inputs";
 import { isMenuItemVisible, isMenuVisible } from "../../lib/ui-profile";
 
 /** Ribbon-specific shortcuts use the same state and gates as EditMenu. */
-export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | null>, enabled: boolean): Command[] {
+export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | null>, enabled: boolean, onOpenStylePanel?: () => void): Command[] {
   const { t } = useTranslation();
   const profile = useDesktopSettingsStore((s) => s.desktopSettings.uiProfile);
   const capabilities = useAppStore((s) => s.deploymentCapabilities);
@@ -41,6 +46,8 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
     const required = editMenuItemCapability(id);
     return isMenuVisible(profile, "edit") && isMenuItemVisible(profile, id) && (!required || capabilities.has(required));
   };
+  const activeLayer = useAppStore((s) => s.layers.find((layer) => layer.id === s.selectedLayerId));
+  const renderer = useAppStore((s) => s.primaryRenderer);
   if (!enabled) return [];
   const result: Command[] = [
     { id: "pro.catalog", title: t("proRibbon.catalog", { defaultValue: "Catalog" }), group: "Windows", icon: FolderOpen, run: () => { openRightPanel(BROWSER_PANEL_ID); } },
@@ -55,5 +62,34 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
   add("edit.selectByLocation", { id: "pro.select-location", title: t("proRibbon.selectLocation", { defaultValue: "Select By Location" }), group: "Selection", icon: Locate, run: () => setSelectByLocationOpen(true) }, twoSelectable);
   add("edit.clearSelection", { id: "pro.clear-selection", title: t("proRibbon.clear", { defaultValue: "Clear" }), group: "Selection", icon: X, run: clearFeatureSelection }, selection);
   add("edit.zoomToSelection", { id: "pro.zoom-selection", title: t("toolbar.item.zoomToSelection"), group: "Selection", icon: SquareDashed, run: () => zoomToSelection(mapControllerRef.current) }, selection);
+  if (activeLayer && canOpenLayerAttributeTable(activeLayer)) {
+    result.push({ id: "pro.attribute-table", title: t("layers.openAttributeTable"), group: "Data", icon: TableProperties, run: () => openLayerAttributeTable(activeLayer.id) });
+  }
+  // Start with the GeoJSON renderer path whose label style is directly controlled
+  // by the application. Other providers keep their existing style controls.
+  if (activeLayer?.type === "geojson" && !pluginOwnsPaint(activeLayer)) {
+    if (onOpenStylePanel) {
+      result.push({ id: "pro.symbology", title: t("proRibbon.symbology", { defaultValue: "Symbology" }), group: "Drawing", icon: Palette, run: onOpenStylePanel });
+    }
+    if (renderer === "maplibre" && capabilities.has("project:edit")) {
+      const labels = { ...DEFAULT_LAYER_STYLE.labels, ...styleValue(activeLayer.style, "labels") };
+      result.push({
+        id: "pro.label-toggle",
+        title: t("proRibbon.label", { defaultValue: "Label" }),
+        group: "Layer",
+        icon: Type,
+        run: () => {
+          const state = useAppStore.getState();
+          const current = state.layers.find((layer) => layer.id === activeLayer.id);
+          if (!current || state.selectedLayerId !== current.id || !state.deploymentCapabilities.has("project:edit")) return;
+          const currentLabels = { ...DEFAULT_LAYER_STYLE.labels, ...styleValue(current.style, "labels") };
+          const field = currentLabels.field || getAttributePropertyNames(current)[0] || "";
+          if (!currentLabels.enabled && !field && !currentLabels.expression) return;
+          state.setLayerStyle(current.id, { labels: { ...currentLabels, field, enabled: !currentLabels.enabled } });
+        },
+        detail: labels.enabled ? t("proRibbon.labelsOn", { defaultValue: "Labels on" }) : t("proRibbon.labelsOff", { defaultValue: "Labels off" }),
+      });
+    }
+  }
   return result;
 }

@@ -80,6 +80,7 @@ interface TopToolbarProps {
   // instance — two would not coordinate their in-flight "open recent" aborts.
   projectFiles: ProjectFileActions;
   onOpenDiagnostics: () => void;
+  onOpenStylePanel?: () => void;
   onOpenProjectHistory: () => void;
   onToggleThemeMode: () => void;
   // Opens the Offline Basemap Extract panel, mounted in DesktopShell over the
@@ -109,6 +110,7 @@ export function TopToolbar({
   collaboration,
   projectFiles,
   onOpenDiagnostics,
+  onOpenStylePanel,
   onOpenProjectHistory,
   onToggleThemeMode,
   onOpenBasemapExtract,
@@ -261,7 +263,7 @@ export function TopToolbar({
   const [processingMenuOpen, setProcessingMenuOpen] = useState(false);
   const [legacyMenusVisible, setLegacyMenusVisible] = useState(false);
   const useProfessionalRibbon = !viewer && !compact && showLabels && !mobileShell;
-  const proCommands = useProRibbonCommands(mapControllerRef, useProfessionalRibbon);
+  const proCommands = useProRibbonCommands(mapControllerRef, useProfessionalRibbon, onOpenStylePanel);
   // The palette lists what the menus would show under the active UI profile and
   // platform, plus one entry per processing tool (loaded when either searchable
   // surface first opens).

@@ -1,0 +1,20 @@
+# Professional workspace parity tracker
+
+Reference: ArcGIS Pro professional desktop workflows, with independently authored assets and browser-local execution. No pixel or feature parity is claimed without visual/functional tests.
+
+| Area | State | Next validation / gap |
+| --- | --- | --- |
+| Default light theme | Implemented | Check fresh launch on Windows/macOS and browser |
+| Quick access, ribbon | Partial | Mixed-size original GIS icons, split buttons, keyboard navigation, reference screenshots |
+| Contextual Feature Layer, Labeling, Data | Partial | Validate actual commands and add full controls; currently basic GeoJSON labeling toggle |
+| Contents | Partial | Hierarchy, legend expansion, drawing order, selection modes |
+| Catalog | Partial | Project hierarchy, folder/database connections, tabs, project maps and layouts |
+| Attribute table | Partial | Virtualized grid, field actions, selection footer; add multi-table tabs and selection workflows |
+| Symbology | Partial | Existing editor reachable from contextual ribbon; match pane UX |
+| Geoprocessing | Partial | Existing tools; docked searchable pane, parameters, history |
+| Maplex-like labeling | Partial foundation | Existing label rendering, polygon anchors, line placement; independently develop conflict priorities, candidate ranking, placement rules, cross-layer collision handling |
+| Map/layout tabs | Missing parity | Implement real project map/layout view lifecycle |
+| Visual regression | Not verified | Capture matching reference and app screenshots at 1920x1080, 100% scaling, compare layout and interactions |
+| Deployment | Prior Vercel commit 2a71cb4 successful | Verify every new deployment and CI |
+
+Do not replace the existing renderer or geoprocessing engine solely to restyle the UI. Keep original icon artwork, accessibility, mobile/embed behavior, and existing access controls.

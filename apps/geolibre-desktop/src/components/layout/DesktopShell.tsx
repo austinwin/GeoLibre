@@ -506,6 +506,7 @@ export function DesktopShell({
             themeMode={themeMode}
             collaboration={collaboration}
             projectFiles={projectFiles}
+            onOpenStylePanel={layoutOptions.stylePanelVisible ? openStylePanel : undefined}
             onOpenDiagnostics={() => setDiagnosticsOpen(true)}
             onOpenProjectHistory={() => {
               projectHistory.clearRestoreError();

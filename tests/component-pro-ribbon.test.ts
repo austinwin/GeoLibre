@@ -55,3 +55,18 @@ it("omits professional ribbon actions outside the authoring layout and disables 
     hook.unmount();
   }
 });
+
+// Contextual tabs must not appear for an empty project or a disabled tool.
+it("shows Data only when an attribute-table command is available", () => {
+  const base: Command[] = [{ id: "view.zoom-in", title: "Zoom In", group: "Navigate", run: () => {} }];
+  let opens = 0;
+  const props = { title: "Test", menusVisible: false, onToggleMenus: () => {}, onSearch: () => {} };
+  const view = render(createElement(ProRibbon, { ...props, commands: base }));
+  try {
+    assert.equal(screen.queryByRole("button", { name: "Data" }), null);
+    view.rerender(createElement(ProRibbon, { ...props, commands: [...base, { id: "pro.attribute-table", title: "Attribute Table", group: "Data", run: () => { opens++; } }] }));
+    fireEvent.click(screen.getByRole("button", { name: "Data" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attribute Table" }));
+    assert.equal(opens, 1);
+  } finally { view.unmount(); }
+});

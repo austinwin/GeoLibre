@@ -5328,3 +5328,14 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
     background-color: #f1f1f1;
   }
 }
+
+/* Contextual tools appear only when the selected layer supports them. */
+:root:not(.dark) [data-pro-workspace="true"] .pro-ribbon-tabs button[data-contextual="true"] {
+  background-color: #e7f0f8;
+  color: #24465d;
+  border-top: 2px solid #79a6c9;
+}
+:root:not(.dark) [data-pro-workspace="true"] .pro-ribbon-tabs button[data-contextual="true"][aria-pressed="true"] {
+  background-color: white;
+  border-bottom-color: #0076bd;
+}
