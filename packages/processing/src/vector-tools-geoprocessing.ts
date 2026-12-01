@@ -517,7 +517,7 @@ export const simplifyTool: ProcessingAlgorithm = {
       label: "Processing coordinate system",
       type: "string",
       required: true,
-      visibleWhen: { param: "toleranceUnit", notIn: ["degrees"] },
+      visibleWhen: { param: "toleranceUnit", in: DISTANCE_UNIT_OPTIONS.map(option => option.value) },
       description: "Projected CRS (EPSG code or PROJ definition), e.g. EPSG:2278 for Texas South Central US survey feet. Select a CRS appropriate for the data.",
     },
     {
@@ -539,7 +539,9 @@ export const simplifyTool: ProcessingAlgorithm = {
       ctx.addResultLayer?.("Simplify", simplified);
       return;
     }
-    if (!isDistanceUnit(unit) || !Number.isFinite(tolerance) || tolerance < 0) {
+    const rawTolerance = ctx.parameters.tolerance ?? 0.01;
+    if (!isDistanceUnit(unit) || (typeof rawTolerance !== "number" && typeof rawTolerance !== "string") ||
+      !Number.isFinite(Number(rawTolerance)) || Number(rawTolerance) < 0 || String(rawTolerance).trim() === "") {
       ctx.log("Error: choose a supported tolerance unit and a finite, non-negative distance");
       return;
     }

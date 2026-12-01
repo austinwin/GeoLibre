@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { preferredDistanceDefaults } from "@geolibre/processing";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
 import { shouldZoomToNewLayers, useAppStore, useLayersWhen } from "@geolibre/core";
@@ -25,7 +26,7 @@ import {
   cn,
 } from "@geolibre/ui";
 import type { FeatureCollection } from "geojson";
-import { Loader2, Play } from "lucide-react";
+import { ArrowLeft, Loader2, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { buildSymbologyStyle } from "../../lib/assistant/symbology";
@@ -40,6 +41,7 @@ import { ParameterField } from "./ParameterField";
 
 interface StatisticsToolsDialogProps {
   mapControllerRef: React.RefObject<MapEngine | null>;
+  dockHost?: HTMLDivElement;
 }
 
 /**
@@ -93,6 +95,7 @@ function isNumericValue(value: unknown): boolean {
  */
 export function StatisticsToolsDialog({
   mapControllerRef,
+  dockHost,
 }: StatisticsToolsDialogProps): ReactElement {
   const { t } = useTranslation();
   const openTool = useAppStore((s) => s.ui.statisticsToolOpen);
@@ -366,44 +369,8 @@ export function StatisticsToolsDialog({
     void handleRunRef.current();
   }, [autoRunPending]);
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next: boolean) => {
-        if (!next) setStatisticsToolOpen(null);
-      }}
-    >
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{t("statistics.title")}</DialogTitle>
-          <DialogDescription>{t("statistics.description")}</DialogDescription>
-        </DialogHeader>
-
-        <div className="flex gap-4">
-          {/* Tool list */}
-          <ScrollArea className="h-[24rem] w-52 shrink-0 rounded-md border">
-            <div className="p-1">
-              <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                {t("statistics.heading")}
-              </div>
-              {STATISTICS_TOOLS.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  disabled={running}
-                  onClick={() => setSelectedId(entry.id)}
-                  className={cn(
-                    "w-full rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-accent",
-                    entry.id === selectedId && "bg-accent font-medium text-accent-foreground",
-                  )}
-                >
-                  {translateToolName(t, "statistics", entry)}
-                </button>
-              ))}
-            </div>
-          </ScrollArea>
-
-          {/* Parameter form + run + log */}
+  const closeTool = () => { abortRef.current?.abort(); setStatisticsToolOpen(null); };
+  const parameterForm = (
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <p className="text-sm text-muted-foreground">
               {translateToolDescription(t, "statistics", tool)}
@@ -464,6 +431,56 @@ export function StatisticsToolsDialog({
               <div ref={logEndRef} />
             </ScrollArea>
           </div>
+  );
+  if (open && dockHost) {
+    return createPortal(
+      <section className="flex h-full min-h-0 flex-col bg-card" aria-label={t("statistics.title")}>
+        <header className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeTool} aria-label={t("proGP.back", { defaultValue: "Back to tools" })}><ArrowLeft className="h-4 w-4" /></Button>
+          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{translateToolName(t, "statistics", tool)}</h3>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">{parameterForm}</div>
+      </section>, dockHost
+    );
+  }
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next: boolean) => {
+        if (!next) closeTool();
+      }}
+    >
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{t("statistics.title")}</DialogTitle>
+          <DialogDescription>{t("statistics.description")}</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex gap-4">
+          {/* Tool list */}
+          <ScrollArea className="h-[24rem] w-52 shrink-0 rounded-md border">
+            <div className="p-1">
+              <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
+                {t("statistics.heading")}
+              </div>
+              {STATISTICS_TOOLS.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  disabled={running}
+                  onClick={() => setSelectedId(entry.id)}
+                  className={cn(
+                    "w-full rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-accent",
+                    entry.id === selectedId && "bg-accent font-medium text-accent-foreground",
+                  )}
+                >
+                  {translateToolName(t, "statistics", entry)}
+                </button>
+              ))}
+            </div>
+          </ScrollArea>
+
+          {parameterForm}
         </div>
       </DialogContent>
     </Dialog>

@@ -1,4 +1,4 @@
-import { shouldZoomToNewLayers } from "@geolibre/core";
+import { shouldZoomToNewLayers, useAppStore } from "@geolibre/core";
 import type { MapEngine } from "@geolibre/map";
 import { addLidarLayerFromBytes } from "@geolibre/plugins/component-helpers";
 import { addRasterToMap } from "@geolibre/plugins/maplibre-raster";
@@ -30,6 +30,12 @@ export function DesktopShellProcessingDialogs({
   mapControllerRef,
   vectorDockHost,
 }: DesktopShellProcessingDialogsProps) {
+  // At most one execution form may occupy the shared dock. A second tool
+  // opened independently remains a dialog, preserving its own run state.
+  const vectorOpen = useAppStore(state => state.ui.vectorToolOpen !== null);
+  const networkOpen = useAppStore(state => state.ui.networkToolOpen !== null);
+  const networkDockHost = vectorOpen ? undefined : vectorDockHost;
+  const statisticsDockHost = vectorOpen || networkOpen ? undefined : vectorDockHost;
   return (
     <>
       <MountWhenOpened isOpen={(ui) => ui.processingOpen}>
@@ -93,7 +99,7 @@ export function DesktopShellProcessingDialogs({
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.networkToolOpen}>
         <Suspense fallback={null}>
-          <NetworkToolsDialog mapControllerRef={mapControllerRef} />
+          <NetworkToolsDialog mapControllerRef={mapControllerRef} dockHost={networkDockHost} />
         </Suspense>
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.ogcProcessesOpen}>
@@ -108,7 +114,7 @@ export function DesktopShellProcessingDialogs({
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.statisticsToolOpen}>
         <Suspense fallback={null}>
-          <StatisticsToolsDialog mapControllerRef={mapControllerRef} />
+          <StatisticsToolsDialog mapControllerRef={mapControllerRef} dockHost={statisticsDockHost} />
         </Suspense>
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.geocodeOpen}>

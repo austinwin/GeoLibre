@@ -367,9 +367,8 @@ def _simplify(
 ) -> tuple[dict, list[str]]:
     """Reduce vertices with a legacy degree or explicit projected tolerance."""
     gdf = _load_gdf(geojson, "Input layer")
-    # Tolerance is in degrees (the geometry stays in WGS84), matching the UI
-    # label and the client engine. Do not introduce a metric-projected path
-    # here without also reinterpreting the tolerance unit.
+    # Missing units preserve legacy degree-based runs. Linear tolerances
+    # require an explicit projected CRS with known horizontal units.
     raw_tolerance = parameters.get("tolerance", 0.01)
     if raw_tolerance is None:
         raw_tolerance = 0.01
