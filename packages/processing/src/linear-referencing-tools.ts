@@ -1,3 +1,4 @@
+import { LINEAR_UNIT_METERS, DISTANCE_UNIT_OPTIONS, convertDistance, isDistanceUnit, distanceUnitParameter } from "./linear-units";
 // Linear referencing: routes with M (measure) values, locating features along
 // routes, and dynamic segmentation of event tables (#3530).
 //
@@ -27,12 +28,7 @@ import type { ProcessingAlgorithm, ProcessingContext } from "./types";
 const EARTH_RADIUS_M = 6371008.8;
 
 /** Length units a measure can be expressed in, as metres per unit. */
-export const MEASURE_UNITS = {
-  meters: 1,
-  kilometers: 1000,
-  feet: 0.3048,
-  miles: 1609.344,
-} as const;
+export const MEASURE_UNITS = LINEAR_UNIT_METERS;
 
 export type MeasureUnit = keyof typeof MEASURE_UNITS;
 
@@ -328,12 +324,7 @@ function routeIdOf(feature: Feature, field: string | undefined, index: number): 
   return value === null || value === undefined ? "" : String(value);
 }
 
-const UNIT_OPTIONS = [
-  { value: "meters", label: "Meters" },
-  { value: "kilometers", label: "Kilometers" },
-  { value: "feet", label: "Feet" },
-  { value: "miles", label: "Miles" },
-];
+const UNIT_OPTIONS = DISTANCE_UNIT_OPTIONS;
 
 export const createRoutesTool: ProcessingAlgorithm = {
   id: "create-routes",
@@ -394,7 +385,11 @@ export const createRoutesTool: ProcessingAlgorithm = {
       ctx.log("Error: choose the start and end measure fields");
       return;
     }
-    const unit = (ctx.parameters.unit as MeasureUnit) ?? "meters";
+    const unit = ctx.parameters.unit ?? "meters";
+    if (!isDistanceUnit(unit)) {
+      ctx.log("Error: unknown route measure unit");
+      return;
+    }
     const routeIdField = (ctx.parameters.routeIdField as string | undefined) || undefined;
     const features: Feature[] = [];
     let skipped = 0;
@@ -410,7 +405,7 @@ export const createRoutesTool: ProcessingAlgorithm = {
         }
       }
       const geometry = measureLine(feature.geometry, {
-        unit: unit in MEASURE_UNITS ? unit : "meters",
+        unit,
         fromMeasure,
         toMeasure,
       });
@@ -524,12 +519,13 @@ export const locateFeaturesAlongRoutesTool: ProcessingAlgorithm = {
     },
     {
       id: "radius",
-      label: "Search radius (m)",
+      label: "Search radius",
       type: "number",
       default: 50,
       min: 0,
       step: 1,
     },
+    distanceUnitParameter("radiusUnit", "Search radius unit", "meters"),
     {
       id: "allRoutes",
       label: "Report every route within the radius",
@@ -546,7 +542,11 @@ export const locateFeaturesAlongRoutesTool: ProcessingAlgorithm = {
       return;
     }
     const routeIdField = (ctx.parameters.routeIdField as string | undefined) || undefined;
-    const radius = Math.max(0, Number(ctx.parameters.radius ?? 50) || 0);
+    const radius = convertDistance(Number(ctx.parameters.radius ?? 50), ctx.parameters.radiusUnit, "meters");
+    if (!Number.isFinite(radius) || radius < 0) {
+      ctx.log("Error: search radius must be non-negative with a valid distance unit");
+      return;
+    }
     const allRoutes = Boolean(ctx.parameters.allRoutes);
     const routes = [...collectRoutes(routesLayer.geojson, routeIdField, ctx.log).values()].flat();
     const features: Feature[] = [];

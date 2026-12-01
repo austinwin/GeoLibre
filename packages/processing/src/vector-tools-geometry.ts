@@ -1,3 +1,4 @@
+import { DISTANCE_UNIT_OPTIONS, convertDistance, isDistanceUnit } from "./linear-units";
 // Geometry vector tools: reproject, explode, aggregate, smooth, vertices, points along, grid and Voronoi.
 
 import flatten from "@turf/flatten";
@@ -23,7 +24,6 @@ import {
   computeStat,
   stableStringify,
   collectPoints,
-  LINEAR_UNITS,
   type LinearUnit,
 } from "./vector-tools-common";
 
@@ -581,11 +581,7 @@ export const pointsAlongGeometryTool: ProcessingAlgorithm = {
       label: "Units",
       type: "select",
       default: "kilometers",
-      options: [
-        { value: "kilometers", label: "Kilometers" },
-        { value: "meters", label: "Meters" },
-        { value: "miles", label: "Miles" },
-      ],
+      options: DISTANCE_UNIT_OPTIONS,
     },
   ],
   run: (ctx) => {
@@ -597,15 +593,15 @@ export const pointsAlongGeometryTool: ProcessingAlgorithm = {
       return;
     }
     const units = (ctx.parameters.units as string) || "kilometers";
-    if (!LINEAR_UNITS.has(units)) {
+    if (!isDistanceUnit(units)) {
       ctx.log(`Error: unknown units '${units}'`);
       return;
     }
-    const alongUnits = units as LinearUnit;
+    const alongUnits: LinearUnit = units === "kilometers" || units === "meters" || units === "miles" ? units : "meters";
     // Turf is Earth-locked: pre-scale the user's ground interval into Turf's
     // frame for the walk, and post-scale every length Turf measures back into
     // the active body's frame before it reaches the distance column.
-    const turfInterval = bodyLengthToEarth(interval);
+    const turfInterval = bodyLengthToEarth(convertDistance(interval, units, alongUnits));
     const parts: {
       feature: Feature;
       part: Position[];
@@ -656,7 +652,7 @@ export const pointsAlongGeometryTool: ProcessingAlgorithm = {
         points.push(lastPushed);
       }
       const last = part[part.length - 1];
-      const endDistance = roundDistance(earthLengthToBody(length));
+      const endDistance = roundDistance(convertDistance(earthLengthToBody(length), alongUnits, units));
       const previous = lastPushed?.geometry.coordinates;
       // When the length is an (near) exact multiple of the interval, the last
       // stepped point already sits on the end vertex; keep one point but snap

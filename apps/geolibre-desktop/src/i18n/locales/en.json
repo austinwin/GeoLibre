@@ -7222,7 +7222,13 @@
               "options": {
                 "kilometers": "Kilometers",
                 "meters": "Meters",
-                "miles": "Miles"
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
               }
             },
             "side": {
@@ -7582,7 +7588,13 @@
               "options": {
                 "kilometers": "Kilometers",
                 "meters": "Meters",
-                "miles": "Miles"
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
               }
             }
           }
@@ -8105,10 +8117,15 @@
             "unit": {
               "label": "Measure unit",
               "options": {
-                "meters": "Meters",
                 "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
                 "feet": "Feet",
-                "miles": "Miles"
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
               }
             },
             "fromField": {
@@ -8134,7 +8151,21 @@
               "description": "Leave empty to use the route feature id or index."
             },
             "radius": {
-              "label": "Search radius (m)"
+              "label": "Search radius"
+            },
+            "radiusUnit": {
+              "label": "Search radius unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "allRoutes": {
               "label": "Report every route within the radius",
@@ -8306,12 +8337,26 @@
               "label": "Metric",
               "options": {
                 "time": "Travel time (minutes)",
-                "distance": "Distance (km)"
+                "distance": "Distance"
               }
             },
             "contours": {
               "label": "Contours",
-              "description": "Comma-separated values (minutes for time, km for distance)"
+              "description": "Comma-separated values (minutes for time, selected unit for distance)"
+            },
+            "contourUnit": {
+              "label": "Distance unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "endpoint": {
               "label": "Routing server (Valhalla)"
@@ -8675,7 +8720,21 @@
               "label": "Neighbors (k)"
             },
             "threshold": {
-              "label": "Distance band (km)"
+              "label": "Distance band"
+            },
+            "thresholdUnit": {
+              "label": "Distance band unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "permutations": {
               "label": "Permutations",
@@ -8705,7 +8764,21 @@
               "label": "Neighbors (k)"
             },
             "threshold": {
-              "label": "Distance band (km)"
+              "label": "Distance band"
+            },
+            "thresholdUnit": {
+              "label": "Distance band unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "permutations": {
               "label": "Permutations",
@@ -8735,7 +8808,21 @@
               "label": "Neighbors (k)"
             },
             "threshold": {
-              "label": "Distance band (km)"
+              "label": "Distance band"
+            },
+            "thresholdUnit": {
+              "label": "Distance band unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             }
           }
         },
@@ -8760,10 +8847,38 @@
               "description": "Numeric field weighting each point; blank = equal weight."
             },
             "bandwidth": {
-              "label": "Search radius / bandwidth (km)"
+              "label": "Search radius / bandwidth"
+            },
+            "bandwidthUnit": {
+              "label": "Bandwidth unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "cellSize": {
-              "label": "Cell size (km)"
+              "label": "Cell size"
+            },
+            "cellSizeUnit": {
+              "label": "Cell size unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             }
           }
         },
@@ -8779,8 +8894,22 @@
               "description": "Timestamp per point: an ISO date/time string or an epoch (seconds or milliseconds)."
             },
             "cellSize": {
-              "label": "Cell size (km)",
-              "description": "Edge length of each square spatial bin, in kilometres."
+              "label": "Cell size",
+              "description": "Edge length of each square spatial bin."
+            },
+            "cellSizeUnit": {
+              "label": "Cell size unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "timeStep": {
               "label": "Time-step interval"
@@ -8910,7 +9039,21 @@
               "label": "Layer"
             },
             "eps": {
-              "label": "Search distance (m)"
+              "label": "Search distance"
+            },
+            "epsUnit": {
+              "label": "Search distance unit",
+              "options": {
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
             },
             "minPoints": {
               "label": "Minimum points",

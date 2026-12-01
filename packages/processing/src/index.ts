@@ -1,3 +1,4 @@
+export * from "./linear-units";
 export * from "./types";
 export {
   ALGORITHMS,

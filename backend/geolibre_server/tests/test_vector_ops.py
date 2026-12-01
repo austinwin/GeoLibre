@@ -1831,3 +1831,15 @@ def test_buffer_empty_geometries_raises_value_error() -> None:
 def test_centroids_empty_geometries_raises_value_error() -> None:
     with pytest.raises(ValueError, match="contains no valid geometry coordinates to project"):
         run_vector_tool("centroids", NULL_GEOM_LAYER)
+
+@pytest.mark.parametrize("unit,factor", [
+    ("feet", 0.3048), ("us_survey_feet", 1200 / 3937), ("yards", 0.9144),
+    ("centimeters", 0.01), ("millimeters", 0.001), ("nautical_miles", 1852),
+])
+def test_buffer_additional_linear_units(unit, factor):
+    actual, _ = run_vector_tool("buffer", SQUARE, parameters={"distance": 100, "units": unit})
+    expected, _ = run_vector_tool("buffer", SQUARE, parameters={"distance": 100 * factor, "units": "meters"})
+    from shapely.geometry import shape
+    assert shape(actual["features"][0]["geometry"]).equals_exact(
+        shape(expected["features"][0]["geometry"]), 1e-10
+    )

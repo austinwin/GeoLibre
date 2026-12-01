@@ -1,3 +1,4 @@
+import { convertDistance, distanceUnitParameter } from "./linear-units";
 import bbox from "@turf/bbox";
 import centroid from "@turf/centroid";
 import { featureCollection, polygon as turfPolygon } from "@turf/helpers";
@@ -360,13 +361,14 @@ const WEIGHTS_PARAMS = [
   },
   {
     id: "threshold",
-    label: "Distance band (km)",
+    label: "Distance band",
     type: "number" as const,
     default: 10,
     min: 0,
     step: 1,
     visibleWhen: { param: "weightsType", in: ["distance"] },
   },
+  distanceUnitParameter("thresholdUnit", "Distance band unit", "kilometers", { param: "weightsType", in: ["distance"] }),
 ];
 
 const PERMUTATIONS_PARAM = {
@@ -394,7 +396,8 @@ function readWeightsParams(ctx: ProcessingContext): {
   // min: 0). Clamp permutations to the declared [99, 9999] bounds, since
   // scripting callers can bypass the UI's input constraints.
   const thresholdRaw = Number(ctx.parameters.threshold);
-  const threshold = Number.isFinite(thresholdRaw) ? Math.max(0, thresholdRaw) : 10;
+  const threshold = convertDistance(Number.isFinite(thresholdRaw) ? Math.max(0, thresholdRaw) : 10,
+    ctx.parameters.thresholdUnit, "kilometers");
   const permutations = Math.min(
     9999,
     Math.max(99, Math.round(Number(ctx.parameters.permutations) || 999)),
@@ -442,6 +445,10 @@ export const globalMoransITool: ProcessingAlgorithm = {
       return;
     }
     const { type, k, threshold, permutations } = readWeightsParams(ctx);
+    if (type === "distance" && !Number.isFinite(threshold)) {
+      ctx.log("Error: invalid distance band unit");
+      return;
+    }
     const neighbors = buildNeighbors(sample.coords, type, k, threshold);
 
     const mean = sample.values.reduce((a, b) => a + b, 0) / n;
@@ -550,6 +557,10 @@ export const localMoransITool: ProcessingAlgorithm = {
       return;
     }
     const { type, k, threshold, permutations } = readWeightsParams(ctx);
+    if (type === "distance" && !Number.isFinite(threshold)) {
+      ctx.log("Error: invalid distance band unit");
+      return;
+    }
     const neighbors = buildNeighbors(sample.coords, type, k, threshold);
 
     const mean = sample.values.reduce((a, b) => a + b, 0) / n;
@@ -666,6 +677,10 @@ export const getisOrdTool: ProcessingAlgorithm = {
       return;
     }
     const { type, k, threshold } = readWeightsParams(ctx);
+    if (type === "distance" && !Number.isFinite(threshold)) {
+      ctx.log("Error: invalid distance band unit");
+      return;
+    }
     const neighbors = buildNeighbors(sample.coords, type, k, threshold);
 
     const x = sample.values;
@@ -813,22 +828,24 @@ export const kernelDensityTool: ProcessingAlgorithm = {
     },
     {
       id: "bandwidth",
-      label: "Search radius / bandwidth (km)",
+      label: "Search radius / bandwidth",
       type: "number",
       default: 5,
       min: 0,
       step: 0.5,
       required: true,
     },
+    distanceUnitParameter("bandwidthUnit", "Bandwidth unit", "kilometers"),
     {
       id: "cellSize",
-      label: "Cell size (km)",
+      label: "Cell size",
       type: "number",
       default: 1,
       min: 0,
       step: 0.5,
       required: true,
     },
+    distanceUnitParameter("cellSizeUnit", "Cell size unit", "kilometers"),
   ],
   run: (ctx) => {
     const layer = getLayer(ctx);
@@ -837,8 +854,8 @@ export const kernelDensityTool: ProcessingAlgorithm = {
       return;
     }
     const weightField = (ctx.parameters.weightField as string) || "";
-    const bandwidth = Number(ctx.parameters.bandwidth);
-    const cellSize = Number(ctx.parameters.cellSize);
+    const bandwidth = convertDistance(Number(ctx.parameters.bandwidth), ctx.parameters.bandwidthUnit, "kilometers");
+    const cellSize = convertDistance(Number(ctx.parameters.cellSize), ctx.parameters.cellSizeUnit, "kilometers");
     if (!(bandwidth > 0) || !(cellSize > 0)) {
       ctx.log("Error: bandwidth and cell size must be positive.");
       return;
@@ -1195,14 +1212,15 @@ export const emergingHotSpotTool: ProcessingAlgorithm = {
     },
     {
       id: "cellSize",
-      label: "Cell size (km)",
+      label: "Cell size",
       type: "number",
       default: 5,
       min: 0,
       step: 0.5,
       required: true,
-      description: "Edge length of each square spatial bin, in kilometres.",
+      description: "Edge length of each square spatial bin.",
     },
+    distanceUnitParameter("cellSizeUnit", "Cell size unit", "kilometers"),
     {
       id: "timeStep",
       label: "Time-step interval",
@@ -1255,7 +1273,7 @@ export const emergingHotSpotTool: ProcessingAlgorithm = {
       ctx.log("Error: a time field is required");
       return;
     }
-    const cellSizeKm = Number(ctx.parameters.cellSize);
+    const cellSizeKm = convertDistance(Number(ctx.parameters.cellSize), ctx.parameters.cellSizeUnit, "kilometers");
     const timeStep = Number(ctx.parameters.timeStep);
     const unit = (ctx.parameters.timeStepUnit as string) || "days";
     const stepMs = TIME_STEP_MS[unit] * timeStep;
@@ -2398,11 +2416,12 @@ export const dbscanTool: ProcessingAlgorithm = {
     },
     {
       id: "eps",
-      label: "Search distance (m)",
+      label: "Search distance",
       type: "number",
       default: 500,
       min: 0,
     },
+    distanceUnitParameter("epsUnit", "Search distance unit", "meters"),
     {
       id: "minPoints",
       label: "Minimum points",
@@ -2420,7 +2439,7 @@ export const dbscanTool: ProcessingAlgorithm = {
       ctx.log("Error: layer has no GeoJSON data");
       return;
     }
-    const eps = Number(ctx.parameters.eps);
+    const eps = convertDistance(Number(ctx.parameters.eps), ctx.parameters.epsUnit, "meters");
     if (!(eps > 0)) {
       ctx.log("Error: the search distance must be positive");
       return;

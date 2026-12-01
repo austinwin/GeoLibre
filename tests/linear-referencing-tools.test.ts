@@ -466,3 +466,12 @@ it("places point events on a wrapped route at the antimeridian", async () => {
     coordinates: [180, 0, 0, 50],
   });
 });
+
+describe("US customary route measures", () => {
+  it("distinguishes international and US survey feet", () => {
+    const feet = measureLine(EQUATOR_LINE, { unit: "feet" }) as LineString;
+    const survey = measureLine(EQUATOR_LINE, { unit: "us_survey_feet" }) as LineString;
+    close(getMeasure(feet.coordinates[1])!, DEG_M / 0.3048);
+    close(getMeasure(survey.coordinates[1])!, DEG_M / (1200 / 3937));
+  });
+});

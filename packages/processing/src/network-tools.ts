@@ -1,3 +1,4 @@
+import { convertDistance, distanceUnitParameter, isDistanceUnit } from "./linear-units";
 import { featureCollection } from "@turf/helpers";
 import type { Feature } from "geojson";
 import {
@@ -90,7 +91,7 @@ export const isochroneTool: ProcessingAlgorithm = {
       default: "time",
       options: [
         { value: "time", label: "Travel time (minutes)" },
-        { value: "distance", label: "Distance (km)" },
+        { value: "distance", label: "Distance" },
       ],
     },
     {
@@ -98,8 +99,9 @@ export const isochroneTool: ProcessingAlgorithm = {
       label: "Contours",
       type: "string",
       default: "5,10,15",
-      description: "Comma-separated values (minutes for time, km for distance)",
+      description: "Comma-separated values (minutes for time, selected unit for distance)",
     },
+    distanceUnitParameter("contourUnit", "Distance unit", "kilometers", { param: "metric", in: ["distance"] }),
     {
       id: "endpoint",
       label: "Routing server (Valhalla)",
@@ -118,7 +120,15 @@ export const isochroneTool: ProcessingAlgorithm = {
     }
     const mode = (ctx.parameters.mode as RoutingMode) || "auto";
     const metric = (ctx.parameters.metric as RoutingMetric) || "time";
-    const contours = parseContours((ctx.parameters.contours as string) || "");
+    const rawContours = parseContours((ctx.parameters.contours as string) || "");
+    if (metric === "distance" && !isDistanceUnit(ctx.parameters.contourUnit ?? "kilometers")) {
+      ctx.log("Error: invalid contour distance unit");
+      return;
+    }
+    // Valhalla's distance contours and returned attributes use kilometres.
+    const contours = metric === "distance"
+      ? rawContours.map((value) => convertDistance(value, ctx.parameters.contourUnit, "kilometers"))
+      : rawContours;
     if (!contours.length) {
       ctx.log("Error: enter at least one positive contour value");
       return;

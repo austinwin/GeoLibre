@@ -33,6 +33,12 @@ _DISTANCE_UNITS = {
     "kilometers": 1000.0,
     "meters": 1.0,
     "miles": 1609.344,
+    "feet": 0.3048,
+    "us_survey_feet": 1200 / 3937,
+    "yards": 0.9144,
+    "centimeters": 0.01,
+    "millimeters": 0.001,
+    "nautical_miles": 1852,
 }
 
 # Which side of a feature's boundary the buffer keeps. Mirrors the `side`
@@ -188,7 +194,7 @@ def _buffer(
 ) -> tuple[dict, list[str]]:
     """Buffer each feature by a distance applied in a local metric (UTM) CRS.
 
-    Reads ``distance`` (in ``units``: kilometers/meters/miles) and ``side``
+    Reads ``distance`` (in ``units``: see _DISTANCE_UNITS) and ``side``
     (``outside`` grows each feature, ``inside`` shrinks it, ``both`` keeps the
     zone within the distance on either side of its boundary) from
     ``parameters``, buffers in the estimated UTM CRS so the offset is in

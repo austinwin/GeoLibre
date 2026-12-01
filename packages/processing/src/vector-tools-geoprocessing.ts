@@ -1,3 +1,4 @@
+import { DISTANCE_UNIT_OPTIONS, convertDistance, isDistanceUnit } from "./linear-units";
 // Geoprocessing vector tools: buffer, centroids, hulls, dissolve, simplify and overlays.
 
 import buffer from "@turf/buffer";
@@ -95,8 +96,7 @@ type BufferSide = "outside" | "inside" | "both";
 
 const BUFFER_SIDES = new Set<BufferSide>(["outside", "inside", "both"]);
 
-/** Distance units {@link bufferTool} accepts, in turf's own vocabulary. */
-const BUFFER_UNITS = new Set<LinearUnit>(["kilometers", "meters", "miles"]);
+
 
 /**
  * Python's decimal-float grammar, which `Number()` does not share.
@@ -222,11 +222,7 @@ export const bufferTool: ProcessingAlgorithm = {
       label: "Units",
       type: "select",
       default: "kilometers",
-      options: [
-        { value: "kilometers", label: "Kilometers" },
-        { value: "meters", label: "Meters" },
-        { value: "miles", label: "Miles" },
-      ],
+      options: DISTANCE_UNIT_OPTIONS,
     },
     {
       id: "side",
@@ -258,13 +254,13 @@ export const bufferTool: ProcessingAlgorithm = {
     // parameters at once gets the same first error from both engines, not just
     // the same accept/reject verdict.
     const rawUnits = ctx.parameters.units;
-    const units = (rawUnits == null ? "kilometers" : String(rawUnits)) as LinearUnit;
-    if (!BUFFER_UNITS.has(units)) {
+    const units = rawUnits == null ? "kilometers" : String(rawUnits);
+    if (!isDistanceUnit(units)) {
       // turf throws on a unit it does not know, and the per-feature `try`/`catch`
       // below would swallow that into the `Skipped` count — reporting a
       // successful run that buffered nothing where the Python engine raises
       // "Unknown unit". Reject up front so the two engines agree.
-      ctx.log(`Error: unknown unit '${units}'; expected ${[...BUFFER_UNITS].join(", ")}`);
+      ctx.log(`Error: unknown unit '${units}'; expected ${DISTANCE_UNIT_OPTIONS.map((option) => option.value).join(", ")}`);
       return;
     }
     // Only a missing `side` defaults; an explicitly empty one falls through to
@@ -324,7 +320,8 @@ export const bufferTool: ProcessingAlgorithm = {
     // turf bakes in Earth's radius, so the requested distance would lay out as
     // Earth ground on a Moon/Mars project. Convert to the Earth-equivalent that
     // spans the same distance on this body (GeoLibre#1128) — a no-op on Earth.
-    const radius = bodyLengthToEarth(distance);
+    const turfUnit: LinearUnit = units === "kilometers" || units === "meters" || units === "miles" ? units : "meters";
+    const radius = bodyLengthToEarth(convertDistance(distance, units, turfUnit));
     const features: Feature[] = [];
     let dropped = 0;
     let failed = 0;
@@ -338,7 +335,7 @@ export const bufferTool: ProcessingAlgorithm = {
       }
       let buffered: Feature | null = null;
       try {
-        buffered = bufferOneFeature(feature, radius, side, units);
+        buffered = bufferOneFeature(feature, radius, side, turfUnit);
       } catch {
         // jsts can throw on a degenerate or self-intersecting geometry — the
         // erosion step in `inside`/`both` is a new way to produce one. Report
