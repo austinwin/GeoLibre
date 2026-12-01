@@ -910,7 +910,7 @@ export function BrowserPanel({
     <div className="pro-catalog flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center border-b bg-muted/30" role="group" aria-label={t("proRibbon.catalogScope", { defaultValue: "Catalog sections" })}>
         {(["project", "services", "favorites"] as const).map((scope) => (
-          <button key={scope} type="button" aria-pressed={catalogScope === scope} onClick={() => { setCatalogScope(scope); setQuery(""); }} className="pro-catalog-tab flex-1 border-b-2 border-transparent px-2 py-1.5 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary">
+          <button key={scope} type="button" aria-label={scope === "project" ? t("proCatalog.projectTab", { defaultValue: "Catalog Project" }) : undefined} aria-pressed={catalogScope === scope} onClick={() => { setCatalogScope(scope); setQuery(""); }} className="pro-catalog-tab flex-1 border-b-2 border-transparent px-2 py-1.5 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary">
             {scope === "project" ? t("proRibbon.project", { defaultValue: "Project" }) : scope === "services" ? t("browser.services") : t("browser.favorites")}
           </button>
         ))}

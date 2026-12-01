@@ -310,6 +310,42 @@ export function TopToolbar({
     renderLabel: renderToolbarLabel,
   };
 
+  // The Project tab opens the complete existing project menu, rather than a
+  // second ribbon tab with a subset of project operations.
+  const projectMenu = !viewer && isMenuVisible(uiProfile, "project") ? (
+          <ProjectMenu
+            chrome={chrome}
+            collaborationEnabled={collaboration.enabled}
+            shareHostStatus={shareHost.status}
+            onNewProject={() => dialogs.setNewProjectDialogOpen(true)}
+            onOpenFromFile={() => void projectFiles.handleOpenFromFile()}
+            onOpenFromUrl={() => projectFiles.setProjectUrlDialogOpen(true)}
+            onOpenGallery={() => dialogs.setGalleryDialogOpen(true)}
+            onImportQgisProject={() => void projectFiles.handleImportQgisProject()}
+            onImportArcgisProject={() => void projectFiles.handleImportArcgisProject()}
+            onImportLayerStyles={() => void projectFiles.handleImportLayerStyles()}
+            onOpenRecent={(path) => {
+              void projectFiles.handleOpenRecent(path).then((error) => {
+                if (error) projectFiles.setActionError(error);
+              });
+            }}
+            onOpenHistory={onOpenProjectHistory}
+            onSave={() => void projectFiles.handleSave()}
+            onSaveAs={() => void projectFiles.handleSaveAs()}
+            onSaveLayerEdits={() => projectFiles.setSaveLayerEditsDialogOpen(true)}
+            onDuplicate={() => projectFiles.handleDuplicate()}
+            onSaveAsTemplate={() => projectFiles.handleSaveAsTemplate()}
+            onShare={() => dialogs.setShareDialogOpen(true)}
+            onExportHtml={() => void projectFiles.handleExportHtml()}
+            onExportLayerStyles={() => void projectFiles.handleExportLayerStyles()}
+            onExportLayers={() => void projectFiles.handleExportLayers()}
+            onExportGeojsonZip={() => void projectFiles.handleExportGeojsonZip()}
+            onCollaborate={() => setCollaborateDialogOpen(true)}
+            onPrintLayout={() => dialogs.setPrintLayoutOpen(true)}
+            onOpenOfflineBasemap={onOpenBasemapExtract}
+          />
+  ) : null;
+
   const sharedDialogs = (
     <ToolbarDialogsHost
       viewer={viewer}
@@ -390,6 +426,7 @@ export function TopToolbar({
         <ProRibbon
           commands={[...paletteCommands.commands, ...proCommands, ...(processingPaneAllowed ? [{ id: "pro.geoprocessing", title: t("proRibbon.tools", { defaultValue: "Tools" }), group: "Geoprocessing", run: () => { openRightPanel(PRO_GEOPROCESSING_PANEL_ID); } }] : [])]}
           title={showProjectInfo ? `${projectName.trim() || appTitle} — ${appTitle}` : appTitle}
+          projectMenu={projectMenu}
           menusVisible={legacyMenusVisible}
           onToggleMenus={() => setLegacyMenusVisible((visible) => !visible)}
           onSearch={() => dialogs.setCommandPaletteOpen(true)}
@@ -398,6 +435,8 @@ export function TopToolbar({
       {processingPaneActive && geoprocessingHost ? createPortal(<div className={vectorToolOpen !== null ? "hidden" : "h-full min-h-0"}><ProGeoprocessingPane commands={paletteCommands.processingCommands} /></div>, geoprocessingHost) : null}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <header
+        aria-hidden={useProfessionalRibbon && !legacyMenusVisible ? true : undefined}
+        inert={useProfessionalRibbon && !legacyMenusVisible ? true : undefined}
         onKeyDown={handleMenubarKeyDown}
         className={cn(
           // One row at every width: menus that don't fit scroll horizontally
@@ -411,39 +450,7 @@ export function TopToolbar({
           <Map className="h-4 w-4" />
           {showProjectInfo ? <span className="hidden sm:inline">{appTitle}</span> : null}
         </span>
-        {!viewer && isMenuVisible(uiProfile, "project") && (
-          <ProjectMenu
-            chrome={chrome}
-            collaborationEnabled={collaboration.enabled}
-            shareHostStatus={shareHost.status}
-            onNewProject={() => dialogs.setNewProjectDialogOpen(true)}
-            onOpenFromFile={() => void projectFiles.handleOpenFromFile()}
-            onOpenFromUrl={() => projectFiles.setProjectUrlDialogOpen(true)}
-            onOpenGallery={() => dialogs.setGalleryDialogOpen(true)}
-            onImportQgisProject={() => void projectFiles.handleImportQgisProject()}
-            onImportArcgisProject={() => void projectFiles.handleImportArcgisProject()}
-            onImportLayerStyles={() => void projectFiles.handleImportLayerStyles()}
-            onOpenRecent={(path) => {
-              void projectFiles.handleOpenRecent(path).then((error) => {
-                if (error) projectFiles.setActionError(error);
-              });
-            }}
-            onOpenHistory={onOpenProjectHistory}
-            onSave={() => void projectFiles.handleSave()}
-            onSaveAs={() => void projectFiles.handleSaveAs()}
-            onSaveLayerEdits={() => projectFiles.setSaveLayerEditsDialogOpen(true)}
-            onDuplicate={() => projectFiles.handleDuplicate()}
-            onSaveAsTemplate={() => projectFiles.handleSaveAsTemplate()}
-            onShare={() => dialogs.setShareDialogOpen(true)}
-            onExportHtml={() => void projectFiles.handleExportHtml()}
-            onExportLayerStyles={() => void projectFiles.handleExportLayerStyles()}
-            onExportLayers={() => void projectFiles.handleExportLayers()}
-            onExportGeojsonZip={() => void projectFiles.handleExportGeojsonZip()}
-            onCollaborate={() => setCollaborateDialogOpen(true)}
-            onPrintLayout={() => dialogs.setPrintLayoutOpen(true)}
-            onOpenOfflineBasemap={onOpenBasemapExtract}
-          />
-        )}
+        {!useProfessionalRibbon && projectMenu}
         {!viewer && isMenuVisible(uiProfile, "edit") && (
           <EditMenu chrome={chrome} mapControllerRef={mapControllerRef} />
         )}

@@ -191,7 +191,7 @@ export function BrowserTreeNode({
   if (node.kind === "info") {
     return (
       // role="none" so the status row isn't an extra listitem in the tree.
-      <li role="none">
+      <li role="treeitem" aria-disabled="true" aria-level={depth + 1}>
         <p
           className="truncate py-1 text-xs text-muted-foreground"
           style={{ paddingInlineStart: 8 + depth * 14 }}

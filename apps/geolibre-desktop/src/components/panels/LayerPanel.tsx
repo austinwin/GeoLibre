@@ -23,6 +23,7 @@ import {
   layerGroupMoveability,
   layerGroupSortability,
   layerPanelGroupHeaders,
+  readNamedMapViews,
 } from "@geolibre/core";
 import type { EllipsoidId, GeoLibreLayer, LayerGroup } from "@geolibre/core";
 import { BASEMAP_CONTROL_PLUGIN_ID } from "@geolibre/plugins/plugin-ids";
@@ -361,6 +362,11 @@ export function LayerPanel({
   const [contentsView, setContentsView] = useState<ContentsView>("drawing");
   const [filterOpen, setFilterOpen] = useState(false);
   const primaryMapLabel = useAppStore((s) => s.primaryMapLabel);
+  const projectMetadata = useAppStore((s) => s.metadata);
+  const activeMapName = useMemo(() => {
+    const collection = readNamedMapViews(projectMetadata);
+    return collection.documents.find((doc) => doc.id === collection.activeId)?.name;
+  }, [projectMetadata]);
   const filtering = Boolean(searchTerm) || contentsMode !== "drawing";
   const { layerIds: matchingLayerIds, groupIds: matchingGroupIds } = useMemo(
     () => filterContents(layers, layerGroups, searchTerm, contentsMode),
@@ -670,7 +676,7 @@ export function LayerPanel({
           aria-label={t("sharedRail.layers")}
           className={`w-full min-w-0 p-2 ${compactLayerList ? "space-y-0.5" : "space-y-1"}`}
         >
-          <div className="pro-contents-map-root flex items-center gap-1 px-1 py-0.5 text-xs font-medium"><MapIcon className="h-4 w-4 text-primary" aria-hidden="true" />{primaryMapLabel || t("proMap.map", { defaultValue: "Map" })}</div>
+          <div className="pro-contents-map-root flex items-center gap-1 px-1 py-0.5 text-xs font-medium"><MapIcon className="h-4 w-4 text-primary" aria-hidden="true" />{activeMapName || primaryMapLabel || t("proMap.map", { defaultValue: "Map" })}</div>
           {visibleLayers.map((layer, displayIndex) => {
             const group = layer.groupId ? groupById.get(layer.groupId) : undefined;
             const groupCollapsed = group?.collapsed ?? false;

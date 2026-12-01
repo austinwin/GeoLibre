@@ -75,6 +75,7 @@ import type { Feature, FeatureCollection } from "geojson";
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUp,
   Calculator,
@@ -85,6 +86,7 @@ import {
   Filter,
   LayoutDashboard,
   LayoutList,
+  ListChecks,
   MoreHorizontal,
   MousePointerSquareDashed,
   Network,
@@ -1433,6 +1435,17 @@ export function AttributeTable({
         >
           <MousePointerSquareDashed className="h-3.5 w-3.5" />
         </Button>
+        {!isEditing && <div className="flex shrink-0 items-center gap-0.5 border-e pe-1" role="group" aria-label={t("proTable.selection", { defaultValue: "Selection" })}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!hasAttributeSource || filtered.length === 0}
+            title={t("proTable.selectShown", { defaultValue: "Select all shown records" })} aria-label={t("proTable.selectShown", { defaultValue: "Select all shown records" })}
+            onClick={() => { const ids = [...new Set(filtered.map((row) => row.featureId))]; selectFeatures(ids, ids[0] ?? null); }}><ListChecks className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!hasAttributeSource || attributeRows.length === 0}
+            title={t("proTable.invertSelection", { defaultValue: "Switch selection (all records)" })} aria-label={t("proTable.invertSelection", { defaultValue: "Switch selection (all records)" })}
+            onClick={() => { const ids = [...new Set(attributeRows.filter((row) => !selectedIdSet.has(row.featureId)).map((row) => row.featureId))]; setFeatureView("all"); selectFeatures(ids, ids[0] ?? null); }}><ArrowLeftRight className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!attributeFilter && activeColumnFilterCount === 0 && featureView === "all"}
+            title={t("proTable.resetFilters", { defaultValue: "Clear table filters" })} aria-label={t("proTable.resetFilters", { defaultValue: "Clear table filters" })}
+            onClick={() => { setAttributeFilter(""); setColumnFilters({}); setFeatureView("all"); }}><Filter className="h-4 w-4" /></Button>
+        </div>}
         {attachmentSupport?.list ? (
           <Button
             variant="outline"
@@ -1506,22 +1519,6 @@ export function AttributeTable({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-52">
-            <DropdownMenuLabel>{t("proTable.selection", { defaultValue: "Selection" })}</DropdownMenuLabel>
-            <DropdownMenuItem disabled={!hasAttributeSource || filtered.length === 0 || isEditing} onSelect={() => {
-              const ids = [...new Set(filtered.map((row) => row.featureId))];
-              selectFeatures(ids, ids[0] ?? null);
-            }}>{t("proTable.selectShown", { defaultValue: "Select all shown records" })}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!hasAttributeSource || attributeRows.length === 0 || isEditing} onSelect={() => {
-              const ids = [...new Set(attributeRows.filter((row) => !selectedIdSet.has(row.featureId)).map((row) => row.featureId))];
-              setFeatureView("all");
-              selectFeatures(ids, ids[0] ?? null);
-            }}>{t("proTable.invertSelection", { defaultValue: "Switch selection (all records)" })}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!attributeFilter && activeColumnFilterCount === 0 && featureView === "all"} onSelect={() => {
-              setAttributeFilter("");
-              setColumnFilters({});
-              setFeatureView("all");
-            }}>{t("proTable.resetFilters", { defaultValue: "Clear table filters" })}</DropdownMenuItem>
-            <DropdownMenuSeparator />
             {canManageColumns && !isEditing ? (
               <>
                 <DropdownMenuItem

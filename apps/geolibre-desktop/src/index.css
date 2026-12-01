@@ -5369,3 +5369,9 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
   [data-pro-workspace="true"] .pro-layer-row-actions button { height: 23px; width: 23px; }
   :root:not(.dark) [data-pro-workspace="true"] [data-layer-id][data-pro-selected="true"] { background: #d9eafa; border-color: #8ab5d8; }
 }
+
+@media (min-width: 768px) {
+  [data-pro-workspace="true"] .pro-project-tab > button { height: 28px; min-width: 62px; border-radius: 0; font-weight: 400; }
+  [data-pro-workspace="true"] .pro-project-tab > button > svg { display: none; }
+  :root:not(.dark) [data-pro-workspace="true"] .pro-project-tab > button { background: #0078b9; color: white; }
+}

@@ -624,3 +624,21 @@ it("expands a layer's symbology legend without changing selection or visibility"
     assert.equal(within(row("Parks")).queryByRole("list", { name: "Layer symbols" }), null);
   } finally { view.unmount(); }
 });
+
+it("switches Contents views separately from visibility filtering", () => {
+  useAppStore.setState({ layers: [geojsonLayer({ id: "roads", name: "Roads" }), geojsonLayer({ id: "parks", name: "Parks", visible: false })] });
+  const view = renderLayerPanel();
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Data Source", exact: true }));
+    assert.ok(screen.getByRole("button", { name: "Roads", exact: true }));
+    assert.ok(screen.getByText("Project data", { exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter contents", exact: true }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter contents" }), { target: { value: "visible" } });
+    assert.equal(screen.queryByRole("button", { name: "Parks", exact: true }), null);
+    fireEvent.click(screen.getByRole("button", { name: "Clear contents filter" }));
+    assert.ok(screen.getByRole("button", { name: "Parks", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Drawing Order", exact: true }));
+    assert.ok(row("Roads"));
+    assert.equal(useAppStore.getState().layers.find((layer) => layer.id === "parks")?.visible, false);
+  } finally { view.unmount(); }
+});

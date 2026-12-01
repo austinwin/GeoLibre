@@ -90,6 +90,7 @@ interface ProRibbonProps {
   onSearch: () => void;
   title: ReactNode;
   menusVisible: boolean;
+  projectMenu?: ReactNode;
   onToggleMenus: () => void;
 }
 
@@ -97,7 +98,7 @@ interface ProRibbonProps {
  * Unavailable commands are omitted; disabled commands retain their reason.
  * The original menu bar remains available for commands not promoted here.
  */
-export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMenus }: ProRibbonProps) {
+export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMenus, projectMenu }: ProRibbonProps) {
   const { t } = useTranslation();
   const [active, setActive] = useState("Map");
   const [collapsed, setCollapsed] = useState(false);
@@ -105,6 +106,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
   const tabOrder = ["Project", "Map", "Insert", "Analysis", "View", "Edit", "Imagery", "Share", "Help", "Feature Layer", "Labeling", "Data"];
   const orderedTabs = [...tabs].sort((a, b) => tabOrder.indexOf(a.label) - tabOrder.indexOf(b.label));
   const visibleTabs = orderedTabs.filter((tab) =>
+    !(projectMenu && tab.label === "Project") &&
     (!tab.contextual || (tab.label === "Feature Layer" ? commandById.has("pro.symbology") : tab.label === "Labeling" ? commandById.has("pro.label-toggle") : commandById.has("pro.attribute-table"))) &&
     tab.groups.some((group) => group.ids.some((id) => commandById.has(id))),
   );
@@ -135,6 +137,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
         </button>
       </div>
       <div className="pro-ribbon-tabs flex min-w-0 items-center border-b bg-muted/30">
+        {projectMenu && <div className="pro-project-tab shrink-0">{projectMenu}</div>}
         <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="group" aria-label={t("proRibbon.tabs", { defaultValue: "Ribbon tabs" })} onKeyDown={(event) => {
           if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
           const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
