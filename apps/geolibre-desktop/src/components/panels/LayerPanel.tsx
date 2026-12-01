@@ -48,6 +48,7 @@ import {
 } from "../../lib/ui-profile";
 import { Button, ScrollArea, Separator } from "@geolibre/ui";
 import { Layers, PanelLeftOpen } from "lucide-react";
+import { filterContents, type ContentsMode } from "./layer-panel/contents-filter";
 import { PasteStyleDialog } from "./PasteStyleDialog";
 import { participantCanEditLayer } from "../../lib/collab-protocol";
 import type { CollaborationApi } from "../../hooks/useCollaboration";
@@ -355,10 +356,14 @@ export function LayerPanel({
   const visibleLayers = useMemo(() => [...layers].reverse(), [layers]);
   const [layerSearch, setLayerSearch] = useState("");
   const searchTerm = layerSearch.trim().toLocaleLowerCase();
-  const matchingLayerIds = useMemo(() => new Set(
-    layers.filter((layer) => layer.name.toLocaleLowerCase().includes(searchTerm)).map((layer) => layer.id),
-  ), [layers, searchTerm]);
-  const selection = useLayerSelection({ layers, visibleLayers, selectedLayerId, selectLayer });
+  const [contentsMode, setContentsMode] = useState<ContentsMode>("drawing");
+  const filtering = Boolean(searchTerm) || contentsMode !== "drawing";
+  const { layerIds: matchingLayerIds, groupIds: matchingGroupIds } = useMemo(
+    () => filterContents(layers, layerGroups, searchTerm, contentsMode),
+    [layers, layerGroups, searchTerm, contentsMode],
+  );
+  const selectionLayers = useMemo(() => filtering ? visibleLayers.filter((layer) => matchingLayerIds.has(layer.id)) : visibleLayers, [filtering, visibleLayers, matchingLayerIds]);
+  const selection = useLayerSelection({ layers, visibleLayers: selectionLayers, selectedLayerId, selectLayer });
   // Delete opens the removal prompt for the selected layer. Bound to the
   // expanded panel (not the document) so the key only acts while focus is in
   // the layer list, never on the map, the attribute table or other panels.
@@ -502,12 +507,13 @@ export function LayerPanel({
   };
 
   const renderGroupHeader = (group: LayerGroup) => {
-    if (hasCollapsedAncestor(group)) return null;
+    if (filtering ? !matchingGroupIds.has(group.id) : hasCollapsedAncestor(group)) return null;
     return (
       <LayerGroupHeader
         group={group}
+        forceExpanded={filtering}
         depth={groupDepth(group)}
-        isDropTarget={drag.dropTargetGroupId === group.id}
+        isDropTarget={!filtering && drag.dropTargetGroupId === group.id}
         moveability={groupMoveability.get(group.id)}
         sortability={groupSortability.get(group.id)}
         moveTargets={groupMoveTargets(group)}
@@ -616,7 +622,16 @@ export function LayerPanel({
             placeholder={t("proRibbon.searchLayers", { defaultValue: "Search layers" })}
             className="h-7 min-w-0 flex-1 rounded-sm border bg-background px-2 text-xs focus-visible:outline focus-visible:outline-primary"
           />
-          {searchTerm && <span className="shrink-0 text-xs text-muted-foreground" role="status">{matchingLayerIds.size}/{layers.length}</span>}
+          {filtering && <span className="shrink-0 text-xs text-muted-foreground" role="status">{matchingLayerIds.size}/{layers.length}</span>}
+        </div>
+        <div className="flex items-center gap-1 border-b px-2 py-1">
+          <label htmlFor="contents-display-mode" className="shrink-0 text-xs text-muted-foreground">{t("proRibbon.listBy", { defaultValue: "List by" })}</label>
+          <select id="contents-display-mode" value={contentsMode} onChange={(event) => setContentsMode(event.target.value as ContentsMode)} className="h-7 min-w-0 flex-1 rounded-sm border bg-background px-1 text-xs">
+            <option value="drawing">{t("proRibbon.drawingOrder", { defaultValue: "Drawing Order" })}</option>
+            <option value="visible">{t("proRibbon.visibleLayers", { defaultValue: "Visible Layers" })}</option>
+            <option value="hidden">{t("proRibbon.hiddenLayers", { defaultValue: "Hidden Layers" })}</option>
+            <option value="selectable">{t("proRibbon.selectableLayers", { defaultValue: "Selectable Layers" })}</option>
+          </select>
         </div>
         <LayerHoverControls className="border-b px-3 py-1.5" />
       </div>
@@ -631,7 +646,7 @@ export function LayerPanel({
         // legacy iOS property that does nothing on the Android WebView this fix
         // targets.
       >
-        {searchTerm && matchingLayerIds.size === 0 && <p className="px-3 py-2 text-xs text-muted-foreground">{t("proRibbon.noMatchingLayers", { defaultValue: "No matching layers" })}</p>}
+        {filtering && matchingLayerIds.size === 0 && matchingGroupIds.size === 0 && <p className="px-3 py-2 text-xs text-muted-foreground">{t("proRibbon.noMatchingLayers", { defaultValue: "No matching layers" })}</p>}
         {layers.length === 0 && (
           <p className="px-4 pb-2 pt-6 text-xs text-muted-foreground">{t(emptyHintKey)}</p>
         )}
@@ -652,7 +667,7 @@ export function LayerPanel({
                 {groupHeaders.aboveLayer.get(layer.id)?.map((header) => (
                   <Fragment key={header.id}>{renderGroupHeader(header)}</Fragment>
                 ))}
-                {(searchTerm ? matchingLayerIds.has(layer.id) : !groupCollapsed && !groupAncestorCollapsed) && (
+                {(filtering ? matchingLayerIds.has(layer.id) : !groupCollapsed && !groupAncestorCollapsed) && (
                   <LayerRow
                     layer={layer}
                     displayIndex={displayIndex}
@@ -663,7 +678,7 @@ export function LayerPanel({
                     dragged={drag.draggedLayerId === layer.id}
                     dropTarget={drag.dropTargetLayerId === layer.id}
                     draggedDisplayIndex={drag.draggedDisplayIndex}
-                    onPointerDown={searchTerm ? () => {} : drag.handlePointerDown}
+                    onPointerDown={filtering ? () => {} : drag.handlePointerDown}
                     onPointerMove={drag.handlePointerMove}
                     onPointerUp={drag.handlePointerUp}
                     onPointerCancel={drag.resetDragState}
@@ -697,13 +712,13 @@ export function LayerPanel({
           {groupHeaders.bottom.map((group) => (
             <Fragment key={group.id}>{renderGroupHeader(group)}</Fragment>
           ))}
-          <BackgroundLayerRow
+          {!filtering && <BackgroundLayerRow
             selected={backgroundSelected}
             basemapVisible={basemapVisible}
             blankBackgroundActive={blankBackgroundActive}
             onOpenBasemapPicker={() => setBasemapPickerOpen(true)}
             onOpenAppearance={() => setBackgroundAppearanceOpen(true)}
-          />
+          />}
         </div>
       </ScrollArea>
       <Separator />

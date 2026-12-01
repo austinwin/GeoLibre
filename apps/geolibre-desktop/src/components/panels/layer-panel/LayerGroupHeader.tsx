@@ -37,6 +37,8 @@ import type { LayerRename } from "./useLayerRename";
 
 interface LayerGroupHeaderProps {
   group: LayerGroup;
+  /** Search reveals matches without changing the saved collapse state. */
+  forceExpanded?: boolean;
   /** Nesting depth of the group, in rem of inline-start indent. */
   depth: number;
   /** Whether a dragged layer is hovering this header. */
@@ -61,6 +63,7 @@ interface LayerGroupHeaderProps {
 /** A group (folder) header row in the layer list, with its actions menu. */
 export function LayerGroupHeader({
   group,
+  forceExpanded = false,
   depth,
   isDropTarget,
   moveability,
@@ -86,6 +89,7 @@ export function LayerGroupHeader({
     cancelGroupRename,
   } = rename;
   const [compactLayerList] = useCompactLayerList();
+  const collapsed = group.collapsed && !forceExpanded;
   return (
     <div
       data-group-header=""
@@ -112,15 +116,16 @@ export function LayerGroupHeader({
         <button
           type="button"
           className="rounded p-0.5 text-muted-foreground hover:bg-muted"
-          title={group.collapsed ? t("layers.expandGroup") : t("layers.collapseGroup")}
-          aria-label={group.collapsed ? t("layers.expandGroup") : t("layers.collapseGroup")}
-          aria-expanded={!group.collapsed}
+          title={collapsed ? t("layers.expandGroup") : t("layers.collapseGroup")}
+          aria-label={collapsed ? t("layers.expandGroup") : t("layers.collapseGroup")}
+          aria-expanded={!collapsed}
+          disabled={forceExpanded}
           onClick={(e) => {
             e.stopPropagation();
             toggleLayerGroupCollapsed(group.id);
           }}
         >
-          {group.collapsed ? (
+          {collapsed ? (
             <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
           ) : (
             <ChevronDown className="h-3.5 w-3.5" />
@@ -142,7 +147,7 @@ export function LayerGroupHeader({
             <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
           )}
         </button>
-        {group.collapsed ? (
+        {collapsed ? (
           <Folder className="h-3.5 w-3.5 text-muted-foreground" />
         ) : (
           <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
@@ -307,7 +312,7 @@ export function LayerGroupHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {!group.collapsed && !compactLayerList && (
+      {!collapsed && !compactLayerList && (
         <LayerOpacitySlider
           label={t("layers.groupOpacity")}
           ariaLabel={t("layers.groupOpacityAria", { name: group.name })}

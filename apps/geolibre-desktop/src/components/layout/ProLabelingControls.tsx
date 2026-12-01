@@ -48,6 +48,16 @@ export function ProLabelingControls() {
         <label className="!flex items-center gap-1"><input type="checkbox" checked={labels.adaptivePlacement === true} disabled={labels.placement !== "point" || labels.allowOverlap || geometry.hasPolygon || geometry.hasLine} onChange={(event) => write({ adaptivePlacement: event.target.checked })} />{t("proLabel.adaptive", { defaultValue: "Try alternate positions" })}</label>
         <div className="pro-labeling-caption">{t("proLabel.placement", { defaultValue: "Label Placement" })}</div>
       </div>
+      <div className="pro-labeling-group">
+        <label>{t("proLabel.padding", { defaultValue: "Collision clearance (px)" })}<input type="number" min={0} max={32} value={labels.collisionPadding ?? 2} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) write({ collisionPadding: Math.max(0, Math.min(32, event.target.valueAsNumber)) }); }} /></label>
+        <label className="!flex items-center gap-1"><input type="checkbox" checked={labels.allowOverlap} onChange={(event) => write({ allowOverlap: event.target.checked })} />{t("style.labels.allowOverlap", { defaultValue: "Allow overlap" })}</label>
+        <div className="pro-labeling-caption">{t("proLabel.conflicts", { defaultValue: "Conflict Detection" })}</div>
+      </div>
+      <div className="pro-labeling-group">
+        <label>{t("proLabel.offset", { defaultValue: "Preferred offset (em)" })}<input type="number" min={0} max={10} step={0.25} value={labels.adaptiveOffset ?? 0.75} disabled={!labels.adaptivePlacement || labels.allowOverlap || labels.placement !== "point" || geometry.hasPolygon || geometry.hasLine} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) write({ adaptiveOffset: Math.max(0, Math.min(10, event.target.valueAsNumber)) }); }} /></label>
+        <label>{t("proLabel.curve", { defaultValue: "Maximum glyph angle" })}<input type="number" min={0} max={90} step={5} value={labels.maxLineAngle ?? 45} disabled={labels.placement !== "line"} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) write({ maxLineAngle: Math.max(0, Math.min(90, event.target.valueAsNumber)) }); }} /></label>
+        <div className="pro-labeling-caption">{t("proLabel.fitting", { defaultValue: "Fitting Strategy" })}</div>
+      </div>
     </div>
   );
 }
