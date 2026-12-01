@@ -513,7 +513,16 @@ function ensureAttributeLabelLayer(
         "text-allow-overlap": labels.allowOverlap,
         "text-ignore-placement": labels.allowOverlap,
         "text-anchor": labels.anchor,
-        ...adaptiveLabelLayout(labels, !dedupedLabelFc && labels.placement === "line", Boolean(polygonLabelFc) || ctx.profile.hasPolygon),
+        ...adaptiveLabelLayout(
+          labels,
+          !dedupedLabelFc && labels.placement === "line",
+          Boolean(polygonLabelFc) || ctx.profile.hasPolygon,
+          ctx.profile.hasPoint && !ctx.profile.hasLine && !ctx.profile.hasPolygon
+            ? styleValue(layer.style, "markerEnabled")
+              ? styleValue(layer.style, "markerSize") / 2
+              : styleValue(layer.style, "circleRadius")
+            : 0,
+        ),
         "text-rotate": labels.rotation,
         "text-max-width": Math.max(1, labels.maxWidth),
         "text-transform": labels.transform,

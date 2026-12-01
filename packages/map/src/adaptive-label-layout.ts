@@ -17,14 +17,20 @@ function bounded(value: number | undefined, fallback: number, max: number): numb
  * Preserve interior polygon placement, explicit overlap and ordinary line
  * placement. Reset optional properties when switching modes on an existing layer.
  */
-export function adaptiveLabelLayout(labels: LabelStyle, line: boolean, polygon: boolean) {
+export function adaptiveLabelLayout(labels: LabelStyle, line: boolean, polygon: boolean, symbolRadiusPx = 0) {
   const adaptive = labels.adaptivePlacement === true && !line && !polygon && !labels.allowOverlap;
   const anchors = preferredAnchors.includes(labels.anchor)
     ? [labels.anchor, ...preferredAnchors.filter((anchor) => anchor !== labels.anchor)]
     : preferredAnchors;
+  // Add symbol clearance in ems, retaining the user offset as the minimum.
+  // Limit it to the style spec range and use nominal size for expression-sized labels.
+  const offset = bounded(labels.adaptiveOffset, 0.75, 10);
+  const size = Math.max(1, bounded(labels.size, 13, 256));
+  const radius = bounded(symbolRadiusPx, 0, 256);
+  const clearance = labels.adaptiveSymbolClearance ? Math.min(10, offset + radius / size) : offset;
   return {
     "text-variable-anchor": (adaptive ? anchors : null) as unknown as PropertyValueSpecification<LabelAnchor[]>,
-    "text-radial-offset": (adaptive ? bounded(labels.adaptiveOffset, 0.75, 10) : null) as unknown as number,
+    "text-radial-offset": (adaptive ? clearance : null) as unknown as number,
     "text-padding": bounded(labels.collisionPadding, 2, 32),
     "text-max-angle": bounded(labels.maxLineAngle, 45, 90),
     // Fixed x/y offsets do not combine with radial offsets. Reset them in

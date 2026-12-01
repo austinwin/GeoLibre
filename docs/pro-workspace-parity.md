@@ -22,3 +22,7 @@ Do not replace the existing renderer or geoprocessing engine solely to restyle t
 ## Labeling iteration
 
 Added live Labeling ribbon field, visibility, size, color and placement controls. MapLibre point labels now optionally try eight ranked anchors with configurable radial offset and collision clearance; regular line labels expose maximum glyph angle. Polygon interior placement remains separate. This is an incremental renderer enhancement, not a verified Maplex replacement. Remaining: label classes, obstacle weights, global optimization, conflict diagnostics, benchmark harness and reference screenshot comparison.
+
+## Workspace and symbol-clearance iteration
+
+Added a right-docked searchable Geoprocessing pane backed by the existing gated processing registry, with common tools and tool groups. Adaptive point label offsets can now account for the nominal point symbol radius. This does not model per-feature symbol sizes, global feature obstacles or guarantee non-overlap. CI and Vercel remain independent validation gates.

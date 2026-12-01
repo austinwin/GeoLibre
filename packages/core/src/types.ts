@@ -337,6 +337,8 @@ export interface LabelStyle {
   adaptivePlacement?: boolean;
   /** Distance from the anchor in ems when adaptive point placement is active. */
   adaptiveOffset?: number;
+  /** Automatically account for the nominal point symbol radius when placing adaptive labels. */
+  adaptiveSymbolClearance?: boolean;
   /** Additional collision-box clearance in pixels. */
   collisionPadding?: number;
   /** Maximum angle between adjacent glyphs for curved line labels, in degrees. */

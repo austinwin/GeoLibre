@@ -256,6 +256,7 @@ export function DesktopShell({
   const {
     activePanelId,
     browserContentEl,
+    geoprocessingContentEl,
     commentsContentEl,
     dockContentEl,
     obiaContentEl,
@@ -501,6 +502,7 @@ export function DesktopShell({
             diagnosticsErrorCount={diagnostics.errorCount}
             mapControllerRef={mapControllerRef}
             mapReadyGeneration={mapReadyGeneration}
+            geoprocessingHost={!layoutOptions.panelsHidden && layoutOptions.stylePanelVisible ? geoprocessingContentEl : undefined}
             showLabels={layoutOptions.toolbarLabels}
             showProjectInfo={layoutOptions.showProjectInfo}
             themeMode={themeMode}

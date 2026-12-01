@@ -217,6 +217,10 @@ export function LabelsSection({
                           <button key={anchor} type="button" disabled={anchor === "center"} aria-label={["Northwest", "North", "Northeast", "West", "Feature center", "East", "Southwest", "South", "Southeast"][index]} aria-pressed={anchor === labels.anchor} onClick={() => updateLabels({ anchor })} className="h-6 border bg-card text-[10px] hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/15 disabled:opacity-50">{anchor === "center" ? "•" : ["NW", "N", "NE", "W", "", "E", "SW", "S", "SE"][index]}</button>
                         ))}
                       </div>
+                    <label className="flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={labels.adaptiveSymbolClearance === true} onChange={(event) => updateLabels({ adaptiveSymbolClearance: event.target.checked })} />
+                      {t("proLabel.symbolClearance", { defaultValue: "Keep labels clear of point symbols" })}
+                    </label>
                     <NumericStyleInput id="adaptiveLabelOffset" label={t("proLabel.offset", { defaultValue: "Preferred offset (em)" })} min={0} max={10} step={0.25} value={labels.adaptiveOffset ?? 0.75} onChange={(adaptiveOffset) => updateLabels({ adaptiveOffset })} />
                     </div>
                   )}

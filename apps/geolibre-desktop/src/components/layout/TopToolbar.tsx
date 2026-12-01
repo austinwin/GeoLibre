@@ -12,7 +12,11 @@ import {
 import { openPlanetaryComputerPanel } from "@geolibre/plugins/maplibre-planetary-computer";
 import { Button, cn } from "@geolibre/ui";
 import { Map, Moon, Sun } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { openRightPanel, registerRightPanel } from "@geolibre/plugins/right-panel-registry";
+import { useRightPanelState } from "../../hooks/useRightPanels";
+import { PRO_GEOPROCESSING_PANEL_ID, ProGeoprocessingPane } from "./ProGeoprocessingPane";
 import { useTranslation } from "react-i18next";
 import { useConsentGatedActions } from "../../hooks/useConsentGatedActions";
 import type { CollaborationApi } from "../../hooks/useCollaboration";
@@ -81,6 +85,7 @@ interface TopToolbarProps {
   projectFiles: ProjectFileActions;
   onOpenDiagnostics: () => void;
   onOpenStylePanel?: () => void;
+  geoprocessingHost?: HTMLDivElement;
   onOpenProjectHistory: () => void;
   onToggleThemeMode: () => void;
   // Opens the Offline Basemap Extract panel, mounted in DesktopShell over the
@@ -111,6 +116,7 @@ export function TopToolbar({
   projectFiles,
   onOpenDiagnostics,
   onOpenStylePanel,
+  geoprocessingHost,
   onOpenProjectHistory,
   onToggleThemeMode,
   onOpenBasemapExtract,
@@ -264,6 +270,12 @@ export function TopToolbar({
   const [legacyMenusVisible, setLegacyMenusVisible] = useState(false);
   const useProfessionalRibbon = !viewer && !compact && showLabels && !mobileShell;
   const proCommands = useProRibbonCommands(mapControllerRef, useProfessionalRibbon, onOpenStylePanel);
+  const processingPaneAllowed = Boolean(geoprocessingHost) && useProfessionalRibbon && isMenuVisible(uiProfile, "processing") && deploymentCapabilities.has("processing:run");
+  const processingPaneActive = useRightPanelState().activeId === PRO_GEOPROCESSING_PANEL_ID && processingPaneAllowed;
+  useEffect(() => {
+    if (!processingPaneAllowed) return;
+    return registerRightPanel({ id: PRO_GEOPROCESSING_PANEL_ID, title: () => t("proRibbon.geoprocessing", { defaultValue: "Geoprocessing" }), dock: "replace-style", defaultWidth: 340, render: () => {} });
+  }, [processingPaneAllowed, t]);
   // The palette lists what the menus would show under the active UI profile and
   // platform, plus one entry per processing tool (loaded when either searchable
   // surface first opens).
@@ -272,6 +284,7 @@ export function TopToolbar({
     open:
       dialogs.commandPaletteOpen ||
       processingMenuOpen ||
+      processingPaneActive ||
       (mobileShell && activeMobileTab === "more"),
     openNetworkTool: consent.openNetworkTool,
   });
@@ -374,13 +387,14 @@ export function TopToolbar({
     <>
       {useProfessionalRibbon ? (
         <ProRibbon
-          commands={[...paletteCommands.commands, ...proCommands]}
+          commands={[...paletteCommands.commands, ...proCommands, ...(processingPaneAllowed ? [{ id: "pro.geoprocessing", title: t("proRibbon.tools", { defaultValue: "Tools" }), group: "Geoprocessing", run: () => { openRightPanel(PRO_GEOPROCESSING_PANEL_ID); } }] : [])]}
           title={showProjectInfo ? `${projectName.trim() || appTitle} — ${appTitle}` : appTitle}
           menusVisible={legacyMenusVisible}
           onToggleMenus={() => setLegacyMenusVisible((visible) => !visible)}
           onSearch={() => dialogs.setCommandPaletteOpen(true)}
         />
       ) : null}
+      {processingPaneActive && geoprocessingHost ? createPortal(<ProGeoprocessingPane commands={paletteCommands.processingCommands} />, geoprocessingHost) : null}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <header
         onKeyDown={handleMenubarKeyDown}

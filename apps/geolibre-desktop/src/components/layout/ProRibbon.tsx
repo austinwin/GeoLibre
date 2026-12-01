@@ -37,7 +37,7 @@ const tabs: readonly RibbonTab[] = [
   {
     label: "Analysis",
     groups: [
-      { label: "Geoprocessing", ids: ["proc.whitebox", "proc.vector.buffer", "proc.vector.clip", "proc.vector.dissolve", "proc.vector.intersection", "proc.vector.spatial-join"] },
+      { label: "Geoprocessing", ids: ["pro.geoprocessing", "proc.whitebox", "proc.vector.buffer", "proc.vector.clip", "proc.vector.dissolve", "proc.vector.intersection", "proc.vector.spatial-join"] },
       { label: "Workflows", ids: ["proc.modelBuilder", "proc.batchTools", "proc.sql", "proc.python"] },
       { label: "Analysis", ids: ["proc.geocode", "proc.lineOfSight", "proc.assistant"] },
     ],
@@ -46,7 +46,7 @@ const tabs: readonly RibbonTab[] = [
     label: "View",
     groups: [
       { label: "Map navigation", ids: ["view.reset-north", "view.reset-pitch", "view.set-view", "view.previous", "view.next"] },
-      { label: "Windows", ids: ["pro.catalog", "pro.attribute-table", "settings.style-manager", "control.legend", "control.minimap"] },
+      { label: "Windows", ids: ["pro.catalog", "pro.geoprocessing", "pro.attribute-table", "settings.style-manager", "control.legend", "control.minimap"] },
       { label: "Display", ids: ["control.view-state", "view.theme"] },
     ],
   },
@@ -95,7 +95,8 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
   const [active, setActive] = useState("Map");
   const [collapsed, setCollapsed] = useState(false);
   const commandById = new Map(commands.map((command) => [command.id, command]));
-  const orderedTabs = [...tabs].sort((a, b) => Number(b.label === "Project") - Number(a.label === "Project"));
+  const tabOrder = ["Project", "Map", "Insert", "Analysis", "View", "Edit", "Imagery", "Share", "Help", "Feature Layer", "Labeling", "Data"];
+  const orderedTabs = [...tabs].sort((a, b) => tabOrder.indexOf(a.label) - tabOrder.indexOf(b.label));
   const visibleTabs = orderedTabs.filter((tab) =>
     (!tab.contextual || (tab.label === "Feature Layer" ? commandById.has("pro.symbology") : tab.label === "Labeling" ? commandById.has("pro.label-toggle") : commandById.has("pro.attribute-table"))) &&
     tab.groups.some((group) => group.ids.some((id) => commandById.has(id))),
@@ -168,7 +169,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
             if (!items.length) return null;
             return (
               <div key={group.label} className="flex shrink-0 flex-col justify-between border-e px-1.5" role="group" aria-label={t(`proRibbon.group.${group.label}`, { defaultValue: group.label })}>
-                <div className="flex items-stretch">
+                <div className={`flex items-stretch ${items.length >= 4 ? "pro-ribbon-dense" : ""}`}>
                   {items.map((command) => {
                     const Icon = command.icon ?? Wrench;
                     return (

@@ -5,6 +5,7 @@ import {
   PLUGIN_PANEL_DEFAULT_WIDTH,
   clampPluginPanelWidth,
 } from "../../components/panels/PluginRightPanel";
+import { PRO_GEOPROCESSING_PANEL_ID } from "../../components/layout/ProGeoprocessingPane";
 import { BROWSER_PANEL_ID } from "../useRegisterBrowserPanel";
 import { COMMENTS_PANEL_ID } from "../useRegisterCommentsPanel";
 import { OBIA_PANEL_ID } from "../../lib/obia/obia-panel";
@@ -48,6 +49,11 @@ export function useRightPanelHost(layoutOptions: LayoutOptions) {
     el.className = "contents";
     return el;
   });
+  const [geoprocessingContentEl] = useState(() => {
+    const el = document.createElement("div");
+    el.className = "contents";
+    return el;
+  });
   const rightPanelState = useRightPanelState();
   const activePanelId = rightPanelState.activeId;
   const replaceStylePanelIds = rightPanelState.visibleIds.filter(
@@ -60,7 +66,9 @@ export function useRightPanelHost(layoutOptions: LayoutOptions) {
   // The dock slots adopt whichever host owns the active panel's content: the
   // Browser's dedicated portal host, the Comments dedicated portal host, or the shared imperative plugin host.
   const dockContentEl =
-    activePanelId === BROWSER_PANEL_ID
+    activePanelId === PRO_GEOPROCESSING_PANEL_ID
+      ? geoprocessingContentEl
+      : activePanelId === BROWSER_PANEL_ID
       ? browserContentEl
       : activePanelId === COMMENTS_PANEL_ID
         ? commentsContentEl
@@ -110,6 +118,7 @@ export function useRightPanelHost(layoutOptions: LayoutOptions) {
   return {
     activePanelId,
     browserContentEl,
+    geoprocessingContentEl,
     commentsContentEl,
     dockContentEl,
     obiaContentEl,

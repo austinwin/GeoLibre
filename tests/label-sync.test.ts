@@ -661,3 +661,12 @@ it("uses ranked adaptive anchors, restores fixed offsets, and sets line curvatur
   syncLayer(map as never, labeledLayer({ enabled: true, field: "name", placement: "line", maxLineAngle: 20 }, "line"));
   assert.equal(layout()["text-max-angle"], 20);
 });
+
+it("adds point symbol clearance to adaptive label offsets", () => {
+  const { map, layers } = makeMap();
+  const layer = labeledLayer({ enabled: true, field: "name", adaptivePlacement: true, adaptiveSymbolClearance: true, adaptiveOffset: 0.5, size: 12 });
+  layer.style.circleRadius = 12;
+  syncLayer(map as never, layer);
+  const layout = layers.get(LABEL_ID)?.layout as Record<string, unknown>;
+  assert.equal(layout["text-radial-offset"], 1.5);
+});
