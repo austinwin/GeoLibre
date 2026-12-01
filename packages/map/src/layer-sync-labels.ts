@@ -1,3 +1,4 @@
+import { labelObstacleLayerId } from "./style-layer-ids";
 // Attribute and line-gap label layers for GeoJSON data layers.
 
 import {
@@ -53,6 +54,7 @@ export function applyAttributeLabelLayer(ctx: VectorRenderContext): void {
     ...DEFAULT_LAYER_STYLE.labels,
     ...styleValue(layer.style, "labels"),
   };
+  syncPointLabelObstacle(ctx,labels);
   if (ctx.lineGap) {
     ensureLineGapLabelLayer(ctx, labels, ctx.lineGap.labels);
     return;
@@ -78,6 +80,22 @@ export function applyAttributeLabelLayer(ctx: VectorRenderContext): void {
     removeIfExists(map, labelLayerId(layer.id));
     removeSourceIfExists(map, labelSourceId(layer.id));
   }
+}
+
+/** Reserve collision boxes around point features using transparent icon pixels.
+ * The renderer's native collision index handles the obstacle spatial index.
+ * Other geometry and clustered sources are intentionally not approximated. */
+function syncPointLabelObstacle(ctx:VectorRenderContext,labels:LabelStyle):void {
+  const {map,layer,profile,sourceSpec,beforeId}=ctx;
+  const id=labelObstacleLayerId(layer.id);
+  const raw=labels.obstacleRadiusPx;
+  const radius=typeof raw==="number"&&Number.isFinite(raw)?Math.max(0,Math.min(128,raw)):0;
+  if(!radius||!layer.visible||layer.opacity<=0||!profile.hasPoint||profile.hasLine||profile.hasPolygon||ctx.renderer==="heatmap"){
+    removeIfExists(map,id);return;
+  }
+  const image="geolibre-label-collision-reservation";
+  if(!map.hasImage(image))map.addImage(image,{width:2,height:2,data:new Uint8Array(16)});
+  ensureLayer(map,id,{id,type:"symbol",...sourceSpec,minzoom:clampLayerZoom(styleValue(layer.style,"minZoom")),maxzoom:clampLayerZoom(styleValue(layer.style,"maxZoom")),filter:withFeatureFilters(layer,["!",textMarkerShapeFilter] as unknown as maplibregl.FilterSpecification),layout:{"icon-image":image,"icon-size":radius,"icon-allow-overlap":true,"icon-ignore-placement":false,"icon-padding":0,visibility:"visible"},paint:{"icon-opacity":1}},beforeId);
 }
 
 /**
@@ -526,7 +544,7 @@ function ensureAttributeLabelLayer(
           : {}),
         "text-allow-overlap": labels.allowOverlap,
         "text-ignore-placement": labels.allowOverlap,
-        "text-anchor": labels.anchor,
+        "text-anchor": (!labels.adaptivePlacement && labels.placement==="point" && classStyles?.anchor ? classStyles.anchor : labels.anchor) as PropertyValueSpecification<LabelStyle["anchor"]>,
         ...adaptiveLabelLayout(
           labels,
           !dedupedLabelFc && labels.placement === "line",

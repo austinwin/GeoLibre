@@ -1,6 +1,7 @@
-import type { LabelClass, LabelStyle } from "@geolibre/core";
+import type { LabelAnchor, LabelClass, LabelStyle } from "@geolibre/core";
 
 export const MAX_LABEL_CLASSES = 32;
+const anchors = new Set<LabelAnchor>(["center","left","right","top","bottom","top-left","top-right","bottom-left","bottom-right"]);
 
 /** Reject malformed hand-edited project values before constructing expressions. */
 export function normalizeLabelClasses(raw: unknown): LabelClass[] {
@@ -23,6 +24,9 @@ export function normalizeLabelClasses(raw: unknown): LabelClass[] {
       ...(typeof c.suffix === "string" ? {suffix: c.suffix.slice(0,128)} : {}),
       ...(typeof c.maxWidth === "number" && Number.isFinite(c.maxWidth) ? { maxWidth: Math.max(1, Math.min(1000, c.maxWidth)) } : {}),
       labelField: typeof c.labelField === "string" ? c.labelField : "",
+      ...(c.anchor && anchors.has(c.anchor) ? {anchor:c.anchor} : {}),
+      ...(typeof c.weightField === "string" ? {weightField:c.weightField.slice(0,256)} : {}),
+      ...(typeof c.weightMultiplier === "number" && Number.isFinite(c.weightMultiplier) ? {weightMultiplier:Math.max(-1000,Math.min(1000,c.weightMultiplier))} : {}),
       size: typeof c.size === "number" && Number.isFinite(c.size) ? Math.max(1, Math.min(96, c.size)) : 13,
       color: typeof c.color === "string" && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#111827",
       priority: typeof c.priority === "number" && Number.isFinite(c.priority) ? Math.max(0, Math.min(1000, c.priority)) : 100,
@@ -58,7 +62,8 @@ export function compileLabelClasses(labels: LabelStyle, base: { text: unknown; s
     maxWidth: choose(c => c.maxWidth ?? Math.max(1, labels.maxWidth), Math.max(1, labels.maxWidth)),
     size: choose((c) => c.size, base.size),
     color: choose((c) => c.color, base.color),
-    priority: choose((c) => c.priority, base.priority ?? 1000),
+    anchor: classes.some(c=>c.anchor) ? choose(c=>c.anchor??labels.anchor,labels.anchor) : null,
+    priority: choose(c => c.weightField && c.weightMultiplier ? ["-",c.priority,["*",c.weightMultiplier,["max",-1000000,["min",1000000,["to-number",["get",c.weightField],0]]]]] : c.priority, base.priority ?? 1000),
   };
 }
 

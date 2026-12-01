@@ -294,6 +294,11 @@ export interface LabelClass {
   prefix?: string;
   suffix?: string;
   maxWidth?: number;
+  /** Optional fixed anchor, or inherit the layer's placement. */
+  anchor?: LabelAnchor;
+  /** Numeric attribute used to raise or lower placement priority. */
+  weightField?: string;
+  weightMultiplier?: number;
   size: number;
   color: string;
   priority: number;
@@ -357,6 +362,10 @@ export interface LabelStyle {
   adaptiveOffset?: number;
   /** Automatically account for the nominal point symbol radius when placing adaptive labels. */
   adaptiveSymbolClearance?: boolean;
+  /** Opt-in cross-layer label order (higher weight is placed first). */
+  layerWeight?: number;
+  /** Point feature collision exclusion radius in pixels, zero disables. */
+  obstacleRadiusPx?: number;
   /** Additional collision-box clearance in pixels. */
   collisionPadding?: number;
   /** Maximum angle between adjacent glyphs for curved line labels, in degrees. */

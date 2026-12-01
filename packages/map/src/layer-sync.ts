@@ -1,3 +1,4 @@
+import { labelObstacleLayerId } from "./style-layer-ids";
 import {
   geojsonHasZCoordinates,
   shouldUseTiledRendering,
@@ -194,6 +195,7 @@ export function removeLayerFromMap(
     textLayerId(layerId),
     markerLayerId(layerId),
     labelLayerId(layerId),
+    labelObstacleLayerId(layerId),
     invertedFillLayerId(layerId),
     lineDecorationLayerId(layerId),
     generatorFillLayerId(layerId),

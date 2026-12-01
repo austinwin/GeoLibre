@@ -1,3 +1,4 @@
+import { applyLabelPriorityOrder } from "./label-priority";
 // MapController layer: layer sync, basemap visibility/opacity and story opacity.
 // The MapController layer chain is documented in map-controller.ts.
 
@@ -409,6 +410,7 @@ export class MapControllerLayers extends MapControllerStyle {
     for (let index = layers.length - 1; index >= 0; index -= 1) {
       syncLayer(map, layers[index], this.getBeforeStyleLayerId(layers, index));
     }
+    applyLabelPriorityOrder(map,layers);
     this.layerIds = nextIds;
     this.syncedLayers = layers;
     // Saving a presentation annotation (or changing another layer) syncs the

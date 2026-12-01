@@ -34,3 +34,12 @@ it("supports formatted classes and detects shadowed or missing predicates", () =
   assert.ok(validateMapExpression(JSON.stringify(compiled.maxWidth),{expectedType:"number"}).ok);
   assert.deepEqual(diagnoseLabelClasses([a,b,c],["name","type"]),[{id:"b",problem:"shadowed"},{id:"c",problem:"missing-field"}]);
 });
+
+it("compiles data-driven priority and fixed placement anchors",()=>{
+ const c={id:"weighted",name:"Weighted",enabled:true,matchField:"type",matchValue:"main",labelField:"name",size:14,color:"#123456",priority:100,anchor:"left" as const,weightField:"diameter",weightMultiplier:2};
+ const labels={...DEFAULT_LAYER_STYLE.labels,classes:[c]};
+ const compiled=compileLabelClasses(labels,{text:"",size:12,color:"#000000",priority:1000});
+ assert.ok(compiled);
+ assert.ok(validateMapExpression(JSON.stringify(compiled.priority),{expectedType:"number"}).ok);
+ assert.ok(validateMapExpression(JSON.stringify(compiled.anchor),{expectedType:"string"}).ok);
+});

@@ -63,6 +63,9 @@ export function markerLayerId(layerId: string): string {
   return `layer-${layerId}-marker`;
 }
 
+/** Invisible point-symbol collision reservation (opt-in). */
+export function labelObstacleLayerId(layerId:string):string { return `layer-${layerId}-label-obstacle`; }
+
 export function labelLayerId(layerId: string): string {
   return `layer-${layerId}-label`;
 }
