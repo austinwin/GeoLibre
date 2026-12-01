@@ -589,3 +589,22 @@ describe("LayerPanel", () => {
     assert.equal(screen.queryAllByRole("dialog").length, 0);
   });
 });
+
+it("searches Contents without changing layer visibility or drawing order", () => {
+  useAppStore.setState({ layers: [
+    geojsonLayer({ id: "rivers", name: "Rivers" }),
+    geojsonLayer({ id: "parks", name: "Parks" }),
+  ] });
+  const view = renderLayerPanel();
+  try {
+    const search = screen.getByRole("searchbox", { name: "Search layers" });
+    fireEvent.change(search, { target: { value: " RIV " } });
+    assert.deepEqual(rowNames(), ["Rivers"]);
+    assert.deepEqual(useAppStore.getState().layers.map((entry) => entry.id), ["rivers", "parks"]);
+    fireEvent.change(search, { target: { value: "missing" } });
+    assert.deepEqual(rowNames(), []);
+    assert.ok(screen.getByText("No matching layers"));
+    fireEvent.change(search, { target: { value: "" } });
+    assert.deepEqual(rowNames(), ["Parks", "Rivers"]);
+  } finally { view.unmount(); }
+});

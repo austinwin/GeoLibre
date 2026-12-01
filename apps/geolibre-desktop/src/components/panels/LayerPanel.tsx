@@ -353,6 +353,11 @@ export function LayerPanel({
     }
   }, [autoCollapse, internalCollapsed, isControlled]);
   const visibleLayers = useMemo(() => [...layers].reverse(), [layers]);
+  const [layerSearch, setLayerSearch] = useState("");
+  const searchTerm = layerSearch.trim().toLocaleLowerCase();
+  const matchingLayerIds = useMemo(() => new Set(
+    layers.filter((layer) => layer.name.toLocaleLowerCase().includes(searchTerm)).map((layer) => layer.id),
+  ), [layers, searchTerm]);
   const selection = useLayerSelection({ layers, visibleLayers, selectedLayerId, selectLayer });
   // Delete opens the removal prompt for the selected layer. Bound to the
   // expanded panel (not the document) so the key only acts while focus is in
@@ -604,6 +609,15 @@ export function LayerPanel({
           identifyLayerId={identifyLayerId}
           onCollapse={() => setIsCollapsed(true)}
         />
+        <div className="flex items-center gap-1 border-b px-2 py-1">
+          <input type="search" value={layerSearch}
+            onChange={(event) => setLayerSearch(event.target.value)}
+            aria-label={t("proRibbon.searchLayers", { defaultValue: "Search layers" })}
+            placeholder={t("proRibbon.searchLayers", { defaultValue: "Search layers" })}
+            className="h-7 min-w-0 flex-1 rounded-sm border bg-background px-2 text-xs focus-visible:outline focus-visible:outline-primary"
+          />
+          {searchTerm && <span className="shrink-0 text-xs text-muted-foreground" role="status">{matchingLayerIds.size}/{layers.length}</span>}
+        </div>
         <LayerHoverControls className="border-b px-3 py-1.5" />
       </div>
       <ScrollArea
@@ -617,6 +631,7 @@ export function LayerPanel({
         // legacy iOS property that does nothing on the Android WebView this fix
         // targets.
       >
+        {searchTerm && matchingLayerIds.size === 0 && <p className="px-3 py-2 text-xs text-muted-foreground">{t("proRibbon.noMatchingLayers", { defaultValue: "No matching layers" })}</p>}
         {layers.length === 0 && (
           <p className="px-4 pb-2 pt-6 text-xs text-muted-foreground">{t(emptyHintKey)}</p>
         )}
@@ -637,7 +652,7 @@ export function LayerPanel({
                 {groupHeaders.aboveLayer.get(layer.id)?.map((header) => (
                   <Fragment key={header.id}>{renderGroupHeader(header)}</Fragment>
                 ))}
-                {!groupCollapsed && !groupAncestorCollapsed && (
+                {(searchTerm ? matchingLayerIds.has(layer.id) : !groupCollapsed && !groupAncestorCollapsed) && (
                   <LayerRow
                     layer={layer}
                     displayIndex={displayIndex}
@@ -648,7 +663,7 @@ export function LayerPanel({
                     dragged={drag.draggedLayerId === layer.id}
                     dropTarget={drag.dropTargetLayerId === layer.id}
                     draggedDisplayIndex={drag.draggedDisplayIndex}
-                    onPointerDown={drag.handlePointerDown}
+                    onPointerDown={searchTerm ? () => {} : drag.handlePointerDown}
                     onPointerMove={drag.handlePointerMove}
                     onPointerUp={drag.handlePointerUp}
                     onPointerCancel={drag.resetDragState}

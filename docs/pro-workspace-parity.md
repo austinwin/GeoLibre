@@ -30,3 +30,7 @@ Added a right-docked searchable Geoprocessing pane backed by the existing gated 
 ## Ribbon keyboard iteration
 
 Added arrow-key navigation with wrapping, Home/End and RTL direction handling to visible ribbon tabs, activating the focused tab. Added a component regression test. Existing legacy-menu keyboard failures and browser verification remain open; this is not a claim of a clean CI baseline.
+
+## Contents search iteration
+
+Added local case-insensitive layer-name search, match counts and empty results. Search reveals matching layers inside collapsed groups without changing persisted collapse state or drawing order; pointer drag initiation is disabled during filtering. Group headers and basemap remain available. Full hierarchy-aware filtering, legend expansion and browser verification remain open.
