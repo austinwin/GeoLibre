@@ -12,6 +12,7 @@ import {
 } from "@geolibre/core";
 import { DEDUPED_LABEL_PROPERTY, getDedupedLabelFeatures, parseLabelOverride } from "./label-style";
 import { adaptiveLabelLayout } from "./adaptive-label-layout";
+import { activeLabelClasses, compileLabelClasses } from "./label-classes";
 import { resolveVectorRenderMode } from "./cluster-input";
 import type { FeatureCollection, GeoJSON } from "geojson";
 import type * as maplibregl from "maplibre-gl";
@@ -61,10 +62,10 @@ export function applyAttributeLabelLayer(ctx: VectorRenderContext): void {
     !layer.style.extrusionEnabled &&
     renderer !== "heatmap" &&
     labels.enabled &&
-    (dedupedLabelFc || labels.expression.trim() || labels.field)
+    (dedupedLabelFc || labels.expression.trim() || labels.field || activeLabelClasses(labels).length > 0)
   ) {
     const textField = attributeLabelTextField(labels, dedupedLabelFc);
-    if (textField === "") {
+    if (textField === "" && activeLabelClasses(labels).length === 0) {
       // An invalid expression with no field falls back to an empty text-field,
       // which would create an invisible label layer that still consumes
       // renderer resources. Remove it instead of adding an empty one.
@@ -100,6 +101,7 @@ function dedupedAttributeLabels(
   // hidden features and disagree with the visible data.
   return labels.enabled &&
     labels.dedupe !== "off" &&
+    activeLabelClasses(labels).length === 0 &&
     !sourceLayer &&
     !hasFeatureFilter &&
     layer.geojson &&
@@ -284,6 +286,7 @@ function lineGapWanted(labels: LabelStyle): boolean {
     labels.enabled &&
     labels.placement === "line" &&
     labels.lineGap === true &&
+    activeLabelClasses(labels).length === 0 &&
     Boolean(labels.expression.trim() || labels.field) &&
     // The gap is cut at one size per label, so a size expression (which can
     // vary per feature) keeps the ordinary line labels.
@@ -483,6 +486,12 @@ function ensureAttributeLabelLayer(
   const { labelBaseFilter, sizeOverride, colorOverride, opacityOverride, priorityOverride } =
     attributeLabelOverrides(labels, dedupedLabelFc);
   const sourceRef = ownLabelFc ? { source: dedupSourceId } : sourceSpec;
+  const classStyles = compileLabelClasses(labels, {
+    text: textField,
+    size: sizeOverride ?? Math.max(1, labels.size),
+    color: colorOverride ?? labels.color,
+    priority: priorityOverride,
+  });
   ensureLayer(
     map,
     labelLayerId(layer.id),
@@ -496,9 +505,9 @@ function ensureAttributeLabelLayer(
       // by one-per-polygon points, which share the same label source.
       filter: dedupedLabelFc ? undefined : withFeatureFilters(layer, labelBaseFilter),
       layout: {
-        "text-field": textField,
+        "text-field": (classStyles?.text ?? textField) as maplibregl.ExpressionSpecification | string,
         "text-font": textFontForMapStyle(map),
-        "text-size": sizeOverride ?? Math.max(1, labels.size),
+        "text-size": (classStyles?.size ?? sizeOverride ?? Math.max(1, labels.size)) as PropertyValueSpecification<number>,
         // The dedup source is points, so it cannot use line placement.
         "symbol-placement": !dedupedLabelFc && labels.placement === "line" ? "line" : "point",
         // Only line placement repeats labels; point labels leave it unset.
@@ -536,14 +545,14 @@ function ensureAttributeLabelLayer(
         // otherwise all jump ahead of the point and line labels.
         // `null` resets a previously applied priority (stripped on first
         // add by ensureLayer).
-        "symbol-sort-key": (priorityOverride ??
+        "symbol-sort-key": (classStyles?.priority ?? priorityOverride ??
           (polygonLabelFc && !ctx.profile.hasPoint && !ctx.profile.hasLine
             ? ["-", ["coalesce", ["get", POLYGON_LABEL_AREA_PROPERTY], 0]]
             : null)) as unknown as PropertyValueSpecification<number>,
         visibility,
       },
       paint: {
-        "text-color": colorOverride ?? labels.color,
+        "text-color": (classStyles?.color ?? colorOverride ?? labels.color) as PropertyValueSpecification<string>,
         "text-halo-color": labels.haloColor,
         "text-halo-width": Math.max(0, labels.haloWidth),
         // The opacity override replaces the layer opacity rather than

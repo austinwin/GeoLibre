@@ -1,4 +1,5 @@
-import { DEFAULT_LAYER_STYLE, pluginOwnsPaint, styleValue, useAppStore, type LabelStyle } from "@geolibre/core";
+import { DEFAULT_LAYER_STYLE, pluginOwnsPaint, styleValue, useAppStore, type LabelClass, type LabelStyle } from "@geolibre/core";
+import { useState } from "react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { getAttributePropertyNames } from "../../lib/expression-inputs";
@@ -6,6 +7,7 @@ import { getGeometryFlags } from "../panels/style-panel/layer-capabilities";
 
 export function ProLabelingControls() {
   const { t } = useTranslation();
+  const [showClasses, setShowClasses] = useState(false);
   const layer = useAppStore((s) => s.layers.find((item) => item.id === s.selectedLayerId));
   const renderer = useAppStore((s) => s.primaryRenderer);
   const canEdit = useAppStore((s) => s.deploymentCapabilities.has("project:edit"));
@@ -21,6 +23,15 @@ export function ProLabelingControls() {
     if (!current || state.selectedLayerId !== current.id || !state.deploymentCapabilities.has("project:edit")) return;
     state.setLayerStyle(current.id, { labels: { ...DEFAULT_LAYER_STYLE.labels, ...styleValue(current.style, "labels"), ...patch } });
   };
+  const classes = Array.isArray(labels.classes) ? labels.classes.filter((c) => c && typeof c.id === "string").slice(0, 32) : [];
+  const updateClass = (id: string, patch: Partial<LabelClass>) => write({ classes: classes.map((c) => c.id === id ? { ...c, ...patch } : c) });
+  const moveClass = (id: string, direction: number) => {
+    const index = classes.findIndex((c) => c.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= classes.length) return;
+    const next = [...classes]; [next[index], next[target]] = [next[target], next[index]];
+    write({ classes: next });
+  };
   return (
     <div className="pro-labeling-controls flex shrink-0 items-stretch text-xs">
       <div className="pro-labeling-group">
@@ -31,8 +42,30 @@ export function ProLabelingControls() {
           </select>
         </label>
         <label className="!flex items-center gap-1"><input type="checkbox" checked={labels.enabled} onChange={(event) => write({ enabled: event.target.checked })} />{t("proLabel.enable", { defaultValue: "Label features" })}</label>
+        <button type="button" aria-expanded={showClasses} className="rounded-sm border px-1 text-primary hover:bg-accent" onClick={() => setShowClasses((value) => !value)}>{t("proLabel.classes", { defaultValue: "Classes" })} ({classes.length})</button>
         <div className="pro-labeling-caption">{t("proLabel.class", { defaultValue: "Label Class" })}</div>
       </div>
+      {showClasses && <div className="w-[320px] shrink-0 space-y-1 overflow-y-auto border-e px-2" style={{ maxHeight: 160 }}>
+        <p className="text-muted-foreground">{t("proLabel.classHint", { defaultValue: "First matching class wins. Lower priority places first. Unmatched features use the base label." })}</p>
+        <button type="button" disabled={classes.length >= 32 || !fields.length} className="border px-2 py-0.5 text-primary disabled:opacity-40" onClick={() => write({ classes: [...classes, { id: crypto.randomUUID(), name: `Class ${classes.length + 1}`, enabled: true, matchField: fields[0] ?? "", matchValue: "", labelField: labels.field || fields[0] || "", size: labels.size, color: labels.color, priority: classes.length * 10 }] })}>{t("proLabel.addClass", { defaultValue: "Add class" })}</button>
+        {classes.map((c, index) => <fieldset key={c.id} className="space-y-1 border p-1">
+          <div className="flex items-center gap-1">
+            <input type="checkbox" checked={c.enabled} aria-label={t("proLabel.classEnabled", { defaultValue: "Enable class" })} onChange={(event) => updateClass(c.id, { enabled: event.target.checked })} />
+            <input className="min-w-0 flex-1 border bg-background px-1" aria-label={t("proLabel.className", { defaultValue: "Class name" })} value={c.name} onChange={(event) => updateClass(c.id, { name: event.target.value })} />
+            <button type="button" aria-label="Move class up" disabled={index === 0} onClick={() => moveClass(c.id, -1)}>↑</button>
+            <button type="button" aria-label="Move class down" disabled={index === classes.length - 1} onClick={() => moveClass(c.id, 1)}>↓</button>
+            <button type="button" aria-label="Remove class" onClick={() => write({ classes: classes.filter((item) => item.id !== c.id) })}>×</button>
+          </div>
+          <div className="grid grid-cols-2 gap-1">
+            <label>{t("proLabel.matchField", { defaultValue: "Match field" })}<select className="w-full border bg-background" value={c.matchField} onChange={(event) => updateClass(c.id, { matchField: event.target.value })}><option value="">—</option>{fields.map((field) => <option key={field}>{field}</option>)}</select></label>
+            <label>{t("proLabel.matchValue", { defaultValue: "Equals value" })}<input className="w-full border bg-background" value={c.matchValue} onChange={(event) => updateClass(c.id, { matchValue: event.target.value })} /></label>
+            <label>{t("proLabel.field", { defaultValue: "Field" })}<select className="w-full border bg-background" value={c.labelField} onChange={(event) => updateClass(c.id, { labelField: event.target.value })}><option value="">—</option>{fields.map((field) => <option key={field}>{field}</option>)}</select></label>
+            <label>{t("proLabel.priority", { defaultValue: "Priority" })}<input className="w-full border bg-background" type="number" min={0} max={1000} value={c.priority} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) updateClass(c.id, { priority: Math.max(0, Math.min(1000, event.target.valueAsNumber)) }); }} /></label>
+            <label>{t("proLabel.size", { defaultValue: "Size (px)" })}<input className="w-full border bg-background" type="number" min={1} max={96} value={c.size} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) updateClass(c.id, { size: Math.max(1, Math.min(96, event.target.valueAsNumber)) }); }} /></label>
+            <label>{t("proLabel.color", { defaultValue: "Color" })}<input type="color" value={/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#111827"} onChange={(event) => updateClass(c.id, { color: event.target.value })} /></label>
+          </div>
+        </fieldset>)}
+      </div>}
       <div className="pro-labeling-group">
         <label>{t("proLabel.minZoom", { defaultValue: "In beyond (zoom)" })}<input type="number" min={0} max={labels.maxZoom} step={1} value={labels.minZoom} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) write({ minZoom: Math.max(0, Math.min(labels.maxZoom, event.target.valueAsNumber)) }); }} /></label>
         <label>{t("proLabel.maxZoom", { defaultValue: "Out beyond (zoom)" })}<input type="number" min={labels.minZoom} max={24} step={1} value={labels.maxZoom} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) write({ maxZoom: Math.min(24, Math.max(labels.minZoom, event.target.valueAsNumber)) }); }} /></label>

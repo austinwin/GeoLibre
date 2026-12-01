@@ -282,7 +282,21 @@ export interface VectorStyleStop {
 }
 
 /** Attribute-driven labeling for a vector layer (rendered as a MapLibre symbol layer). */
+/** Ordered attribute-based label class. The first matching enabled class wins. */
+export interface LabelClass {
+  id: string;
+  name: string;
+  enabled: boolean;
+  matchField: string;
+  matchValue: string;
+  labelField: string;
+  size: number;
+  color: string;
+  priority: number;
+}
 export interface LabelStyle {
+  /** Optional class overrides; the layer's base style labels unmatched features. */
+  classes?: LabelClass[];
   /** Whether labels are shown for the layer. */
   enabled: boolean;
   /** Attribute field whose value becomes the label text. */
