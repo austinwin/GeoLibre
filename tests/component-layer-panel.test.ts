@@ -642,3 +642,21 @@ it("switches Contents views separately from visibility filtering", () => {
     assert.equal(useAppStore.getState().layers.find((layer) => layer.id === "parks")?.visible, false);
   } finally { view.unmount(); }
 });
+
+it("selects and inverts features directly from the Contents selection view", () => {
+  useAppStore.getState().newProject({ name: "Contents selection" });
+  const id = useAppStore.getState().addGeoJsonLayer("Water mains", {
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", id: "a", properties: {}, geometry: { type: "Point", coordinates: [0, 0] } },
+      { type: "Feature", id: "b", properties: {}, geometry: { type: "Point", coordinates: [1, 1] } },
+    ],
+  });
+  renderLayerPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Selection", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Select all features in Water mains" }));
+  assert.equal(useAppStore.getState().selectedLayerId, id);
+  assert.equal(useAppStore.getState().selectedFeatureIds.length, 2);
+  fireEvent.click(screen.getByRole("button", { name: "Invert selection in Water mains" }));
+  assert.equal(useAppStore.getState().selectedFeatureIds.length, 0);
+});

@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Database, Pencil, Lock, TableProperties, Type, X } from "lucide-react";
-import { DEFAULT_LAYER_STYLE, pluginOwnsPaint, resolveLayerCapabilities, styleValue, useAppStore, type GeoLibreLayer } from "@geolibre/core";
-import { activateLayerPreservingSelection, clearFeatureSelection, openLayerAttributeTable } from "../../../lib/selection-actions";
+import { Database, Pencil, Lock, TableProperties, Type, X, SquareCheck, Shuffle, Save } from "lucide-react";
+import { canEditLayerGeometry } from "@geolibre/plugins/geo-editor-state";
+import { DEFAULT_LAYER_STYLE, featureSelectionId, pluginOwnsPaint, resolveLayerCapabilities, styleValue, useAppStore, type GeoLibreLayer } from "@geolibre/core";
+import { activateLayerPreservingSelection, applyMatchedSelection, clearFeatureSelection, invertLayerSelection, openLayerAttributeTable } from "../../../lib/selection-actions";
 import { canOpenLayerAttributeTable } from "../../../lib/attribute-table-source";
 import { getAttributePropertyNames } from "../../../lib/expression-inputs";
 
@@ -26,8 +27,14 @@ interface Props {
   selectedLayerId: string | null;
   selectedFeatureCount: number;
   canEditLayer: (id: string) => boolean;
+  geometryEditLayerId?: string | null;
+  onToggleGeometryEdit?: (id: string) => void;
+  onCancelGeometryEdit?: () => void;
 }
-export function ContentsAlternateView({ view, layers, selectedLayerId, selectedFeatureCount, canEditLayer }: Props) {
+export function ContentsAlternateView({
+  view, layers, selectedLayerId, selectedFeatureCount, canEditLayer,
+  geometryEditLayerId, onToggleGeometryEdit, onCancelGeometryEdit,
+}: Props) {
   const { t } = useTranslation();
   const canEditProject = useAppStore((s) => s.deploymentCapabilities.has("project:edit"));
   const groups = useMemo(() => {
@@ -39,7 +46,7 @@ export function ContentsAlternateView({ view, layers, selectedLayerId, selectedF
       const label = view === "selection"
         ? caps.query && (layer.geojson?.features.length ?? 0) > 0 ? "Selectable features" : "Not selectable"
         : view === "editing"
-          ? canEditProject && canEditLayer(layer.id) && caps.update ? "Editable" : "Read only"
+          ? canEditProject && canEditLayer(layer.id) && caps.update && canEditLayerGeometry(layer) ? "Editable" : "Read only"
           : labelable ? "Feature labels" : "Other layers";
       const group = result.get(label) ?? [];
       group.push(layer);
@@ -64,10 +71,43 @@ export function ContentsAlternateView({ view, layers, selectedLayerId, selectedF
         const caps = resolveLayerCapabilities(layer);
         const labels = { ...DEFAULT_LAYER_STYLE.labels, ...styleValue(layer.style, "labels") };
         const labelable = layer.type === "geojson" && !pluginOwnsPaint(layer);
+        const selectable = caps.query && (layer.geojson?.features.length ?? 0) > 0;
+        const editing = geometryEditLayerId === layer.id;
+        const otherEditing = Boolean(geometryEditLayerId && !editing);
+        const editable = canEditProject && canEditLayer(layer.id) && caps.update && canEditLayerGeometry(layer);
+        const selectAll = () => {
+          const current = useAppStore.getState().layers.find((item) => item.id === layer.id);
+          if (!current?.geojson || !resolveLayerCapabilities(current).query) return;
+          applyMatchedSelection(current.id, current.geojson.features.map(featureSelectionId), "new");
+        };
         return <div key={layer.id} className={`ms-3 flex min-w-0 items-center gap-1 border border-transparent px-1 py-0.5 ${active ? "border-primary/50 bg-accent" : "hover:bg-muted/50"}`}>
-          {view === "labeling" && labelable ? <input type="checkbox" aria-label={t("proContents.toggleLabels", { defaultValue: "Labels for {{name}}", name: layer.name })} checked={labels.enabled} disabled={!canEditProject || !canEditLayer(layer.id)} onChange={() => toggleLabel(layer)} /> : view === "editing" ? caps.update && canEditProject && canEditLayer(layer.id) ? <Pencil className="h-3.5 w-3.5 text-primary" /> : <Lock className="h-3.5 w-3.5 text-muted-foreground" /> : view === "source" ? <Database className="h-3.5 w-3.5 text-primary" /> : <Type className="h-3.5 w-3.5 text-muted-foreground" />}
+          {view === "labeling" && labelable ? <input type="checkbox" aria-label={t("proContents.toggleLabels", { defaultValue: "Labels for {{name}}", name: layer.name })} checked={labels.enabled} disabled={!canEditProject || !canEditLayer(layer.id)} onChange={() => toggleLabel(layer)} /> : view === "editing" ? editable ? <Pencil className="h-3.5 w-3.5 text-primary" /> : <Lock className="h-3.5 w-3.5 text-muted-foreground" /> : view === "source" ? <Database className="h-3.5 w-3.5 text-primary" /> : <Type className="h-3.5 w-3.5 text-muted-foreground" />}
           <button type="button" className="min-w-0 flex-1 truncate text-start" title={layer.name} aria-pressed={active} onClick={() => activateLayerPreservingSelection(layer.id)}>{layer.name}</button>
-          {view === "selection" && active && selectedFeatureCount > 0 && <><span>{selectedFeatureCount}</span><button type="button" aria-label={t("proRibbon.clear", { defaultValue: "Clear" })} title={t("proRibbon.clear", { defaultValue: "Clear" })} onClick={clearFeatureSelection}><X className="h-3.5 w-3.5" /></button></>}
+          {view === "selection" && selectable && <>
+            {active && <span className="tabular-nums" aria-label={t("proContents.selectedCount", { defaultValue: "Selected features: {{count}}", count: selectedFeatureCount })}>{selectedFeatureCount}</span>}
+            <button type="button" className="shrink-0 rounded-sm p-0.5 hover:bg-accent disabled:opacity-40" disabled={otherEditing}
+              title={t("proContents.selectAll", { defaultValue: "Select all features in {{name}}", name: layer.name })}
+              aria-label={t("proContents.selectAll", { defaultValue: "Select all features in {{name}}", name: layer.name })} onClick={selectAll}><SquareCheck className="h-3.5 w-3.5" /></button>
+            <button type="button" className="shrink-0 rounded-sm p-0.5 hover:bg-accent disabled:opacity-40" disabled={!active || otherEditing}
+              title={t("proContents.invert", { defaultValue: "Invert selection in {{name}}", name: layer.name })}
+              aria-label={t("proContents.invert", { defaultValue: "Invert selection in {{name}}", name: layer.name })} onClick={invertLayerSelection}><Shuffle className="h-3.5 w-3.5" /></button>
+            {active && selectedFeatureCount > 0 && <button type="button" aria-label={t("proRibbon.clear", { defaultValue: "Clear" })} title={t("proRibbon.clear", { defaultValue: "Clear" })} onClick={clearFeatureSelection}><X className="h-3.5 w-3.5" /></button>}
+          </>}
+          {view === "editing" && onToggleGeometryEdit && (editable || editing) && <>
+            <button type="button" className="shrink-0 rounded-sm p-0.5 hover:bg-accent disabled:opacity-40"
+              disabled={!editable || otherEditing}
+              title={editing ? t("layers.saveGeometryEdits") : t("layers.editGeometry")}
+              aria-label={editing ? t("layers.saveGeometryEdits") : t("layers.editGeometry")}
+              onClick={() => {
+                if (!editable || otherEditing) return;
+                activateLayerPreservingSelection(layer.id);
+                if (useAppStore.getState().identifyLayerId) useAppStore.getState().setIdentifyLayer(null);
+                onToggleGeometryEdit(layer.id);
+              }}>{editing ? <Save className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}</button>
+            {editing && onCancelGeometryEdit && <button type="button" className="shrink-0 rounded-sm p-0.5 hover:bg-accent"
+              title={t("layers.discardGeometryEdits")} aria-label={t("layers.discardGeometryEdits")}
+              onClick={onCancelGeometryEdit}><X className="h-3.5 w-3.5" /></button>}
+          </>}
           {(view === "source" || view === "editing" || view === "selection") && canOpenLayerAttributeTable(layer) && <button type="button" className="shrink-0 hover:bg-accent" title={t("layers.openAttributeTable")} aria-label={t("layers.openAttributeTable") + ": " + layer.name} onClick={() => openLayerAttributeTable(layer.id)}><TableProperties className="h-3.5 w-3.5" /></button>}
         </div>;
       })}

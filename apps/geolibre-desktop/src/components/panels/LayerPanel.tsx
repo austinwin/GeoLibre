@@ -670,7 +670,8 @@ export function LayerPanel({
         )}
         {/* Rows, group headers and the Background card are listitems carrying
             their nesting depth as aria-level. */}
-        {contentsView !== "drawing" ? <ContentsAlternateView view={contentsView} layers={selectionLayers} selectedLayerId={selectedLayerId} selectedFeatureCount={selectedFeatureCount} canEditLayer={canEditLayer} /> : <div
+        {contentsView !== "drawing" ? <ContentsAlternateView view={contentsView} layers={selectionLayers} selectedLayerId={selectedLayerId} selectedFeatureCount={selectedFeatureCount} canEditLayer={canEditLayer}
+          geometryEditLayerId={geometryEditLayerId} onToggleGeometryEdit={onToggleGeometryEdit} onCancelGeometryEdit={onCancelGeometryEdit} /> : <div
           data-layer-list=""
           role="list"
           aria-label={t("sharedRail.layers")}
