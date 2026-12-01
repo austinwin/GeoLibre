@@ -1,3 +1,4 @@
+import { validateParameterValue } from "./processing-validation";
 import { ProcessingDockFrame } from "./ProcessingDockFrame";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
 import { useAppCapability, useAppStore, useLayersWhen } from "@geolibre/core";
@@ -505,23 +506,16 @@ export function RasterToolsDialog({ mapControllerRef, dockHost }: RasterToolsDia
   // knob while kriging is selected) is skipped. Returns an error string or null.
   const validateParams = useCallback((): string | null => {
     for (const param of tool.parameters) {
-      if (!param.required || !isParamVisible(param)) continue;
+      if (!isParamVisible(param)) continue;
       // The client engine keeps picked files out of `params`.
       const clientParam = engine === "client" ? clientInputForParam(param) : null;
       if (clientParam) {
         const entries = clientParam.kind === "raster" ? clientAdditionalInputs : clientVectorInputs;
-        if (!entries[clientParam.key]) return `"${param.label}" is required.`;
+        if (param.required && !entries[clientParam.key]) return `"${param.label}" is required.`;
         continue;
       }
-      const value = params[param.id];
-      if (
-        value === undefined ||
-        value === null ||
-        value === "" ||
-        (param.type === "number" && Number.isNaN(value))
-      ) {
-        return `"${param.label}" is required.`;
-      }
+      const error = validateParameterValue(param,params[param.id]);
+      if(error)return error;
     }
     return null;
   }, [tool, params, isParamVisible, engine, clientAdditionalInputs, clientVectorInputs]);
@@ -1339,7 +1333,7 @@ export function RasterToolsDialog({ mapControllerRef, dockHost }: RasterToolsDia
 
   );
   if (open && dockHost) {
-    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "raster", tool)} onBack={closeTool}>{parameterForm}</ProcessingDockFrame>;
+    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "raster", tool)} onBack={closeTool} environments={{parameters:tool.parameters,values:params,isVisible:isParamVisible,onChange:(id,value)=>setParams(prev=>({...prev,[id]:value})),disabled:running,...(engine==="sidecar"?{output:{label:t("toolbar.rasterTool.outputFile"),value:outputPath,onChange:setOutputPath}}:{})}}>{parameterForm}</ProcessingDockFrame>;
   }
   return (
     <Dialog

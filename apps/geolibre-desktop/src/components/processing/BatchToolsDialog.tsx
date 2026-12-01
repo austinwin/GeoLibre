@@ -1,3 +1,4 @@
+import { validateToolParameters } from "./processing-validation";
 import { ProcessingDockFrame } from "./ProcessingDockFrame";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -320,20 +321,8 @@ function BatchPanel({ mapControllerRef }: BatchToolsDialogProps): ReactElement {
       appendLog("Error: select at least one input layer");
       return;
     }
-    for (const param of sharedParams) {
-      if (!param.required || !isParamVisible(param, params)) continue;
-      const value = params[param.id];
-      if (
-        value === undefined ||
-        value === "" ||
-        value === null ||
-        (Array.isArray(value) && value.length === 0) ||
-        (param.type === "number" && Number.isNaN(value))
-      ) {
-        appendLog(`Error: "${param.label}" is required`);
-        return;
-      }
-    }
+    const validationError = validateToolParameters(sharedParams, params, param=>isParamVisible(param,params));
+    if(validationError){appendLog(`Error: ${validationError}`);return;}
 
     abortRef.current?.abort();
     const controller = new AbortController();

@@ -1,3 +1,4 @@
+import { validateToolParameters } from "./processing-validation";
 import { preferredDistanceDefaults } from "@geolibre/processing";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
 import { shouldZoomToNewLayers, useAppStore, useLayersWhen } from "@geolibre/core";
@@ -91,6 +92,8 @@ export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDia
   const open = openTool !== null;
   const [selectedId, setSelectedId] = useState<string>(openTool ?? VECTOR_TOOLS[0].id);
   const [params, setParams] = useState<Record<string, unknown>>({});
+  const [outputPrefix,setOutputPrefix] = useState("");
+  useEffect(()=>setOutputPrefix(""),[selectedId]);
   const [engine, setEngine] = useState<Engine>("client");
   const [log, setLog] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
@@ -305,13 +308,13 @@ export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDia
         appendLog(`No features produced for "${name}"`);
         return;
       }
-      const layerName = uniqueLayerName(name, useAppStore.getState().layers);
+      const layerName = uniqueLayerName(outputPrefix.trim() ? `${outputPrefix.trim()} - ${name}` : name, useAppStore.getState().layers);
       const layerId = addGeoJsonLayer(layerName, fc);
       runTrackerRef.current?.addOutputLayer(layerName);
       const layer = useAppStore.getState().layers.find((item) => item.id === layerId);
       if (layer && shouldZoomToNewLayers()) mapControllerRef.current?.fitLayer(layer);
     },
-    [addGeoJsonLayer, appendLog, mapControllerRef],
+    [outputPrefix, addGeoJsonLayer, appendLog, mapControllerRef],
   );
 
   // Shared tail for the two Python engines (sidecar and Pyodide): both take the
@@ -370,20 +373,8 @@ export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDia
     setLog([]);
     softErrorRef.current = null;
     // Validate required parameters before doing any work.
-    for (const param of tool.parameters) {
-      if (!param.required || !isParamVisible(param)) continue;
-      const value = params[param.id];
-      if (
-        value === undefined ||
-        value === "" ||
-        value === null ||
-        (Array.isArray(value) && value.length === 0) ||
-        (param.type === "number" && Number.isNaN(value))
-      ) {
-        appendLog(`Error: "${param.label}" is required`);
-        return;
-      }
-    }
+    const validationError = validateToolParameters(tool.parameters, params, isParamVisible);
+    if(validationError){appendLog(`Error: ${validationError}`);return;}
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -629,7 +620,7 @@ export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDia
 
   );
   if (open && dockHost) {
-    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "vector", tool)} onBack={closeTool}>{parameterForm}</ProcessingDockFrame>;
+    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "vector", tool)} onBack={closeTool} environments={{parameters:tool.parameters,values:params,onChange:handleParamChange,isVisible:isParamVisible,viewport:()=>mapControllerRef.current?.getViewBounds()??null,disabled:running,output:{label:t("proGP.outputPrefix",{defaultValue:"Result layer name prefix"}),value:outputPrefix,onChange:setOutputPrefix}}}>{parameterForm}</ProcessingDockFrame>;
   }
   return (
     <Dialog open={open} onOpenChange={(next: boolean) => { if (!next) closeTool(); }}>

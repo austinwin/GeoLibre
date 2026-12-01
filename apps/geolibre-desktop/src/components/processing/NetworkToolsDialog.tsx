@@ -1,3 +1,4 @@
+import { validateToolParameters } from "./processing-validation";
 import { ProcessingDockFrame } from "./ProcessingDockFrame";
 import { preferredDistanceDefaults } from "@geolibre/processing";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
@@ -72,6 +73,8 @@ export function NetworkToolsDialog({ mapControllerRef, dockHost }: NetworkToolsD
   const open = openTool !== null;
   const [selectedId, setSelectedId] = useState<string>(openTool ?? NETWORK_TOOLS[0].id);
   const [params, setParams] = useState<Record<string, unknown>>({});
+  const [outputPrefix,setOutputPrefix] = useState("");
+  useEffect(()=>setOutputPrefix(""),[selectedId]);
   const [log, setLog] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [autoRunPending, setAutoRunPending] = useState(false);
@@ -189,7 +192,7 @@ export function NetworkToolsDialog({ mapControllerRef, dockHost }: NetworkToolsD
         appendLog(`No features produced for "${name}"`);
         return;
       }
-      const layerName = uniqueLayerName(name, useAppStore.getState().layers);
+      const layerName = uniqueLayerName(outputPrefix.trim() ? `${outputPrefix.trim()} - ${name}` : name, useAppStore.getState().layers);
       const layerId = addGeoJsonLayer(layerName, fc);
       runTrackerRef.current?.addOutputLayer(layerName);
       const layer = useAppStore.getState().layers.find((item) => item.id === layerId);
@@ -220,7 +223,7 @@ export function NetworkToolsDialog({ mapControllerRef, dockHost }: NetworkToolsD
       }
       if (layer && shouldZoomToNewLayers()) mapControllerRef.current?.fitLayer(layer);
     },
-    [addGeoJsonLayer, appendLog, mapControllerRef, setLayerStyle, t],
+    [outputPrefix, addGeoJsonLayer, appendLog, mapControllerRef, setLayerStyle, t],
   );
 
   // Update a parameter. When a layer parameter changes, also clear any
@@ -256,19 +259,8 @@ export function NetworkToolsDialog({ mapControllerRef, dockHost }: NetworkToolsD
       appendLog(`Error: ${t("network.consentRequired")}`);
       return;
     }
-    for (const param of tool.parameters) {
-      if (!param.required || !isParamVisible(param)) continue;
-      const value = params[param.id];
-      if (
-        value === undefined ||
-        value === "" ||
-        value === null ||
-        (param.type === "number" && typeof value === "number" && Number.isNaN(value))
-      ) {
-        appendLog(`Error: "${param.label}" is required`);
-        return;
-      }
-    }
+    const validationError = validateToolParameters(tool.parameters, params, isParamVisible);
+    if(validationError){appendLog(`Error: ${validationError}`);return;}
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -402,7 +394,7 @@ export function NetworkToolsDialog({ mapControllerRef, dockHost }: NetworkToolsD
           </div>
   );
   if (open && dockHost) {
-    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "network", tool)} onBack={closeTool}>{parameterForm}</ProcessingDockFrame>;
+    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "network", tool)} onBack={closeTool} environments={{parameters:tool.parameters,values:params,onChange:handleParamChange,isVisible:isParamVisible,viewport:()=>mapControllerRef.current?.getViewBounds()??null,disabled:running,output:{label:t("proGP.outputPrefix",{defaultValue:"Result layer name prefix"}),value:outputPrefix,onChange:setOutputPrefix}}}>{parameterForm}</ProcessingDockFrame>;
   }
   return (
     <Dialog

@@ -1,3 +1,4 @@
+import { validateToolParameters } from "./processing-validation";
 import { ProcessingDockFrame } from "./ProcessingDockFrame";
 import { preferredDistanceDefaults } from "@geolibre/processing";
 import { isProcessingParameterVisible } from "../../lib/processing-parameter-visibility";
@@ -112,6 +113,8 @@ export function StatisticsToolsDialog({
   const open = openTool !== null;
   const [selectedId, setSelectedId] = useState<string>(openTool ?? STATISTICS_TOOLS[0].id);
   const [params, setParams] = useState<Record<string, unknown>>({});
+  const [outputPrefix,setOutputPrefix] = useState("");
+  useEffect(()=>setOutputPrefix(""),[selectedId]);
   const [log, setLog] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -239,7 +242,7 @@ export function StatisticsToolsDialog({
         appendLog(`No features produced for "${name}"`);
         return;
       }
-      const layerName = uniqueLayerName(name, useAppStore.getState().layers);
+      const layerName = uniqueLayerName(outputPrefix.trim() ? `${outputPrefix.trim()} - ${name}` : name, useAppStore.getState().layers);
       const layerId = addGeoJsonLayer(layerName, fc);
       runTrackerRef.current?.addOutputLayer(layerName);
       const layer = useAppStore.getState().layers.find((item) => item.id === layerId);
@@ -264,7 +267,7 @@ export function StatisticsToolsDialog({
       }
       if (layer && shouldZoomToNewLayers()) mapControllerRef.current?.fitLayer(layer);
     },
-    [addGeoJsonLayer, appendLog, mapControllerRef, setLayerStyle],
+    [outputPrefix, addGeoJsonLayer, appendLog, mapControllerRef, setLayerStyle],
   );
 
   // When a layer parameter changes, clear any field parameter that draws its
@@ -305,13 +308,8 @@ export function StatisticsToolsDialog({
   const handleRun = useCallback(async () => {
     setLog([]);
     softErrorRef.current = null;
-    for (const param of tool.parameters) {
-      if (!param.required || !isParamVisible(param)) continue;
-      if (isValueEmpty(param, params[param.id])) {
-        appendLog(`Error: "${param.label}" is required`);
-        return;
-      }
-    }
+    const validationError = validateToolParameters(tool.parameters, params, isParamVisible);
+    if(validationError){appendLog(`Error: ${validationError}`);return;}
 
     const tracker = beginProcessingRun({
       kind: "statistics",
@@ -433,7 +431,7 @@ export function StatisticsToolsDialog({
           </div>
   );
   if (open && dockHost) {
-    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "statistics", tool)} onBack={closeTool}>{parameterForm}</ProcessingDockFrame>;
+    return <ProcessingDockFrame host={dockHost} title={translateToolName(t, "statistics", tool)} onBack={closeTool} environments={{parameters:tool.parameters,values:params,onChange:handleParamChange,isVisible:isParamVisible,viewport:()=>mapControllerRef.current?.getViewBounds()??null,disabled:running,output:{label:t("proGP.outputPrefix",{defaultValue:"Result layer name prefix"}),value:outputPrefix,onChange:setOutputPrefix}}}>{parameterForm}</ProcessingDockFrame>;
   }
   return (
     <Dialog

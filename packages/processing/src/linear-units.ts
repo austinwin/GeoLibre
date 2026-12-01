@@ -91,7 +91,8 @@ export function preferredDistanceDefaults(
     const active = !condition || ("in" in condition
       ? condition.in.includes(String(defaults[condition.param]))
       : !condition.notIn.includes(String(defaults[condition.param])));
-    if (valueId && active) {
+    if (!active) continue;
+    if (valueId) {
       const value = defaults[valueId];
       if (typeof value === "number") {
         result[valueId] = convertDistance(value, param.default, preferred);
