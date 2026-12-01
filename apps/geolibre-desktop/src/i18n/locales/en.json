@@ -7294,7 +7294,26 @@
               "label": "Input layer"
             },
             "tolerance": {
-              "label": "Tolerance (degrees)"
+              "label": "Tolerance"
+            },
+            "toleranceUnit": {
+              "label": "Tolerance unit",
+              "options": {
+                "degrees": "Degrees (legacy)",
+                "kilometers": "Kilometers",
+                "meters": "Meters",
+                "miles": "Miles",
+                "feet": "Feet",
+                "us_survey_feet": "US Survey Feet",
+                "yards": "Yards",
+                "centimeters": "Centimeters",
+                "millimeters": "Millimeters",
+                "nautical_miles": "Nautical Miles"
+              }
+            },
+            "processingCrs": {
+              "label": "Processing coordinate system",
+              "description": "Projected CRS (EPSG code or PROJ definition), e.g. EPSG:2278 for Texas South Central US survey feet. Select a CRS appropriate for the data."
             },
             "highQuality": {
               "label": "High quality"
@@ -9782,7 +9801,7 @@
         },
         "cut-fill": {
           "name": "Cut and fill volume",
-          "description": "Compare an existing surface with a reference plane or a second surface on the same grid, optionally inside a boundary polygon. Reports cut, fill and net volume (m³) and their areas, and writes the difference raster (existing - reference; positive = cut, negative = fill).",
+          "description": "Compare an existing surface with a reference plane or a second surface on the same grid, optionally inside a boundary polygon. Reports cut, fill and net volume and their areas in selected reporting units, and writes the difference raster (existing - reference; positive = cut, negative = fill).",
           "params": {
             "reference": {
               "label": "Reference",
@@ -9808,11 +9827,31 @@
             },
             "z_units": {
               "label": "Elevation units",
-              "description": "Volumes are always reported in cubic metres and areas in square metres.",
+              "description": "Elevation units affect the physical calculation, not the reporting unit.",
               "options": {
                 "m": "Metres",
                 "ft": "Feet",
                 "us-ft": "US survey feet"
+              }
+            },
+            "area_units": {
+              "label": "Area reporting units",
+              "options": {
+                "square_meters": "Square meters",
+                "square_feet": "Square feet",
+                "square_us_survey_feet": "Square US survey feet",
+                "acres": "Acres",
+                "hectares": "Hectares"
+              }
+            },
+            "volume_units": {
+              "label": "Volume reporting units",
+              "options": {
+                "cubic_meters": "Cubic meters",
+                "cubic_feet": "Cubic feet",
+                "cubic_us_survey_feet": "Cubic US survey feet",
+                "cubic_yards": "Cubic yards",
+                "acre_feet": "Acre-feet"
               }
             }
           }

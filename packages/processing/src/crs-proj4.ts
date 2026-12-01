@@ -1,3 +1,4 @@
+import { LINEAR_UNIT_METERS } from "./linear-units";
 /**
  * Client-side CRS resolution and GeoJSON coordinate reprojection backed by
  * `proj4` and the bundled `geotiff-geokeys-to-proj4` EPSG tables.
@@ -178,4 +179,49 @@ export async function reprojectFeatureCollectionToWgs84(
     };
   });
   return { type: "FeatureCollection", features };
+}
+
+/** An explicit projected CRS with a known horizontal linear unit. Geographic
+ * and unknown units are rejected instead of treating degrees as metres. */
+export async function resolveProjectedDistanceCrs(input: string): Promise<{
+  forward: (coord: [number, number]) => [number, number];
+  inverse: (coord: [number, number]) => [number, number];
+  metersPerUnit: number;
+}> {
+  const resolved = await resolveCrsDefinition(input);
+  if (!resolved) throw new Error("Choose a supported projected coordinate system.");
+  const definition = resolved.definition;
+  const method = /\+proj=([^\s]+)/.exec(definition)?.[1];
+  if (definition !== "EPSG:3857" && (!method || ["longlat", "latlong", "lonlat", "latlon", "geocent"].includes(method))) {
+    throw new Error("A projected coordinate system with linear horizontal units is required.");
+  }
+  const explicit = /\+to_meter=([^\s]+)/.exec(definition)?.[1];
+  const unit = /\+units=([^\s]+)/.exec(definition)?.[1];
+  const factors: Record<string, number> = {
+    m: LINEAR_UNIT_METERS.meters, km: LINEAR_UNIT_METERS.kilometers,
+    ft: LINEAR_UNIT_METERS.feet, "us-ft": LINEAR_UNIT_METERS.us_survey_feet,
+    yd: LINEAR_UNIT_METERS.yards, mi: LINEAR_UNIT_METERS.miles,
+  };
+  const metersPerUnit = definition === "EPSG:3857" ? 1
+    : explicit !== undefined ? Number(explicit)
+    : unit ? factors[unit] : 1;
+  if (!Number.isFinite(metersPerUnit) || metersPerUnit <= 0) {
+    throw new Error("The projected CRS horizontal unit is unsupported.");
+  }
+  const converter = resolved.proj4("EPSG:4326", definition);
+  return { forward: converter.forward, inverse: converter.inverse, metersPerUnit };
+}
+
+/** Map only coordinates, preserving feature attributes and any Z/M ordinates. */
+export function transformProcessingCoordinates(
+  fc: FeatureCollection,
+  forward: (coord: [number, number]) => [number, number],
+): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: fc.features.map(feature => {
+      const { bbox: _dropBbox, ...rest } = feature;
+      return { ...rest, geometry: feature.geometry ? transformGeometry(feature.geometry, forward) : feature.geometry };
+    }),
+  };
 }

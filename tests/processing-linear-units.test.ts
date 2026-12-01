@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { convertDistance, convertArea, convertVolume, DISTANCE_UNIT_OPTIONS, isDistanceUnit } from "../packages/processing/src/linear-units";
-import { bufferTool } from "../packages/processing/src/vector-tools-geoprocessing";
+import { formatCutFillSummary } from "../packages/processing/src/raster-volume";
+import { bufferTool, simplifyTool } from "../packages/processing/src/vector-tools-geoprocessing";
 import { pointsAlongGeometryTool } from "../packages/processing/src/vector-tools-geometry";
 import { DEFAULT_LAYER_STYLE, type GeoLibreLayer } from "@geolibre/core";
 import type { FeatureCollection } from "geojson";
@@ -39,6 +40,17 @@ describe("processing distance units", () => {
     const feet = await run(bufferTool,{distance:100,units:"feet"});
     const meters = await run(bufferTool,{distance:30.48,units:"meters"});
     assert.deepEqual(feet,meters);
+  });
+  it("simplifies in a specified projected CRS using equivalent physical units", async () => {
+    const a = await run(simplifyTool, {tolerance:100, toleranceUnit:"feet", processingCrs:"EPSG:3857"});
+    const b = await run(simplifyTool, {tolerance:30.48, toleranceUnit:"meters", processingCrs:"EPSG:3857"});
+    assert.deepEqual(a,b);
+  });
+  it("formats cut-fill summaries without changing SI totals", () => {
+    const summary = {cutVolume: 0.9144 ** 3, fillVolume:0, netVolume:0.9144 ** 3, cutArea:0.3048 ** 2, fillArea:0, analysedArea:0.3048 ** 2, cells:1, maxCutDepth:1,maxFillDepth:0};
+    const logs = formatCutFillSummary(summary, "ft", "square_feet", "cubic_yards");
+    assert.match(logs[0], /1 yd³ over 1 ft²/);
+    assert.equal(summary.cutVolume,0.9144 ** 3);
   });
   it("generates equivalent point locations but retains requested distance units", async () => {
     const feet = await run(pointsAlongGeometryTool,{interval:100,units:"feet"});

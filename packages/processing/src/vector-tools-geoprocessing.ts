@@ -1,3 +1,4 @@
+import { resolveProjectedDistanceCrs, transformProcessingCoordinates } from "./crs-proj4";
 import { DISTANCE_UNIT_OPTIONS, convertDistance, isDistanceUnit } from "./linear-units";
 // Geoprocessing vector tools: buffer, centroids, hulls, dissolve, simplify and overlays.
 
@@ -498,11 +499,26 @@ export const simplifyTool: ProcessingAlgorithm = {
     { id: "layer", label: "Input layer", type: "layer", required: true },
     {
       id: "tolerance",
-      label: "Tolerance (degrees)",
+      label: "Tolerance",
       type: "number",
       default: 0.01,
       min: 0,
       step: 0.001,
+    },
+    {
+      id: "toleranceUnit",
+      label: "Tolerance unit",
+      type: "select",
+      default: "degrees",
+      options: [{ value: "degrees", label: "Degrees (legacy)" }, ...DISTANCE_UNIT_OPTIONS],
+    },
+    {
+      id: "processingCrs",
+      label: "Processing coordinate system",
+      type: "string",
+      required: true,
+      visibleWhen: { param: "toleranceUnit", notIn: ["degrees"] },
+      description: "Projected CRS (EPSG code or PROJ definition), e.g. EPSG:2278 for Texas South Central US survey feet. Select a CRS appropriate for the data.",
     },
     {
       id: "highQuality",
@@ -516,9 +532,31 @@ export const simplifyTool: ProcessingAlgorithm = {
     if (!fc) return;
     const tolerance = numberParam(ctx, "tolerance", 0.01);
     const highQuality = Boolean(ctx.parameters.highQuality);
-    const simplified = simplify(fc, { tolerance, highQuality, mutate: false });
-    ctx.log(`Simplified ${simplified.features.length} feature(s) (tolerance ${tolerance})`);
-    ctx.addResultLayer?.("Simplify", simplified);
+    const unit = ctx.parameters.toleranceUnit ?? "degrees";
+    if (unit === "degrees") {
+      const simplified = simplify(fc, { tolerance, highQuality, mutate: false });
+      ctx.log(`Simplified ${simplified.features.length} feature(s) (tolerance ${tolerance})`);
+      ctx.addResultLayer?.("Simplify", simplified);
+      return;
+    }
+    if (!isDistanceUnit(unit) || !Number.isFinite(tolerance) || tolerance < 0) {
+      ctx.log("Error: choose a supported tolerance unit and a finite, non-negative distance");
+      return;
+    }
+    const crs = String(ctx.parameters.processingCrs ?? "").trim();
+    return (async () => {
+      try {
+        const projected = await resolveProjectedDistanceCrs(crs);
+        const coordinates = transformProcessingCoordinates(fc, projected.forward);
+        const planarTolerance = convertDistance(tolerance, unit, "meters") / projected.metersPerUnit;
+        const simplified = simplify(coordinates, { tolerance: planarTolerance, highQuality, mutate: false });
+        const result = transformProcessingCoordinates(simplified, projected.inverse);
+        ctx.log(`Simplified ${result.features.length} feature(s) (tolerance ${tolerance} ${unit}, planar CRS ${crs})`);
+        ctx.addResultLayer?.("Simplify", result);
+      } catch (error) {
+        ctx.log(`Error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    })();
   },
 };
 

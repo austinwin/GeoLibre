@@ -1163,7 +1163,7 @@ export const cutFillTool: RasterTool = {
   id: "cut-fill",
   name: "Cut and fill volume",
   description:
-    "Compare an existing surface with a reference plane or a second surface on the same grid, optionally inside a boundary polygon. Reports cut, fill and net volume (m³) and their areas, and writes the difference raster (existing - reference; positive = cut, negative = fill).",
+    "Compare an existing surface with a reference plane or a second surface on the same grid, optionally inside a boundary polygon. Reports cut, fill and net volume and their areas in selected reporting units, and writes the difference raster (existing - reference; positive = cut, negative = fill).",
   group: "3D Terrain",
   outputKind: "raster",
   defaultOutputName: "cut-fill.tif",
@@ -1230,7 +1230,33 @@ export const cutFillTool: RasterTool = {
         { value: "ft", label: "Feet" },
         { value: "us-ft", label: "US survey feet" },
       ],
-      description: "Volumes are always reported in cubic metres and areas in square metres.",
+      description: "Elevation units affect the physical calculation, not the reporting unit.",
+    },
+    {
+      id: "area_units",
+      label: "Area reporting units",
+      type: "select",
+      default: "square_meters",
+      options: [
+        { value: "square_meters", label: "Square meters" },
+        { value: "square_feet", label: "Square feet" },
+        { value: "square_us_survey_feet", label: "Square US survey feet" },
+        { value: "acres", label: "Acres" },
+        { value: "hectares", label: "Hectares" },
+      ],
+    },
+    {
+      id: "volume_units",
+      label: "Volume reporting units",
+      type: "select",
+      default: "cubic_meters",
+      options: [
+        { value: "cubic_meters", label: "Cubic meters" },
+        { value: "cubic_feet", label: "Cubic feet" },
+        { value: "cubic_us_survey_feet", label: "Cubic US survey feet" },
+        { value: "cubic_yards", label: "Cubic yards" },
+        { value: "acre_feet", label: "Acre-feet" },
+      ],
     },
   ],
 };

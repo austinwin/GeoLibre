@@ -1,3 +1,4 @@
+import { convertArea, convertVolume } from "./linear-units";
 import type { RasterData } from "./raster-client";
 import { assertSameGrid } from "./raster-change";
 import { rasterEpsg, toNorthUp } from "./raster-geo";
@@ -58,6 +59,8 @@ export interface CutFillParams {
   band?: number;
   /** Elevation units: `"m"` (default), `"ft"` or `"us-ft"`. */
   z_units?: string;
+  area_units?: string;
+  volume_units?: string;
 }
 
 /** Totals reported by {@link cutFill}. */
@@ -273,7 +276,40 @@ function formatNumber(value: number, digits = 2): string {
  * @param zUnits - Elevation unit label for the depths.
  * @returns Human-readable lines.
  */
-export function formatCutFillSummary(summary: CutFillSummary, zUnits = "m"): string[] {
+export function formatCutFillSummary(summary: CutFillSummary, zUnits = "m", areaUnits = "square_meters", volumeUnits = "cubic_meters"): string[] {
+  if (!["square_meters", "square_feet", "square_us_survey_feet", "acres", "hectares"].includes(areaUnits)) {
+    throw new Error(`Unknown area reporting unit "${areaUnits}".`);
+  }
+  if (!["cubic_meters", "cubic_feet", "cubic_us_survey_feet", "cubic_yards", "acre_feet"].includes(volumeUnits)) {
+    throw new Error(`Unknown volume reporting unit "${volumeUnits}".`);
+  }
+  if (areaUnits !== "square_meters" || volumeUnits !== "cubic_meters") {
+    const area = (v: number): string => {
+      switch (areaUnits) {
+        case "square_feet": return `${formatNumber(convertArea(v, "meters", "feet"))} ft²`;
+        case "square_us_survey_feet": return `${formatNumber(convertArea(v, "meters", "us_survey_feet"))} US survey ft²`;
+        case "acres": return `${formatNumber(convertArea(v, "meters", "feet") / 43560, 4)} ac`;
+        case "hectares": return `${formatNumber(v / 10000, 4)} ha`;
+        default: return `${formatNumber(v)} m²`;
+      }
+    };
+    const volume = (v: number): string => {
+      switch (volumeUnits) {
+        case "cubic_feet": return `${formatNumber(convertVolume(v, "meters", "feet"))} ft³`;
+        case "cubic_us_survey_feet": return `${formatNumber(convertVolume(v, "meters", "us_survey_feet"))} US survey ft³`;
+        case "cubic_yards": return `${formatNumber(convertVolume(v, "meters", "yards"))} yd³`;
+        case "acre_feet": return `${formatNumber(convertVolume(v, "meters", "feet") / 43560, 4)} ac-ft`;
+        default: return `${formatNumber(v)} m³`;
+      }
+    };
+    return [
+      `Cut volume: ${volume(summary.cutVolume)} over ${area(summary.cutArea)}.`,
+      `Fill volume: ${volume(summary.fillVolume)} over ${area(summary.fillArea)}.`,
+      `Net volume (cut - fill): ${volume(summary.netVolume)} (${summary.netVolume >= 0 ? "surplus" : "deficit"}).`,
+      `Analysed area: ${area(summary.analysedArea)}, ${summary.cells} cells.`,
+      `Deepest cut: ${formatNumber(summary.maxCutDepth, 3)} ${zUnits}; deepest fill: ${formatNumber(summary.maxFillDepth, 3)} ${zUnits}.`,
+    ];
+  }
   const hectares = (m2: number) => formatNumber(m2 / 10_000, 4);
   return [
     `Cut volume: ${formatNumber(summary.cutVolume)} m³ over ${formatNumber(summary.cutArea)} m² (${hectares(summary.cutArea)} ha).`,
@@ -390,7 +426,7 @@ export function cutFill(
     usePlane
       ? `Reference: plane at ${formatNumber(plane, 3)} ${zUnits} (band ${bandNo}).`
       : `Reference: second surface (band ${bandNo}).`,
-    ...formatCutFillSummary(summary, zUnits),
+    ...formatCutFillSummary(summary, zUnits, params.area_units, params.volume_units),
     "Output: existing - reference; positive cells are cut, negative cells are fill.",
   ];
   return {

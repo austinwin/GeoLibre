@@ -365,7 +365,7 @@ def _bounding_box(
 def _simplify(
     geojson: Optional[dict], overlay: Optional[dict], parameters: dict[str, Any]
 ) -> tuple[dict, list[str]]:
-    """Reduce vertex count with Douglas-Peucker (``tolerance`` in degrees)."""
+    """Reduce vertices with a legacy degree or explicit projected tolerance."""
     gdf = _load_gdf(geojson, "Input layer")
     # Tolerance is in degrees (the geometry stays in WGS84), matching the UI
     # label and the client engine. Do not introduce a metric-projected path
@@ -381,11 +381,39 @@ def _simplify(
         raise ValueError("Simplify tolerance must be a finite, non-negative number") from exc
     if not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("Simplify tolerance must be a finite, non-negative number")
-    result = gdf.copy()
-    result["geometry"] = gdf.geometry.simplify(tolerance)
+    raw_unit = parameters.get("toleranceUnit")
+    unit = "degrees" if raw_unit is None else str(raw_unit)
+    if unit == "degrees":
+        result = gdf.copy()
+        result["geometry"] = gdf.geometry.simplify(tolerance)
+        return (
+            _to_feature_collection(result),
+            [f"Simplified {len(result)} feature(s) (tolerance {tolerance} degrees)"],
+        )
+    factor = _DISTANCE_UNITS.get(unit)
+    if factor is None:
+        raise ValueError(f"Unknown tolerance unit '{unit}'")
+    from pyproj import CRS
+
+    crs_text = str(parameters.get("processingCrs") or "").strip()
+    try:
+        crs = CRS.from_user_input(crs_text)
+        axes = crs.axis_info
+        if not crs.is_projected or len(axes) < 2:
+            raise ValueError("A projected coordinate system is required")
+        meters_per_unit = axes[0].unit_conversion_factor
+        if not math.isfinite(meters_per_unit) or meters_per_unit <= 0:
+            raise ValueError("Unknown projected linear unit")
+        if not math.isclose(meters_per_unit, axes[1].unit_conversion_factor, rel_tol=1e-12):
+            raise ValueError("Projected horizontal axis units must agree")
+        result = gdf.to_crs(crs)
+        result["geometry"] = result.geometry.simplify(tolerance * factor / meters_per_unit)
+        result = result.to_crs(WGS84)
+    except Exception as exc:
+        raise ValueError(f"Invalid projected simplify operation: {exc}") from exc
     return (
         _to_feature_collection(result),
-        [f"Simplified {len(result)} feature(s) (tolerance {tolerance} degrees)"],
+        [f"Simplified {len(result)} feature(s) (tolerance {tolerance} {unit}, planar CRS {crs_text})"],
     )
 
 
