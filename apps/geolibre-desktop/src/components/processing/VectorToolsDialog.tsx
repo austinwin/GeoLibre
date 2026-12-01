@@ -41,13 +41,15 @@ import {
   translateToolName,
 } from "../../lib/processing-tool-i18n";
 import { ParameterField } from "./ParameterField";
-import { Loader2, Play, Server, Square } from "lucide-react";
+import { ArrowLeft, Loader2, Play, Server, Square } from "lucide-react";
+import { createPortal } from "react-dom";
 import type { FeatureCollection } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 
 interface VectorToolsDialogProps {
   mapControllerRef: React.RefObject<MapEngine | null>;
+  dockHost?: HTMLDivElement;
 }
 
 type Engine = "client" | "sidecar" | "pyodide";
@@ -73,7 +75,7 @@ function groupedTools(): { group: string; tools: ProcessingAlgorithm[] }[] {
   return groups;
 }
 
-export function VectorToolsDialog({ mapControllerRef }: VectorToolsDialogProps): ReactElement {
+export function VectorToolsDialog({ mapControllerRef, dockHost }: VectorToolsDialogProps): ReactElement {
   const { t } = useTranslation();
   const openTool = useAppStore((s) => s.ui.vectorToolOpen);
   const setVectorToolOpen = useAppStore((s) => s.setVectorToolOpen);
@@ -497,50 +499,10 @@ export function VectorToolsDialog({ mapControllerRef }: VectorToolsDialogProps):
 
   const groups = useMemo(groupedTools, []);
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next: boolean) => {
-        if (!next) {
-          handleCancel();
-          setVectorToolOpen(null);
-        }
-      }}
-    >
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{t("processing.vectorTools.title")}</DialogTitle>
-          <DialogDescription>{t("processing.vectorTools.description")}</DialogDescription>
-        </DialogHeader>
-
-        <div className="flex gap-4">
-          {/* Tool list */}
-          <ScrollArea className="h-[22rem] w-48 shrink-0 rounded-md border">
-            <div className="p-1">
-              {groups.map((group) => (
-                <div key={group.group} className="mb-1">
-                  <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                    {translateToolGroup(t, group.group)}
-                  </div>
-                  {group.tools.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => setSelectedId(entry.id)}
-                      className={cn(
-                        "w-full rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-accent",
-                        entry.id === selectedId && "bg-accent font-medium text-accent-foreground",
-                      )}
-                    >
-                      {translateToolName(t, "vector", entry)}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </ScrollArea>
-
-          {/* Parameter form + run + log */}
+  // One form, one run tracker, one set of parameters: moving into the dock
+  // never creates a second tool execution instance.
+  const closeTool = () => { handleCancel(); setVectorToolOpen(null); };
+  const parameterForm = (
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <p className="text-sm text-muted-foreground">
               {translateToolDescription(t, "vector", tool)}
@@ -662,6 +624,55 @@ export function VectorToolsDialog({ mapControllerRef }: VectorToolsDialogProps):
               <div ref={logEndRef} />
             </ScrollArea>
           </div>
+
+  );
+  if (open && dockHost) {
+    return createPortal(
+      <section className="flex h-full min-h-0 flex-col bg-card" aria-label={t("processing.vectorTools.title")}>
+        <header className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeTool} aria-label={t("proGP.back", { defaultValue: "Back to tools" })}><ArrowLeft className="h-4 w-4" /></Button>
+          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{translateToolName(t, "vector", tool)}</h3>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">{parameterForm}</div>
+      </section>, dockHost
+    );
+  }
+  return (
+    <Dialog open={open} onOpenChange={(next: boolean) => { if (!next) closeTool(); }}>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{t("processing.vectorTools.title")}</DialogTitle>
+          <DialogDescription>{t("processing.vectorTools.description")}</DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-4">
+          {/* Tool list */}
+          <ScrollArea className="h-[22rem] w-48 shrink-0 rounded-md border">
+            <div className="p-1">
+              {groups.map((group) => (
+                <div key={group.group} className="mb-1">
+                  <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
+                    {translateToolGroup(t, group.group)}
+                  </div>
+                  {group.tools.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => setSelectedId(entry.id)}
+                      className={cn(
+                        "w-full rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-accent",
+                        entry.id === selectedId && "bg-accent font-medium text-accent-foreground",
+                      )}
+                    >
+                      {translateToolName(t, "vector", entry)}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+
+
+          {parameterForm}
         </div>
       </DialogContent>
     </Dialog>

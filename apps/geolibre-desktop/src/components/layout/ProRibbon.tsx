@@ -152,7 +152,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                 setActive(tab.label);
                 setCollapsed(false);
               }}
-              className={`shrink-0 border-b-2 px-4 py-1.5 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected?.label === tab.label ? "border-primary bg-card text-primary" : "border-transparent text-foreground hover:bg-accent"}`}
+              className={`shrink-0 border-b-2 px-4 py-1.5 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected?.label === tab.label ? "border-primary bg-card text-primary" : tab.contextual ? "border-transparent bg-primary/5 text-primary hover:bg-accent" : "border-transparent text-foreground hover:bg-accent"}`}
             >
               {t(`proRibbon.tab.${tab.label}`, { defaultValue: tab.label })}
             </button>
@@ -186,7 +186,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
             if (!items.length) return null;
             return (
               <div key={group.label} className="flex shrink-0 flex-col justify-between border-e px-1.5" role="group" aria-label={t(`proRibbon.group.${group.label}`, { defaultValue: group.label })}>
-                <div className={`flex items-stretch ${items.length >= 4 ? "pro-ribbon-dense" : ""}`}>
+                <div className={items.length >= 4 ? "grid grid-flow-col auto-cols-max grid-rows-3 gap-x-1 gap-y-0.5" : "flex items-stretch"}>
                   {items.map((command) => {
                     const Icon = command.icon ?? Wrench;
                     return (
@@ -196,10 +196,10 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                         disabled={Boolean(command.disabledReason)}
                         title={command.disabledReason ?? command.detail ?? command.title}
                         onClick={() => command.run()}
-                        className="flex min-h-[68px] w-[72px] shrink-0 flex-col items-center justify-start gap-1 rounded-sm border border-transparent px-1 py-1.5 text-center text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+                        className={`flex shrink-0 items-center rounded-sm border border-transparent text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${items.length >= 4 ? "h-[22px] max-w-[132px] justify-start gap-1 px-1 text-start" : "min-h-[68px] w-[72px] flex-col justify-start gap-1 px-1 py-1.5 text-center"}`}
                       >
-                        <Icon className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
-                        <span className="line-clamp-2">{command.title}</span>
+                        <Icon className={items.length >= 4 ? "h-4 w-4 shrink-0 text-primary" : "h-7 w-7 shrink-0 text-primary"} aria-hidden="true" />
+                        <span className={items.length >= 4 ? "truncate" : "line-clamp-2"}>{command.title}</span>
                       </button>
                     );
                   })}

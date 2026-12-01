@@ -272,6 +272,7 @@ export function TopToolbar({
   const proCommands = useProRibbonCommands(mapControllerRef, useProfessionalRibbon, onOpenStylePanel);
   const processingPaneAllowed = Boolean(geoprocessingHost) && useProfessionalRibbon && isMenuVisible(uiProfile, "processing") && deploymentCapabilities.has("processing:run");
   const processingPaneActive = useRightPanelState().activeId === PRO_GEOPROCESSING_PANEL_ID && processingPaneAllowed;
+  const vectorToolOpen = useAppStore((state) => state.ui.vectorToolOpen);
   useEffect(() => {
     if (!processingPaneAllowed) return;
     return registerRightPanel({ id: PRO_GEOPROCESSING_PANEL_ID, title: () => t("proRibbon.geoprocessing", { defaultValue: "Geoprocessing" }), dock: "replace-style", defaultWidth: 340, render: () => {} });
@@ -394,7 +395,7 @@ export function TopToolbar({
           onSearch={() => dialogs.setCommandPaletteOpen(true)}
         />
       ) : null}
-      {processingPaneActive && geoprocessingHost ? createPortal(<ProGeoprocessingPane commands={paletteCommands.processingCommands} />, geoprocessingHost) : null}
+      {processingPaneActive && geoprocessingHost ? createPortal(<div className={vectorToolOpen !== null ? "hidden" : "h-full min-h-0"}><ProGeoprocessingPane commands={paletteCommands.processingCommands} /></div>, geoprocessingHost) : null}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <header
         onKeyDown={handleMenubarKeyDown}

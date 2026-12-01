@@ -22,11 +22,13 @@ import { MountWhenOpened } from "./MountWhenOpened";
 
 interface DesktopShellProcessingDialogsProps {
   mapControllerRef: RefObject<MapEngine | null>;
+  vectorDockHost?: HTMLDivElement;
 }
 
 /** Lazily-mounted processing and analysis dialogs owned by the workspace shell. */
 export function DesktopShellProcessingDialogs({
   mapControllerRef,
+  vectorDockHost,
 }: DesktopShellProcessingDialogsProps) {
   return (
     <>
@@ -86,7 +88,7 @@ export function DesktopShellProcessingDialogs({
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.vectorToolOpen}>
         <Suspense fallback={null}>
-          <VectorToolsDialog mapControllerRef={mapControllerRef} />
+          <VectorToolsDialog mapControllerRef={mapControllerRef} dockHost={vectorDockHost} />
         </Suspense>
       </MountWhenOpened>
       <MountWhenOpened isOpen={(ui) => ui.networkToolOpen}>

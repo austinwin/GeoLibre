@@ -1147,7 +1147,7 @@ export function DesktopShell({
       {/* Trust prompt for a `?plugin=<registry id>` link to a plugin that is
           not installed yet; inert otherwise. */}
       <RegistryPluginTrustDialog link={registryPluginLink} />
-      <DesktopShellProcessingDialogs mapControllerRef={mapControllerRef} />
+      <DesktopShellProcessingDialogs mapControllerRef={mapControllerRef} vectorDockHost={activePanelId === "pro-geoprocessing" && !layoutOptions.panelsHidden && layoutOptions.stylePanelVisible ? geoprocessingContentEl : undefined} />
       <StoryMapPanel mapControllerRef={mapControllerRef} />
       <StoryMapPresenter
         mapControllerRef={mapControllerRef}
