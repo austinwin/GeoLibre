@@ -486,6 +486,7 @@ export function DesktopShell({
       ref={shellRef}
       data-testid="desktop-shell"
       data-mobile-shell={mobileShell ? "true" : undefined}
+      data-pro-workspace={!mobileShell && !layoutOptions.compact && !layoutOptions.viewer && layoutOptions.toolbarLabels ? "true" : undefined}
       className="relative flex h-full min-w-0 flex-col overflow-hidden bg-background"
       style={shellStyle}
       onDragEnter={handleDragEnter}

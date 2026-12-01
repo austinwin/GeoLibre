@@ -268,6 +268,7 @@ export function BrowserTreeNode({
             // Arrow-key handler moves the active row and focuses it.
             tabIndex={node.id === activeRowId ? 0 : -1}
             data-browser-row={node.id}
+            data-catalog-active={node.id === activeRowId ? "true" : undefined}
             onFocus={() => onRowFocus(node.id)}
             onClick={(event) => {
               // Also sync from onClick: some browsers (WebKit) don't focus a

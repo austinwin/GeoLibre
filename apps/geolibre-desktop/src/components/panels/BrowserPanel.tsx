@@ -128,6 +128,7 @@ export function BrowserPanel({
   const { tree, serviceById, favoriteIds, libraryLayerById } = useBrowserTree();
 
   const [query, setQuery] = useState("");
+  const [catalogScope, setCatalogScope] = useState<"project" | "services" | "favorites">("project");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(DEFAULT_EXPANDED));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -321,7 +322,8 @@ export function BrowserPanel({
     ],
   );
 
-  const filtered = useMemo(() => filterBrowserTree(augmented, query), [augmented, query]);
+  const scopedTree = useMemo(() => catalogScope === "project" ? augmented : augmented.filter((section) => section.id === `section:${catalogScope}`), [augmented, catalogScope]);
+  const filtered = useMemo(() => filterBrowserTree(scopedTree, query), [scopedTree, query]);
 
   // While searching, expand every group so matches deep in the tree are
   // visible without the user hunting for them; otherwise use their choices.
@@ -892,7 +894,14 @@ export function BrowserPanel({
   return (
     // Body only: the shell (PluginRightPanel / SharedSidebar) renders the header,
     // move/merge/collapse/close controls, and the dock rail around this.
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="pro-catalog flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-center border-b bg-muted/30" role="group" aria-label={t("proRibbon.catalogScope", { defaultValue: "Catalog sections" })}>
+        {(["project", "services", "favorites"] as const).map((scope) => (
+          <button key={scope} type="button" aria-pressed={catalogScope === scope} onClick={() => { setCatalogScope(scope); setQuery(""); }} className="pro-catalog-tab flex-1 border-b-2 border-transparent px-2 py-1.5 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary">
+            {scope === "project" ? t("proRibbon.project", { defaultValue: "Project" }) : scope === "services" ? t("browser.services") : t("browser.favorites")}
+          </button>
+        ))}
+      </div>
       <div className="relative border-b px-2 py-2">
         <Search className="pointer-events-none absolute start-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input

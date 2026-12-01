@@ -1265,7 +1265,7 @@ export function AttributeTable({
         ref={tableResizeGuideRef}
         className="pointer-events-none fixed left-0 right-0 z-50 hidden h-px bg-primary shadow-[0_0_0_1px_hsl(var(--primary)/0.25)]"
       />
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
+      <div className="pro-table-toolbar flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
         <TableProperties className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-semibold">{t("attributeTable.title")}</span>
         {layer ? (
@@ -1316,6 +1316,17 @@ export function AttributeTable({
             {contingencyNotice}
           </span>
         ) : null}
+        <div className="pro-table-fields hidden items-center gap-1 border-s ps-2 md:flex">
+          <span className="text-xs text-muted-foreground">{t("proRibbon.field", { defaultValue: "Field:" })}</span>
+          <Button variant="ghost" size="sm" className="h-7 gap-1 px-1.5" disabled={!canManageColumns || isEditing} onClick={openAddColumn} title={t("attributeTable.addFieldTitle")}>
+            <Plus className="h-3.5 w-3.5 text-primary" />
+            {t("proRibbon.addField", { defaultValue: "Add" })}
+          </Button>
+          <Button variant="ghost" size="sm" className="h-7 gap-1 px-1.5" disabled={!canManageColumns || isEditing} onClick={openCalculator} title={t("attributeTable.fieldCalculatorTitle")}>
+            <Calculator className="h-3.5 w-3.5 text-primary" />
+            {t("proRibbon.calculate", { defaultValue: "Calculate" })}
+          </Button>
+        </div>
         {/* One line at laptop widths: the table's own actions (edit, save,
             the feature view, selection, search and, in the phone shell, the
             card-view toggle) stay in the bar, and the field tools, analysis
@@ -1805,8 +1816,16 @@ export function AttributeTable({
       {!collapsed && hasAttributeSource ? (
         <div
           data-testid="attribute-table-status"
-          className="flex shrink-0 items-center gap-3 border-t bg-card px-3 py-1 text-[11px] text-muted-foreground"
+          className="pro-table-footer flex shrink-0 items-center gap-3 border-t bg-card px-3 py-1 text-[11px] text-muted-foreground"
         >
+          <div className="flex items-center gap-0.5 border-e pe-2" role="group" aria-label={t("attributeTable.featureViewAria")}>
+            <button type="button" aria-label={t("proRibbon.allRecords", { defaultValue: "Show All Records" })} title={t("proRibbon.allRecords", { defaultValue: "Show All Records" })} aria-pressed={featureView === "all"} onClick={() => setFeatureView("all")} className="pro-record-view flex h-6 w-7 items-center justify-center border border-transparent hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10">
+              <TableProperties className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button type="button" aria-label={t("proRibbon.selectedRecords", { defaultValue: "Show Selected Records" })} title={t("proRibbon.selectedRecords", { defaultValue: "Show Selected Records" })} aria-pressed={featureView === "selected"} disabled={selectedFeatureIds.length === 0} onClick={() => setFeatureView("selected")} className="pro-record-view flex h-6 w-7 items-center justify-center border border-transparent hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10 disabled:opacity-40">
+              <MousePointerSquareDashed className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
           <span>
             {t("attributeTable.statusFeatures", {
               count: attributeRows.length,

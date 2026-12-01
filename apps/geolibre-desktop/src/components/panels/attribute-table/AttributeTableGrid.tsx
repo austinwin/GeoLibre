@@ -181,7 +181,7 @@ export function AttributeTableGrid({
           data-testid="attribute-table"
           // The last column's cells pad past the vertical scrollbar
           // (p-2 + VERTICAL_SCROLLBAR_GUTTER) so its values stay visible.
-          className="mb-3.5 table-fixed caption-bottom text-sm [&_tr>*:last-child]:pe-[var(--attribute-table-last-pe)]"
+          className="pro-attribute-grid mb-3.5 table-fixed caption-bottom text-sm [&_tr>*:last-child]:pe-[var(--attribute-table-last-pe)]"
           style={
             {
               minWidth: "100%",
@@ -236,6 +236,7 @@ export function AttributeTableGrid({
                 <TableRow
                   key={featureId}
                   data-index={virtualRow.index}
+                  data-stripe={virtualRow.index % 2 === 0 ? "even" : "odd"}
                   ref={rowVirtualizer.measureElement}
                   data-state={selected ? "selected" : undefined}
                   // The shared row's selected tint (bg-muted) nearly

@@ -91,8 +91,8 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
   const CollapseIcon = collapsed ? ChevronDown : ChevronUp;
 
   return (
-    <section className="hidden shrink-0 border-b bg-card md:block" aria-label={t("proRibbon.label", { defaultValue: "Workspace ribbon" })}>
-      <div className="flex h-8 min-w-0 items-center gap-1 border-b bg-muted/40 px-2">
+    <section className="pro-ribbon hidden shrink-0 border-b bg-card md:block" aria-label={t("proRibbon.label", { defaultValue: "Workspace ribbon" })}>
+      <div className="pro-quick-access flex h-8 min-w-0 items-center gap-1 border-b bg-muted/40 px-2">
         {["project.new", "project.open-file", "project.save", "pro.undo", "pro.redo"].map((id) => {
           const command = commandById.get(id);
           if (!command) return null;
@@ -109,7 +109,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
           {t("proRibbon.menus", { defaultValue: "All menus" })}
         </button>
       </div>
-      <div className="flex min-w-0 items-center border-b bg-muted/30">
+      <div className="pro-ribbon-tabs flex min-w-0 items-center border-b bg-muted/30">
         <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="group" aria-label={t("proRibbon.tabs", { defaultValue: "Ribbon tabs" })}>
           {visibleTabs.map((tab) => (
             <button
@@ -145,7 +145,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
         </button>
       </div>
       {!collapsed && selected ? (
-        <div className="flex min-w-0 items-stretch overflow-x-auto px-1 py-1">
+        <div className="pro-ribbon-groups flex min-w-0 items-stretch overflow-x-auto px-1 py-1">
           {selected.groups.map((group) => {
             const items = group.ids.flatMap((id) => {
               const command = commandById.get(id);
