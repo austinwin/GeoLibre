@@ -1,3 +1,4 @@
+import { keepLayersUsedByOtherMaps, projectMapLayers } from "../named-map-views";
 /**
  * The layer stack: adding, removing, editing, restyling and reordering layer
  * records, plus the copy/paste style clipboard. `layers` is tracked by undo
@@ -68,6 +69,8 @@ const RASTER_TILE_LAYER_TYPES: ReadonlySet<string> = new Set<
 
 export interface LayersSlice {
   layers: GeoLibreLayer[];
+  /** Project sources not currently mounted in the active map. */
+  inactiveMapLayers: GeoLibreLayer[];
 
   /**
    * Add a layer, before `beforeLayerId` or on top. A name taken from the
@@ -265,6 +268,7 @@ export interface LayersSlice {
 
 export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
   layers: [],
+  inactiveMapLayers: [],
   copiedLayerStyle: null,
 
   addLayer: (inputLayer, beforeLayerId = null, options) =>
@@ -273,6 +277,9 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
       let layer = withRasterSourceDefaults(
         rebaseImportedDocumentLayer(inputLayer, s.nativeDocumentCopyRoot),
       );
+      if (s.inactiveMapLayers.some((source) => source.id === layer.id)) {
+        throw new Error("This layer ID already belongs to another map. Use the saved project source instead.");
+      }
       const layers = [...s.layers];
       // Plugin source identifiers (for example pmtiles://) are not local files.
       const { sourcePath } = layer;
@@ -309,50 +316,57 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
     }),
 
   removeLayer: (id) =>
-    set((s) => ({
-      // Re-derive any layer whose joins consumed the removed layer: with
-      // the source gone the join resolves to nothing, so its previously
-      // materialized columns strip away instead of staying frozen (the
-      // join definition itself stays, shown as missing in the Joins UI).
-      layers: cascadeJoinRefreshForRemoved(
-        s.layers.filter((l) => l.id !== id),
-        id,
-      ),
-      secondaryMapViews: scrubSecondaryPaneLayerVisibility(s.secondaryMapViews, id),
-      // Drop storymap chapter enter/exit opacity rows that pointed at the
-      // removed layer so they do not keep a dangling id across save/reload.
-      storymap: scrubStorymapLayerRefs(s.storymap, id),
-      widgets: scrubWidgetsForRemovedLayers(s.widgets, id),
-      comments: scrubCommentsForRemovedLayers(s.comments, id),
-      legend: scrubLegendForRemovedLayers(s.legend, id),
-      // Clear a Print Layout data/atlas block built on the removed layer,
-      // so a save that follows the delete cannot write a dangling id.
-      printLayout: scrubPrintLayoutForRemovedLayers(s.printLayout, id),
-      selectedLayerId:
-        s.selectedLayerId === id
-          ? (s.layers.find((l) => l.id !== id)?.id ?? null)
-          : s.selectedLayerId,
-      selectedFeatureId: s.selectedLayerId === id ? null : s.selectedFeatureId,
-      selectedFeatureIds: s.selectedLayerId === id ? [] : s.selectedFeatureIds,
-      attributeTableSessions: Object.fromEntries(Object.entries(s.attributeTableSessions).filter(([key]) => key !== id)),
-      ...identifyStateWithoutLayers(s, new Set([id])),
-      comparePin: comparePinWithoutLayers(s, new Set([id])),
-      ui: {
-        ...s.ui,
-        attributeTableDrafts: scrubAttributeTableDrafts(s.ui.attributeTableDrafts, id),
-        selectByExpressionLayerId:
-          s.ui.selectByExpressionLayerId === id ? null : s.ui.selectByExpressionLayerId,
-        selectByLocationLayerId:
-          s.ui.selectByLocationLayerId === id ? null : s.ui.selectByLocationLayerId,
-        loadEditorFeaturesLayerId:
-          s.ui.loadEditorFeaturesLayerId === id ? null : s.ui.loadEditorFeaturesLayerId,
-      },
-      isDirty: true,
-    })),
+    set((s) => {
+      if (!s.layers.some((item) => item.id === id)) return s;
+      const inactiveMapLayers = keepLayersUsedByOtherMaps(s, new Set([id]));
+      const retained = inactiveMapLayers !== s.inactiveMapLayers;
+      return {
+        // Re-derive any layer whose joins consumed the removed layer: with
+        // the source gone the join resolves to nothing, so its previously
+        // materialized columns strip away instead of staying frozen (the
+        // join definition itself stays, shown as missing in the Joins UI).
+        layers: retained ? s.layers.filter((l) => l.id !== id) : cascadeJoinRefreshForRemoved(
+          s.layers.filter((l) => l.id !== id), id,
+        ),
+        inactiveMapLayers,
+        secondaryMapViews: scrubSecondaryPaneLayerVisibility(s.secondaryMapViews, id),
+        // Drop storymap chapter enter/exit opacity rows that pointed at the
+        // removed layer so they do not keep a dangling id across save/reload.
+        storymap: retained ? s.storymap : scrubStorymapLayerRefs(s.storymap, id),
+        widgets: retained ? s.widgets : scrubWidgetsForRemovedLayers(s.widgets, id),
+        comments: retained ? s.comments : scrubCommentsForRemovedLayers(s.comments, id),
+        legend: retained ? s.legend : scrubLegendForRemovedLayers(s.legend, id),
+        // Clear a Print Layout data/atlas block built on the removed layer,
+        // so a save that follows the delete cannot write a dangling id.
+        printLayout: retained ? s.printLayout : scrubPrintLayoutForRemovedLayers(s.printLayout, id),
+        selectedLayerId:
+          s.selectedLayerId === id
+            ? (s.layers.find((l) => l.id !== id)?.id ?? null)
+            : s.selectedLayerId,
+        selectedFeatureId: s.selectedLayerId === id ? null : s.selectedFeatureId,
+        selectedFeatureIds: s.selectedLayerId === id ? [] : s.selectedFeatureIds,
+        attributeTableSessions: Object.fromEntries(Object.entries(s.attributeTableSessions).filter(([key]) => key !== id)),
+        ...identifyStateWithoutLayers(s, new Set([id])),
+        comparePin: comparePinWithoutLayers(s, new Set([id])),
+        ui: {
+          ...s.ui,
+          attributeTableDrafts: scrubAttributeTableDrafts(s.ui.attributeTableDrafts, id),
+          selectByExpressionLayerId:
+            s.ui.selectByExpressionLayerId === id ? null : s.ui.selectByExpressionLayerId,
+          selectByLocationLayerId:
+            s.ui.selectByLocationLayerId === id ? null : s.ui.selectByLocationLayerId,
+          loadEditorFeaturesLayerId:
+            s.ui.loadEditorFeaturesLayerId === id ? null : s.ui.loadEditorFeaturesLayerId,
+        },
+        isDirty: true,
+      };
+    }),
 
   updateLayer: (id, patch) =>
     set((s) => {
-      let layers = s.layers.map((l) => {
+      const all = projectMapLayers(s);
+      if (!all.some((layer) => layer.id === id)) return s;
+      let layers = all.map((l) => {
         if (l.id !== id) return l;
         const merged = { ...l, ...patch };
         assertImportedDocumentCopiesAvailable([merged], s.nativeDocumentCopyError);
@@ -391,7 +405,13 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
         }
         layers = cascadeLayerJoinRefresh(layers, id);
       }
-      return { layers, isDirty: true };
+      if (all === s.layers) return { layers, isDirty: true };
+      const active = new Set(s.layers.map((layer) => layer.id));
+      return {
+        layers: layers.filter((layer) => active.has(layer.id)),
+        inactiveMapLayers: layers.filter((layer) => !active.has(layer.id)),
+        isDirty: true,
+      };
     }),
 
   setLayerJoins: (id, joins) =>

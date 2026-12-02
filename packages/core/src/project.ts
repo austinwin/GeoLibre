@@ -1,3 +1,4 @@
+import { isProjectWideMapLayer, projectMapLayers, readNamedMapViews, writeNamedMapViews } from "./named-map-views";
 import { normalizeGeoEditorSettings } from "./geo-editor-settings";
 import { normalizeArcgisWkid } from "./arcgis-projection";
 import { normalizeMapCrs } from "./map-crs";
@@ -2214,6 +2215,9 @@ export function projectFromStore(state: {
   basemapOpacity: number;
   blankBackgroundColor?: string | null;
   layers: GeoLibreLayer[];
+  inactiveMapLayers?: GeoLibreLayer[];
+  /** Full project pool after save/share-specific transformations. */
+  projectLayerOverride?: GeoLibreLayer[];
   selectedLayerId?: string | null;
   layerGroups?: LayerGroup[];
   preferences: ProjectPreferences;
@@ -2239,7 +2243,16 @@ export function projectFromStore(state: {
   interaction?: ProjectInteraction | null;
   metadata: Record<string, unknown>;
 }): GeoLibreProject {
-  const layers = state.layers.filter((layer) => !isSessionOnlyLayer(layer));
+  const layers = (state.projectLayerOverride ?? projectMapLayers(state)).filter((layer) => !isSessionOnlyLayer(layer));
+  const savedIds = new Set(layers.map((layer) => layer.id));
+  const mapViews = readNamedMapViews(state.metadata);
+  const metadata = mapViews.activeId ? writeNamedMapViews(state.metadata, {
+    ...mapViews,
+    documents: mapViews.documents.map((doc) => {
+      const ids = doc.id === mapViews.activeId ? state.layers.filter((layer) => !isProjectWideMapLayer(layer)).map((layer) => layer.id) : doc.layerIds;
+      return ids === undefined ? doc : { ...doc, layerIds: ids.filter((id) => savedIds.has(id)) };
+    }),
+  }) : state.metadata;
   const styles: Record<string, LayerStyle> = {};
   for (const layer of layers) {
     styles[layer.id] = layer.style;
@@ -2324,7 +2337,7 @@ export function projectFromStore(state: {
     ...(styleLibrary.length > 0 ? { styleLibrary } : {}),
     ...(comments.length > 0 ? { comments } : {}),
     ...(interaction ? { interaction } : {}),
-    metadata: state.metadata,
+    metadata,
   };
 }
 

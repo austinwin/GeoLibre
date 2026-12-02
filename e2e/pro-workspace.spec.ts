@@ -2,7 +2,7 @@ import { expect, test } from "./test";
 import { readFileSync } from "node:fs";
 import { arch, cpus, platform, release } from "node:os";
 import { createHash } from "node:crypto";
-import { dropGeoJson, layerRow, readFixture, waitForMap } from "./helpers";
+import { bindMapLibreMap, dropGeoJson, layerRow, readFixture, waitForMap } from "./helpers";
 
 const fixture = readFixture("smoke.geojson");
 
@@ -129,6 +129,7 @@ test("closes an active map tab and reopens the saved map from Catalog", async ({
   await expect(layer.getByRole("button", { name: "Hide layer", exact: true })).toBeVisible();
   const tabs = page.getByRole("group", { name: "Map view tabs" });
   await tabs.getByRole("button", { name: "New map view" }).click();
+  await tabs.getByRole("checkbox", { name: "Copy current layers" }).check();
   const name = tabs.getByRole("textbox", { name: "Map view name" });
   await name.fill("Inspection detail");
   await name.press("Enter");
@@ -194,4 +195,76 @@ test("opens, switches and closes saved layout tabs without affecting the map or 
   await catalog.getByRole("button", { name: "Inspection plan", exact: true }).click();
   await expect(editor.getByRole("heading", { name: "Inspection plan" })).toBeVisible();
   await expect(title).toHaveValue("Inspection title");
+});
+
+test("keeps layer membership independent through import, Catalog reuse, and project reopen", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "showSaveFilePicker");
+    Reflect.deleteProperty(window, "showOpenFilePicker");
+  });
+  await page.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+    route.fulfill({
+      json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e8edf2" } }] },
+      headers: { "access-control-allow-origin": "*" },
+    }),
+  );
+  await waitForMap(page);
+  await bindMapLibreMap(page);
+  await dropGeoJson(page, "Overview mains", fixture);
+  await expect(layerRow(page, "Overview mains")).toBeVisible();
+  const tabs = page.getByRole("group", { name: "Map view tabs" });
+  const overview = tabs.getByRole("button", { name: "Map", exact: true });
+  const inspection = tabs.getByRole("button", { name: "Field inspection", exact: true });
+  await tabs.getByRole("button", { name: "New map view" }).click();
+  await expect(tabs.getByRole("checkbox", { name: "Copy current layers" })).not.toBeChecked();
+  const name = tabs.getByRole("textbox", { name: "Map view name" });
+  await name.fill("Field inspection");
+  await name.press("Enter");
+  await expect(layerRow(page, "Overview mains")).toHaveCount(0);
+
+  await dropGeoJson(page, "Inspection valves", fixture.replace("Alpha", "Field-only valve"));
+  await expect(layerRow(page, "Inspection valves")).toBeVisible();
+  const valveDrawn = () => page.evaluate(() => {
+    const map = window.__geolibreTestMap!;
+    const { x, y } = map.project([-122.42, 37.77]);
+    return map.queryRenderedFeatures([x, y]).some((entry) => entry.properties?.name === "Field-only valve");
+  });
+  await expect.poll(valveDrawn).toBe(true);
+  await overview.click();
+  await expect(layerRow(page, "Inspection valves")).toHaveCount(0);
+  await expect(layerRow(page, "Overview mains")).toBeVisible();
+  await expect.poll(valveDrawn).toBe(false);
+
+  const search = page.getByPlaceholder("Search data sources");
+  await search.fill("inspection");
+  await page.getByRole("button", { name: "Add Inspection valves to active map" }).click();
+  await expect(layerRow(page, "Inspection valves")).toBeVisible();
+  await layerRow(page, "Inspection valves").getByRole("button", { name: "Remove layer", exact: true }).click();
+  await page.getByRole("dialog", { name: "Remove layer?" }).getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(layerRow(page, "Inspection valves")).toHaveCount(0);
+  await inspection.click();
+  await expect(layerRow(page, "Inspection valves")).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Project", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  const download = await downloadPromise;
+  const buffer = readFileSync((await download.path())!);
+  const saved = JSON.parse(buffer.toString()) as { layers: { name: string }[] };
+  expect(saved.layers.map((layer) => layer.name).sort()).toEqual(["Inspection valves", "Overview mains"]);
+
+  await waitForMap(page);
+  const chooserPromise = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Project", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Open from" }).click();
+  await page.getByRole("menuitem", { name: "File…" }).click();
+  await (await chooserPromise).setFiles({ name: "separate-maps.geolibre.json", mimeType: "application/json", buffer });
+  await expect(inspection).toHaveAttribute("aria-pressed", "true");
+  await expect(layerRow(page, "Inspection valves")).toBeVisible();
+  await expect(layerRow(page, "Overview mains")).toHaveCount(0);
+  await overview.click();
+  await expect(layerRow(page, "Overview mains")).toBeVisible();
+  await expect(layerRow(page, "Inspection valves")).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
-import { openNamedMapIds, readNamedMapViews, readNamedPrintLayouts } from "@geolibre/core";
+import { canChangeNamedMaps, openNamedMapIds, readNamedMapViews, readNamedPrintLayouts } from "@geolibre/core";
 import {
   createLayerLibraryEntryId,
   parseLayerLibrary,
@@ -12,7 +12,7 @@ import {
 import type { MapEngine } from "@geolibre/map";
 import { fetchArcGISMapServiceSublayers } from "@geolibre/plugins/arcgis-layer";
 import { Input, ScrollArea } from "@geolibre/ui";
-import { ChevronDown, LayoutTemplate, Map as MapIcon, Search, Trash2 } from "lucide-react";
+import { ChevronDown, LayoutTemplate, Map as MapIcon, Plus, Search, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchMssqlBrowserTables, forgetMssqlBrowserConnection } from "../../lib/mssql-browser";
@@ -142,9 +142,12 @@ export function BrowserPanel({
   const namedMapViews = useMemo(() => readNamedMapViews(namedMapMetadata), [namedMapMetadata]);
   const activateNamedMapView = useAppStore(s => s.activateNamedMapView);
   const deleteNamedMapView = useAppStore(s => s.deleteNamedMapView);
+  const inactiveMapLayers = useAppStore(s => s.inactiveMapLayers);
+  const addProjectSourceToMap = useAppStore(s => s.addProjectSourceToMap);
+  const [projectSourcesExpanded, setProjectSourcesExpanded] = useState(false);
   const openMapIds = useMemo(() => new Set(openNamedMapIds(namedMapViews)), [namedMapViews]);
   const mapsSectionRef = useRef<HTMLButtonElement>(null);
-  const canSwitchMap = useAppStore(s => s.deploymentCapabilities.has("project:edit") && !s.collaboration.isActive && !s.collaboration.connecting);
+  const canSwitchMap = useAppStore(canChangeNamedMaps);
   const geometryEditing = useSyncExternalStore(subscribeGeometryEdit, getGeometryEditTargetLayerId) !== null;
   const primaryMapLabel = useAppStore((s) => s.primaryMapLabel);
   const secondaryMapViews = useAppStore((s) => s.secondaryMapViews);
@@ -918,6 +921,9 @@ export function BrowserPanel({
   const catalogMaps = catalogScope === "project"
     ? namedMapViews.documents.filter((doc) => doc.name.toLocaleLowerCase().includes(queryText))
     : [];
+  const projectSources = catalogScope === "project"
+    ? inactiveMapLayers.filter((layer) => layer.name.toLocaleLowerCase().includes(queryText))
+    : [];
   const catalogLayouts = catalogScope === "project" && onOpenLayout
     ? readNamedPrintLayouts(namedMapMetadata).documents.filter((doc) => doc.name.toLocaleLowerCase().includes(queryText))
     : [];
@@ -1012,6 +1018,29 @@ export function BrowserPanel({
             </div>}
           </section>
         )}
+        {projectSources.length > 0 && (
+          <section className="border-b px-2 py-1 text-xs">
+            <button type="button" className="flex w-full items-center gap-1 py-1 text-start font-medium"
+              disabled={Boolean(queryText)} aria-expanded={Boolean(queryText) || projectSourcesExpanded}
+              onClick={() => setProjectSourcesExpanded((expanded) => !expanded)}>
+              <ChevronDown className={`h-3 w-3 ${queryText || projectSourcesExpanded ? "" : "-rotate-90 rtl:rotate-90"}`} aria-hidden="true" />
+              {t("proCatalog.projectSources", { defaultValue: "Layers from other maps" })}
+            </button>
+            {(queryText || projectSourcesExpanded) && (
+              <div role="group" aria-label={t("proCatalog.projectSources", { defaultValue: "Layers from other maps" })} className="space-y-0.5 pb-2 ps-3">
+                {projectSources.map((layer) => (
+                  <button key={layer.id} type="button" className="flex w-full min-w-0 items-center gap-1 px-1 py-1 text-start hover:bg-accent disabled:opacity-50"
+                    aria-label={t("proCatalog.addSourceToMap", { defaultValue: "Add {{name}} to active map", name: layer.name })}
+                    disabled={!canSwitchMap || geometryEditing || workspaceBusy}
+                    onClick={() => { onShowMapWorkspace?.(); addProjectSourceToMap(layer.id); }}>
+                    <Plus className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="truncate">{layer.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         {catalogLayouts.length > 0 && (
           <section className="border-b px-2 py-1 text-xs">
             <button type="button" className="flex w-full items-center gap-1 py-1 text-start font-medium"
@@ -1088,7 +1117,7 @@ export function BrowserPanel({
               />
             ))}
           </ul>
-        ) : catalogMaps.length === 0 && catalogLayouts.length === 0 ? (
+        ) : catalogMaps.length === 0 && catalogLayouts.length === 0 && projectSources.length === 0 ? (
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {query.trim() ? t("browser.noMatches") : t("browser.empty")}
           </p>

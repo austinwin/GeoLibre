@@ -1,3 +1,4 @@
+import { keepLayersUsedByOtherMaps } from "../named-map-views";
 /**
  * Layer-panel folders: create, rename, nest, reorder, sort and delete groups,
  * and move layers between them. `layerGroups` is tracked by undo history
@@ -118,6 +119,11 @@ export const createLayerGroupsSlice: SliceCreator<LayerGroupsSlice> = (set, get)
       const removedIds = new Set(
         s.layers.filter((l) => l.groupId && groupIds.has(l.groupId)).map((l) => l.id),
       );
+      const inactiveMapLayers = removeChildren ? keepLayersUsedByOtherMaps(s, removedIds) : s.inactiveMapLayers;
+      const discardedIds = new Set(removedIds);
+      if (inactiveMapLayers !== s.inactiveMapLayers) {
+        for (const layer of inactiveMapLayers) discardedIds.delete(layer.id);
+      }
       let layers = removeChildren
         ? s.layers.filter((l) => !l.groupId || !groupIds.has(l.groupId))
         : s.layers.map((l) => (l.groupId === id ? { ...l, groupId: undefined } : l));
@@ -125,26 +131,27 @@ export const createLayerGroupsSlice: SliceCreator<LayerGroupsSlice> = (set, get)
       // storymap refs for every deleted child so group delete cannot leave
       // stale joined columns or dangling visibility overrides behind.
       if (removeChildren && removedIds.size > 0) {
-        layers = cascadeJoinRefreshForRemoved(layers, removedIds);
+        layers = cascadeJoinRefreshForRemoved(layers, discardedIds);
       }
       const selectionRemoved =
         removeChildren && s.selectedLayerId !== null && removedIds.has(s.selectedLayerId);
       return {
         layers,
+        inactiveMapLayers,
         layerGroups: s.layerGroups
           .filter((g) => !groupIds.has(g.id))
           .map((g) => (g.parentId === id ? { ...g, parentId: removedGroup.parentId } : g)),
         secondaryMapViews: removeChildren
           ? scrubSecondaryPaneLayerVisibility(s.secondaryMapViews, removedIds)
           : s.secondaryMapViews,
-        storymap: removeChildren ? scrubStorymapLayerRefs(s.storymap, removedIds) : s.storymap,
-        widgets: removeChildren ? scrubWidgetsForRemovedLayers(s.widgets, removedIds) : s.widgets,
+        storymap: removeChildren ? scrubStorymapLayerRefs(s.storymap, discardedIds) : s.storymap,
+        widgets: removeChildren ? scrubWidgetsForRemovedLayers(s.widgets, discardedIds) : s.widgets,
         comments: removeChildren
-          ? scrubCommentsForRemovedLayers(s.comments, removedIds)
+          ? scrubCommentsForRemovedLayers(s.comments, discardedIds)
           : s.comments,
-        legend: removeChildren ? scrubLegendForRemovedLayers(s.legend, removedIds) : s.legend,
+        legend: removeChildren ? scrubLegendForRemovedLayers(s.legend, discardedIds) : s.legend,
         printLayout: removeChildren
-          ? scrubPrintLayoutForRemovedLayers(s.printLayout, removedIds)
+          ? scrubPrintLayoutForRemovedLayers(s.printLayout, discardedIds)
           : s.printLayout,
         selectedLayerId: selectionRemoved
           ? (layers[layers.length - 1]?.id ?? null)

@@ -1,5 +1,6 @@
 import {
   projectFromStore,
+  projectMapLayers,
   redactCredentials,
   useAppStore,
   type GeoLibreLayer,
@@ -44,7 +45,8 @@ export function buildProjectSnapshot(
     // A URL-referenced GeoJSON layer's fetched features are left out, as on
     // Save: restoring a snapshot goes through loadProject, which fetches them
     // again, and embedding them could push autosave past its size limit.
-    layers: (overrides.layers ?? state.layers).map(embedEditedGeometry),
+    layers: state.layers,
+    projectLayerOverride: (overrides.layers ?? projectMapLayers(state)).map(embedEditedGeometry),
     selectedLayerId: state.selectedLayerId,
     layerGroups: state.layerGroups,
     preferences: state.preferences,
@@ -96,13 +98,17 @@ export async function buildCollaborationSnapshot(
   // added during the await while leaving it without embedded features (a layer
   // that looks portable and arrives empty), and would let `layerGroups` or
   // `selectedLayerId` name a layer the broadcast does not carry.
-  let source = useAppStore.getState().layers;
+  let revision = useAppStore.getState();
+  let source = projectMapLayers(revision);
   let materialized = await materializeEmbeddableVectorLayers(source);
   // An edit that lands mid-read invalidates the result, so read again rather
   // than combine revisions. Bounded: a participant editing continuously still
   // gets a broadcast, at worst one revision behind on group membership.
-  for (let attempt = 0; attempt < 3 && useAppStore.getState().layers !== source; attempt += 1) {
-    source = useAppStore.getState().layers;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const current = useAppStore.getState();
+    if (current.layers === revision.layers && current.inactiveMapLayers === revision.inactiveMapLayers) break;
+    revision = current;
+    source = projectMapLayers(revision);
     materialized = await materializeEmbeddableVectorLayers(source);
   }
   const layers = prepareCollaborationLayers(source, materialized);

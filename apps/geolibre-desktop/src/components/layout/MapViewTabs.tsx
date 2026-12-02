@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Map, Plus, Pencil, X } from "lucide-react";
-import { MAX_NAMED_MAP_VIEWS, openNamedMapDocuments, readNamedMapViews, useAppStore } from "@geolibre/core";
+import { MAX_NAMED_MAP_VIEWS, canChangeNamedMaps, openNamedMapDocuments, readNamedMapViews, useAppStore } from "@geolibre/core";
 import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
 
 /** Professional workspace tabs operate the primary map, so all existing
@@ -11,8 +11,7 @@ export function MapViewTabs({ mapActive = true, workspaceBusy = false, onShowMap
   const { t } = useTranslation();
   const metadata = useAppStore((s) => s.metadata);
   const primaryLabel = useAppStore((s) => s.primaryMapLabel);
-  const canEdit = useAppStore((s) => s.deploymentCapabilities.has("project:edit"));
-  const collaborative = useAppStore((s) => s.collaboration.isActive || s.collaboration.connecting);
+  const canChangeMaps = useAppStore(canChangeNamedMaps);
   const geometryEditing = useSyncExternalStore(subscribeGeometryEdit, getGeometryEditTargetLayerId) !== null;
   const collection = useMemo(() => readNamedMapViews(metadata), [metadata]);
   const openMaps = useMemo(() => openNamedMapDocuments(collection), [collection]);
@@ -23,10 +22,11 @@ export function MapViewTabs({ mapActive = true, workspaceBusy = false, onShowMap
   const close = useAppStore((s) => s.closeNamedMapView);
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const blocked = !canEdit || geometryEditing || collaborative || workspaceBusy;
+  const [copyLayers, setCopyLayers] = useState(false);
+  const blocked = !canChangeMaps || geometryEditing || workspaceBusy;
   const commit = () => {
     if (!name.trim() || blocked) return;
-    if (editing === "new") create(name);
+    if (editing === "new") create(name, { copyLayers });
     else if (editing) rename(editing, name);
     setEditing(null);
   };
@@ -60,8 +60,13 @@ export function MapViewTabs({ mapActive = true, workspaceBusy = false, onShowMap
           )}
         </div>;
       })}
-      <button type="button" className="flex shrink-0 items-center px-2 hover:bg-accent disabled:opacity-40" disabled={blocked || collection.documents.length >= MAX_NAMED_MAP_VIEWS} aria-label={t("proMap.add", { defaultValue: "New map view" })} title={t("proMap.add", { defaultValue: "New map view" })} onClick={() => { onShowMap?.(); setEditing("new"); setName(`Map ${Math.max(2, collection.documents.length + 1)}`); }}><Plus className="h-4 w-4" /></button>
-      {editing && <form className="flex shrink-0 items-center gap-1" onSubmit={(event) => { event.preventDefault(); commit(); }}><input autoFocus className="h-6 w-32 border bg-background px-1 text-xs" value={name} maxLength={128} aria-label={t("proMap.name", { defaultValue: "Map view name" })} onChange={(event) => setName(event.target.value)} /><button type="submit" className="border px-1 text-xs" disabled={blocked || !name.trim()}>{t("common.save")}</button><button type="button" aria-label={t("common.cancel")} onClick={() => setEditing(null)}><X className="h-3.5 w-3.5" /></button></form>}
+      <button type="button" className="flex shrink-0 items-center px-2 hover:bg-accent disabled:opacity-40" disabled={blocked || collection.documents.length >= MAX_NAMED_MAP_VIEWS} aria-label={t("proMap.add", { defaultValue: "New map view" })} title={t("proMap.add", { defaultValue: "New map view" })} onClick={() => { onShowMap?.(); setEditing("new"); setCopyLayers(false); setName(`Map ${Math.max(2, collection.documents.length + 1)}`); }}><Plus className="h-4 w-4" /></button>
+      {editing && <form className="flex shrink-0 items-center gap-1" onSubmit={(event) => { event.preventDefault(); commit(); }}><input autoFocus className="h-6 w-32 border bg-background px-1 text-xs" value={name} maxLength={128} aria-label={t("proMap.name", { defaultValue: "Map view name" })} onChange={(event) => setName(event.target.value)} />{editing === "new" && (
+        <label className="flex items-center gap-1 whitespace-nowrap px-1 text-xs">
+          <input type="checkbox" checked={copyLayers} onChange={(event) => setCopyLayers(event.currentTarget.checked)} />
+          {t("proMap.copyLayers", { defaultValue: "Copy current layers" })}
+        </label>
+      )}<button type="submit" className="border px-1 text-xs" disabled={blocked || !name.trim()}>{t("common.save")}</button><button type="button" aria-label={t("common.cancel")} onClick={() => setEditing(null)}><X className="h-3.5 w-3.5" /></button></form>}
     </div>
   );
 }

@@ -29,14 +29,15 @@ export function assertLayerRemovalSafe(layers: GeoLibreLayer[]): void {
 
 /** Guard both slice actions and direct writes, including temporal restores. */
 export function guardLayerRemovals<
-  T extends { layers: GeoLibreLayer[] },
+  T extends { layers: GeoLibreLayer[]; inactiveMapLayers?: GeoLibreLayer[] },
   M extends [StoreMutatorIdentifier, unknown][],
 >(initializer: StateCreator<T, [], M>): StateCreator<T, [], M> {
   return (set, get, api) => {
     const guardedSet: typeof set = (partial, replace) => {
       const next = typeof partial === "function" ? partial(get()) : partial;
-      if (next.layers && next.layers !== get().layers) {
-        assertLayerRemovalSafe(next.layers);
+      if (next.layers && next.layers !== get().layers) assertLayerRemovalSafe(next.layers);
+      if (next.inactiveMapLayers && next.inactiveMapLayers !== get().inactiveMapLayers) {
+        assertLayerRemovalSafe(next.inactiveMapLayers);
       }
       if (replace) set(next as T, true);
       else set(next);

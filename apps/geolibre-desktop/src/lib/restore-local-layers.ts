@@ -1,4 +1,5 @@
 import {
+  projectMapLayers,
   hasPathTraversal,
   isAttributeTableLayer,
   useAppStore,
@@ -60,7 +61,7 @@ function needsLocalFileReload(layer: GeoLibreLayer): boolean {
  */
 export async function restoreLocalFileLayers(): Promise<void> {
   if (!isTauri()) return;
-  const pending = useAppStore.getState().layers.filter(needsLocalFileReload);
+  const pending = projectMapLayers(useAppStore.getState()).filter(needsLocalFileReload);
   if (pending.length === 0) return;
 
   // Group by path so a multi-layer file (or repeated path) is read only once.
@@ -199,7 +200,7 @@ export async function readLocalVectorFeatures(
  * or dropped by its result.
  */
 function isStillWaiting(layerId: string, path: string, sourceLayer: string): boolean {
-  const current = useAppStore.getState().layers.find((entry) => entry.id === layerId);
+  const current = projectMapLayers(useAppStore.getState()).find((entry) => entry.id === layerId);
   return (
     current !== undefined &&
     needsLocalFileReload(current) &&
@@ -214,14 +215,17 @@ function stillWaiting(layers: GeoLibreLayer[], path: string, sourceLayer: string
 
 function dropLayers(layers: GeoLibreLayer[], path: string): void {
   if (layers.length === 0) return;
-  for (const layer of layers) {
+  const activeIds = new Set(useAppStore.getState().layers.map((layer) => layer.id));
+  const active = layers.filter((layer) => activeIds.has(layer.id));
+  for (const layer of active) {
     console.info(
       `[GeoLibre] Layer "${layer.name}" could not be re-read from "${path}"; removing it.`,
     );
     useAppStore.getState().removeLayer(layer.id);
   }
-  // Otherwise the layers just vanish from the reopened project.
-  notify.warning(i18next.t("notifications.localLayersDropped", { count: layers.length, path }), {
+  if (!active.length) return;
+  // Otherwise the layers just vanish from the reopened map.
+  notify.warning(i18next.t("notifications.localLayersDropped", { count: active.length, path }), {
     durationMs: null,
     dedupeKey: `local-layers-dropped:${path}`,
   });

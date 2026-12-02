@@ -30,6 +30,7 @@ import type { AppState } from "./types";
 export type HistoryState = Pick<
   AppState,
   | "layers"
+  | "inactiveMapLayers"
   | "layerGroups"
   | "basemapStyleUrl"
   | "basemapVisible"
@@ -196,6 +197,7 @@ function pruneHistoryBySize(): void {
 export function partializeHistory(s: AppState): HistoryState {
   return {
     layers: s.layers,
+    inactiveMapLayers: s.inactiveMapLayers,
     layerGroups: s.layerGroups,
     basemapStyleUrl: s.basemapStyleUrl,
     basemapVisible: s.basemapVisible,
@@ -235,6 +237,7 @@ export function createHistoryOptions(): ZundoOptions<AppState, HistoryState> {
       a.blankBackgroundColor === b.blankBackgroundColor &&
       a.storymap === b.storymap &&
       shallow(a.layers, b.layers) &&
+      shallow(a.inactiveMapLayers, b.inactiveMapLayers) &&
       shallow(a.comments, b.comments) &&
       shallow(a.widgets, b.widgets) &&
       a.legend === b.legend &&
@@ -287,7 +290,8 @@ function finishHistoryStep(previousBasemapStyleUrl: string): void {
     }
   }
   const secondaryMapViews = scrubSecondaryPaneLayerVisibility(s.secondaryMapViews, danglingPaneIds);
-  const printLayout = scrubPrintLayoutForLayers(s.printLayout, layerIds);
+  const retainedIds = s.inactiveMapLayers.length ? new Set([...layerIds, ...s.inactiveMapLayers.map((layer) => layer.id)]) : layerIds;
+  const printLayout = scrubPrintLayoutForLayers(s.printLayout, retainedIds);
   // Drafts are not undoable, so a step that removes a layer would otherwise
   // leave its drafts behind with no table to resolve them in.
   const attributeTableDrafts = scrubAttributeTableDrafts(

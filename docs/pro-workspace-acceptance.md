@@ -8,7 +8,7 @@ Command: `npx playwright test e2e/pro-workspace.spec.ts --project=core --reporte
 
 Use `ARCGIS_PRO_REFERENCE_PNG=/path/to/reference.png` when a real reference screenshot is available. Review the generated HTML report, attachments, and test result; a missing reference is not a passing visual-parity result.
 
-Acceptance requires human review of the screenshot pair, tests passing, and benchmark evidence on a documented machine. The benchmark records both click-to-active-state and click-to-restored-filter/visible-row latency, checking distinct filters on each table. It does not measure map redraw, map/layout document switching, or GPU presentation latency. The screenshot is taken after resetting the table filters. It is not a universal threshold. Point obstacles use native MapLibre collision symbols; line and polygon obstacle optimization remains separate work. Map documents currently share layer membership.
+Acceptance requires human review of the screenshot pair, tests passing, and benchmark evidence on a documented machine. The benchmark records both click-to-active-state and click-to-restored-filter/visible-row latency, checking distinct filters on each table. It does not measure map redraw, map/layout document switching, or GPU presentation latency. The screenshot is taken after resetting the table filters. It is not a universal threshold. Point obstacles use native MapLibre collision symbols; line and polygon obstacle optimization remains separate work. Map documents share source data but have different layer lists.
 
 
 ## Desktop ribbon and panes
@@ -17,7 +17,7 @@ The core suite also checks that **View → Windows → Contents** and **Command 
 
 ## Named map tabs and Catalog
 
-Named map tabs are separate from project documents: close an active or inactive tab without deleting its map, and reopen it in **Catalog → Maps**. Closed maps are searchable and retain their own camera and display settings. Deleting an inactive map is a separate confirmed Catalog action. The project saves the open tab order; old projects open all saved maps. GeoLibre keeps the last map tab open, and its named maps still share layer membership. This does not yet implement ArcGIS Pro-style layout view tabs or independent map layer membership.
+Named map tabs are separate from project documents: close an active or inactive tab without deleting its map, and reopen it in **Catalog → Maps**. Closed maps are searchable and retain their own camera and display settings. Deleting an inactive map is a separate confirmed Catalog action. The project saves the open tab order; old projects open all saved maps. GeoLibre keeps the last map tab open. Named maps have separate layer membership and start empty unless **Copy current layers** is checked. New layers go to the active map only. Use **Catalog → Layers from other maps** to reuse a project source without copying its features. Removing a layer from a map preserves the source if another map references it. Project save/reopen retains the active map, inactive maps and their sources, including older projects that previously shared a stack. The map-managed layer list is independent. Group definitions and overlays owned by plugin/native controls remain project-wide. Undo applies to the current map and resets when switching maps.
 
 ## Print layout workspace
 

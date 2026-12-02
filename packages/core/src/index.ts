@@ -100,6 +100,7 @@ export {
   clearHistory,
   withoutHistory,
   canRedoProjectRestore,
+  canChangeNamedMaps,
   canUndoProjectRestore,
   DEFAULT_COLLABORATION_STATE,
   IDENTIFY_ALL_LAYERS_ID,

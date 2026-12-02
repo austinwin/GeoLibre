@@ -1,3 +1,4 @@
+import { explicitNamedMapMembership, partitionMapLayers, readNamedMapViews, writeNamedMapViews } from "../named-map-views";
 /**
  * Project identity and lifecycle: name, path, dirty flag, recent projects, and
  * the project-level settings that have no richer home (plugins, legend, print
@@ -221,6 +222,7 @@ export const createProjectSlice: SliceCreator<ProjectSlice> = (set, get) => ({
     ).styleUrl;
     set((s) => ({
       ...applied,
+      inactiveMapLayers: [],
       regionalBasemapHold: null,
       // The New Project dialog's basemap is the user's pick.
       basemapChoiceGeneration: s.basemapChoiceGeneration + 1,
@@ -280,6 +282,11 @@ export const createProjectSlice: SliceCreator<ProjectSlice> = (set, get) => ({
     // so joined columns reflect the join tables as saved (and a stale
     // saved copy of the joined output self-heals).
     applied.layers = reapplyLayerJoins(applied.layers);
+    const collection = explicitNamedMapMembership(readNamedMapViews(applied.metadata), applied.layers);
+    const active = collection.documents.find((doc) => doc.id === collection.activeId);
+    const partition = partitionMapLayers(applied.layers, active?.layerIds);
+    if (active) applied.metadata = writeNamedMapViews(applied.metadata, collection);
+    applied.layers = partition.layers;
     // A project file that names a regional basemap would otherwise load tiles
     // from servers in mainland China without the user choosing that, so the
     // default basemap renders until the user confirms (or for good, when the
@@ -310,6 +317,7 @@ export const createProjectSlice: SliceCreator<ProjectSlice> = (set, get) => ({
           : (applied.layers[0]?.id ?? null);
     set((s) => ({
       ...applied,
+      inactiveMapLayers: partition.inactiveMapLayers,
       regionalBasemapHold: gated.held
         ? {
             styleUrl: requestedBasemap,

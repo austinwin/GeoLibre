@@ -81,3 +81,8 @@ These are the current acceptance gates, not completion claims. The original refe
 ### Visual verification harness
 - `e2e/pro-workspace.spec.ts` exercises the ribbon, Contents snapping and table tabs at 1920×1080 and attaches the resulting screenshot to the test report. This captures GeoLibre only; compare with a separately acquired ArcGIS Pro reference using the same display scale, theme, and representative dataset.
 - New component tests exercise Imagery/Help commands, retained table tabs and shared dock tab switching without resetting the form. They have not been executed in the connector-only editing environment.
+
+
+## Independent map membership
+
+Named maps now own the list of map-managed layers. New maps can start empty or copy the current list, and layers can be added from other maps in Catalog without copying their source data. Save/reopen and older project migration preserve both active and inactive sources. Plugin-owned native overlays and group definitions remain project-wide. Linked layout frames and their Contents tree are the next document-model gap.

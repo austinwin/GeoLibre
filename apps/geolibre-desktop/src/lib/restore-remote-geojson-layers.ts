@@ -1,4 +1,5 @@
 import {
+  projectMapLayers,
   geoJsonSourceReferences,
   redactUrlCredentials,
   rememberFetchedGeoJson,
@@ -61,7 +62,7 @@ function pageUrl(): string | null {
 export async function restoreRemoteGeoJsonLayers(): Promise<void> {
   const base = pageUrl();
   const pending: { layer: GeoLibreLayer; url: string }[] = [];
-  for (const layer of useAppStore.getState().layers) {
+  for (const layer of projectMapLayers(useAppStore.getState())) {
     if (attemptedSources.has(layer.source)) continue;
     const references = geoJsonSourceReferences(layer);
     if (references.length === 0) continue;
@@ -115,7 +116,7 @@ export async function restoreRemoteGeoJsonLayers(): Promise<void> {
  * @param fetched - The collection that was written.
  */
 function rememberDerivedGeoJson(layerId: string, fetched: FeatureCollection): void {
-  const current = useAppStore.getState().layers.find((entry) => entry.id === layerId)?.geojson;
+  const current = projectMapLayers(useAppStore.getState()).find((entry) => entry.id === layerId)?.geojson;
   if (current && current !== fetched) rememberFetchedGeoJson(current);
 }
 
@@ -210,7 +211,7 @@ function warnNoData(layer: GeoLibreLayer, reason: string): void {
  * @returns True when the fetch result still belongs to the live layer.
  */
 function isStillWaiting(layer: GeoLibreLayer): boolean {
-  const current = useAppStore.getState().layers.find((entry) => entry.id === layer.id);
+  const current = projectMapLayers(useAppStore.getState()).find((entry) => entry.id === layer.id);
   return current !== undefined && current.source === layer.source && !current.geojson;
 }
 
@@ -264,7 +265,7 @@ export async function addEmbedLayer(spec: AddLayerSpec, signal?: AbortSignal): P
     throw new Error("The project changed while the layer was loading");
   }
   // The fetch yields, so another command may have taken the id meanwhile.
-  assertLayerIdAvailable(layer.id, useAppStore.getState().layers);
+  assertLayerIdAvailable(layer.id, projectMapLayers(useAppStore.getState()));
   useAppStore.getState().addLayer(layer, spec.beforeId);
   return layer.id;
 }

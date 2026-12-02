@@ -25,9 +25,10 @@ import {
   type ProjectPreferences,
   type SecondaryMapView,
 } from "../types";
+import { normalizeGroupContiguity } from "../layer-groups";
 import type { AppState, SliceCreator } from "./types";
-import { replaceHistoryBasemap, withoutHistory } from "./undo-history";
-import { applyNamedPresentation, applyNamedVisibility, captureNamedMapView, MAX_NAMED_MAP_VIEWS, openNamedMapIds, readNamedMapViews, writeNamedMapViews, type NamedMapView, type NamedMapViews } from "../named-map-views";
+import { clearHistory, replaceHistoryBasemap, withoutHistory } from "./undo-history";
+import { applyNamedPresentation, applyNamedVisibility, captureMapDocument, partitionMapLayers, projectMapLayers, MAX_NAMED_MAP_VIEWS, openNamedMapIds, readNamedMapViews, writeNamedMapViews, type NamedMapView, type NamedMapViews } from "../named-map-views";
 
 /** An explicit background choice replaces the active renderer's override. */
 function preferencesForBasemap(state: AppState, ellipsoidId = state.preferences.map.ellipsoidId) {
@@ -197,7 +198,8 @@ export interface MapViewSlice {
   primaryRenderer: MapRendererKind;
 
   setMapView: (view: Partial<MapViewState>, markDirty?: boolean) => void;
-  createNamedMapView: (name: string) => void;
+  createNamedMapView: (name: string, options?: { copyLayers?: boolean }) => void;
+  addProjectSourceToMap: (id: string) => void;
   activateNamedMapView: (id: string) => void;
   closeNamedMapView: (id: string) => void;
   renameNamedMapView: (id: string, name: string) => void;
@@ -293,13 +295,21 @@ export interface MapViewSlice {
   resolveRegionalBasemapHold: (load: boolean, options?: { remember?: boolean }) => void;
 }
 
-function canChangeNamedMaps(s: AppState): boolean {
-  return s.deploymentCapabilities.has("project:edit") && !s.collaboration.isActive && !s.collaboration.connecting;
+export function canChangeNamedMaps(s: AppState): boolean {
+  return s.deploymentCapabilities.has("project:edit") && !s.collaboration.isActive &&
+    !s.collaboration.connecting && Object.keys(s.ui.attributeTableDrafts).length === 0;
 }
 
 /** Capture the outgoing map and restore the target in the same store update. */
 function switchNamedMap(s: AppState, collection: NamedMapViews, target: NamedMapView): Partial<AppState> {
-  const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
+  const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureMapDocument(doc.id, doc.name, s) : doc);
+  const partition = partitionMapLayers(projectMapLayers(s), target.layerIds);
+  const groupIds = new Set(s.layerGroups.map((group) => group.id));
+  const layers = normalizeGroupContiguity(applyNamedPresentation(partition.layers, target).map(
+    (layer) => layer.groupId && !groupIds.has(layer.groupId) ? { ...layer, groupId: undefined } : layer,
+  ));
+  const selectedLayerId = s.selectedLayerId && layers.some((layer) => layer.id === s.selectedLayerId)
+    ? s.selectedLayerId : layers.at(-1)?.id ?? null;
   const background = target.background;
   const priorAnswer = background ? s.regionalBasemapAnswers[background.styleUrl] : undefined;
   const gated = background ? gateRegionalBasemap(background.styleUrl, s.regionalBasemapPolicy, DEFAULT_BASEMAP, priorAnswer === true) : undefined;
@@ -314,14 +324,28 @@ function switchNamedMap(s: AppState, collection: NamedMapViews, target: NamedMap
       regionalBasemapHold: hold ? {styleUrl:background.styleUrl,reason:hold} : null,
       preferences: { ...preferencesForBasemap(s), map: { ...preferencesForBasemap(s).map, mapCrs: background.mapCrs } },
     } : {}),
+    selectedLayerId,
     selectedFeatureId: null,
     selectedFeatureIds: [],
+    identifyLayerId: null,
+    identifyLayerIds: null,
+    featureSelectionActive: false,
+    comparePin: null,
     attributeFilter: "",
     attributeTableSessions: {},
-    layers: applyNamedPresentation(s.layers, target),
+    layers,
+    inactiveMapLayers: partition.inactiveMapLayers,
     layerGroups: applyNamedVisibility(s.layerGroups, target.groupVisibility),
     isDirty: true,
   };
+}
+
+/** Undo snapshots include the active layer stack. Never apply another map's
+ * history to the newly active map (which could duplicate or lose sources). */
+function runMapSwitch(get: () => AppState, action: () => void) {
+  const oldActiveId = readNamedMapViews(get().metadata).activeId;
+  withoutHistory(action);
+  if (readNamedMapViews(get().metadata).activeId !== oldActiveId) clearHistory();
 }
 
 export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
@@ -345,22 +369,44 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
       mapView: { ...s.mapView, ...view },
       isDirty: markDirty || s.isDirty,
     })),
-  createNamedMapView: (name) => {
+  createNamedMapView: (name, options) => {
     const title = name.trim().slice(0, 128);
     if (!title) return;
+    const oldActiveId = readNamedMapViews(get().metadata).activeId;
     withoutHistory(() => set((s) => {
       if (!canChangeNamedMaps(s)) return s;
       const collection = readNamedMapViews(s.metadata);
       if (collection.documents.length >= MAX_NAMED_MAP_VIEWS) return s;
-      const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
-      if (documents.length === 0) documents.push(captureNamedMapView(uuidv4(), s.primaryMapLabel || "Map", s));
+      const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureMapDocument(doc.id, doc.name, s) : doc);
+      if (documents.length === 0) documents.push(captureMapDocument(uuidv4(), s.primaryMapLabel || "Map", s));
       const id = uuidv4();
-      documents.push(captureNamedMapView(id, title, s));
+      const copyLayers = options?.copyLayers !== false;
+      const document = captureMapDocument(id, title, copyLayers ? s : { ...s, layers: [] });
+      documents.push(document);
       const openIds = collection.openIds && collection.documents.length > 0 ? [...collection.openIds, id] : undefined;
+      if (!copyLayers) {
+        const activeId = collection.activeId ?? documents[0].id;
+        return switchNamedMap(s, { activeId, documents, openIds }, document);
+      }
       return { metadata: writeNamedMapViews(s.metadata, { activeId: id, documents, openIds }), isDirty: true };
     }));
+    if (readNamedMapViews(get().metadata).activeId !== oldActiveId) clearHistory();
   },
-  activateNamedMapView: (id) => withoutHistory(() => set((s) => {
+  addProjectSourceToMap: (id) => set((s) => {
+    if (!canChangeNamedMaps(s) || s.layers.some((layer) => layer.id === id)) return s;
+    const source = s.inactiveMapLayers.find((layer) => layer.id === id);
+    if (!source) return s;
+    const validGroup = !source.groupId || s.layerGroups.some((group) => group.id === source.groupId);
+    return {
+      layers: normalizeGroupContiguity([...s.layers, validGroup ? source : { ...source, groupId: undefined }]),
+      inactiveMapLayers: s.inactiveMapLayers.filter((layer) => layer.id !== id),
+      selectedLayerId: id,
+      selectedFeatureId: null,
+      selectedFeatureIds: [],
+      isDirty: true,
+    };
+  }),
+  activateNamedMapView: (id) => runMapSwitch(get, () => set((s) => {
     if (!canChangeNamedMaps(s)) return s;
     const collection = readNamedMapViews(s.metadata);
     if (collection.activeId === id) return s;
@@ -369,7 +415,7 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
     const openIds = openNamedMapIds(collection);
     return switchNamedMap(s, openIds.includes(id) ? collection : { ...collection, openIds: [...openIds, id] }, target);
   })),
-  closeNamedMapView: (id) => withoutHistory(() => set((s) => {
+  closeNamedMapView: (id) => runMapSwitch(get, () => set((s) => {
     if (!canChangeNamedMaps(s)) return s;
     const collection = readNamedMapViews(s.metadata);
     const openIds = openNamedMapIds(collection);

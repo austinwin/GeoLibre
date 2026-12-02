@@ -1,4 +1,4 @@
-import { useAppStore } from "@geolibre/core";
+import { projectMapLayers, useAppStore } from "@geolibre/core";
 import { useEffect } from "react";
 import { registerKmlSuperOverlayProtocol } from "../../lib/kml-super-overlay";
 import { registerMbtilesProtocol } from "../../lib/mbtiles";
@@ -36,10 +36,10 @@ export function useTileProtocols(): void {
     registerXyzTileProtocol();
 
     // Close a database's tile pool once its last layer is gone.
-    let inUse = postgisTilesConnectionLabels(useAppStore.getState().layers);
+    let inUse = postgisTilesConnectionLabels(projectMapLayers(useAppStore.getState()));
     return useAppStore.subscribe((state, previous) => {
-      if (state.layers === previous.layers) return;
-      const next = postgisTilesConnectionLabels(state.layers);
+      if (state.layers === previous.layers && state.inactiveMapLayers === previous.inactiveMapLayers) return;
+      const next = postgisTilesConnectionLabels(projectMapLayers(state));
       releasePostgisTilesConnections([...inUse].filter((label) => !next.has(label)));
       inUse = next;
     });

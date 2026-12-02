@@ -12,6 +12,7 @@
  */
 import { create } from "zustand";
 import { temporal } from "zundo";
+import { projectMapLayers } from "./named-map-views";
 import { appPrivilegeReason } from "./capabilities";
 import { setActiveEllipsoidId } from "./ellipsoids";
 import type { AppPrivilege } from "./types";
@@ -52,6 +53,7 @@ export {
   identifyStateWithoutLayers,
   resolveIdentifyTarget,
 } from "./store/session-slice";
+export { canChangeNamedMaps } from "./store/map-view-slice";
 export { DEFAULT_COLLABORATION_STATE } from "./store/collaboration-slice";
 export { projectPathLabel } from "./store/project-slice";
 export {
@@ -94,7 +96,7 @@ export function reserveLayerSourceRemoval(
   references: Parameters<typeof reserveLayerRemoval>[1],
   message: string,
 ): () => void {
-  return reserveLayerRemoval(useAppStore.getState().layers, references, message);
+  return reserveLayerRemoval(projectMapLayers(useAppStore.getState()), references, message);
 }
 
 // zundo consumes its history array before applying a restore. Preflight the
@@ -107,6 +109,7 @@ for (const action of ["undo", "redo"] as const) {
       const states = action === "undo" ? history.pastStates : history.futureStates;
       const target = states.slice(-steps)[0];
       if (target?.layers) assertLayerRemovalSafe(target.layers);
+      if (target?.inactiveMapLayers) assertLayerRemovalSafe(target.inactiveMapLayers);
       original(steps);
     },
   });

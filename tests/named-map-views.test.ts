@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { createEmptyProject, parseProject, serializeProject, useAppStore } from "@geolibre/core";
+import { createEmptyProject, parseProject, projectFromStore, projectMapLayers, serializeProject, undo, useAppStore } from "@geolibre/core";
 import { geojsonLayer } from "./helpers/layer-fixtures";
 import { applyNamedPresentation, applyNamedVisibility, captureNamedMapView, openNamedMapIds, readNamedMapViews, writeNamedMapViews } from "../packages/core/src/named-map-views";
 it("saves named views independently while sharing source features", () => {
@@ -116,4 +116,80 @@ it("repairs malformed open-tab lists and still opens all maps in older projects"
   const repaired = readNamedMapViews(writeNamedMapViews({}, { activeId: "b", documents: [a, b], openIds: ["a", "a", "missing"] }));
   assert.deepEqual(openNamedMapIds(repaired), ["a", "b"]);
   assert.equal(repaired.activeId, "b");
+});
+
+it("keeps new layers map-local and saves both maps with one copy per source", () => {
+  const store = useAppStore.getState;
+  store().newProject({ name: "Distinct maps", layers: [geojsonLayer({ id: "roads" })] });
+  try {
+    store().createNamedMapView("Inspection", { copyLayers: false });
+    const [overview, detail] = readNamedMapViews(store().metadata).documents;
+    assert.deepEqual(store().layers, []);
+    store().addLayer(geojsonLayer({ id: "inspection" }));
+    assert.deepEqual(store().layers.map((l) => l.id), ["inspection"]);
+    assert.deepEqual(store().inactiveMapLayers.map((l) => l.id), ["roads"]);
+
+    const project = parseProject(serializeProject(projectFromStore(store())));
+    assert.deepEqual(project.layers.map((l) => l.id).sort(), ["inspection", "roads"]);
+    store().loadProject(project);
+    assert.equal(readNamedMapViews(store().metadata).activeId, detail.id);
+    assert.deepEqual(store().layers.map((l) => l.id), ["inspection"]);
+    store().activateNamedMapView(overview.id);
+    assert.deepEqual(store().layers.map((l) => l.id), ["roads"]);
+    store().addProjectSourceToMap("inspection");
+    store().addProjectSourceToMap("inspection");
+    assert.equal(projectMapLayers(store()).length, 2);
+    const updated = { type: "FeatureCollection" as const, features: [
+      { type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [1, 2] }, properties: { name: "Shared edit" } },
+    ] };
+    store().updateLayer("inspection", { geojson: updated });
+    store().setLayerOpacity("inspection", 0.25);
+    store().activateNamedMapView(detail.id);
+    assert.equal(store().layers[0].geojson, updated);
+    assert.equal(store().layers[0].opacity, 1);
+    store().removeLayer("inspection");
+    assert.deepEqual(store().layers, []);
+    assert.equal(store().inactiveMapLayers.find((l) => l.id === "inspection")?.geojson, updated);
+    undo();
+    assert.deepEqual(store().layers.map((l) => l.id), ["inspection"]);
+    assert.equal(projectMapLayers(store()).length, 2);
+    store().activateNamedMapView(overview.id);
+    assert.equal(store().layers.find((l) => l.id === "inspection")?.opacity, 0.25);
+    assert.equal(store().layers.find((l) => l.id === "inspection")?.geojson, updated);
+  } finally { store().newProject(); }
+});
+
+it("migrates legacy maps without losing their shared layers and updates inactive source data", () => {
+  const store = useAppStore.getState;
+  const project = createEmptyProject("Legacy");
+  const roads = geojsonLayer({ id: "roads" });
+  const snapshot = { ...project, layers: [roads], layerGroups: [] };
+  const a = captureNamedMapView("a", "A", snapshot);
+  const b = captureNamedMapView("b", "B", snapshot);
+  try {
+    store().loadProject({ ...snapshot, metadata: writeNamedMapViews({}, { activeId: "a", documents: [a, b] }) });
+    store().addLayer(geojsonLayer({ id: "new" }));
+    store().activateNamedMapView("b");
+    assert.deepEqual(store().layers.map((l) => l.id), ["roads"]);
+    const geojson = { type: "FeatureCollection" as const, features: [] };
+    store().updateLayer("new", { geojson });
+    assert.equal(store().inactiveMapLayers[0].geojson, geojson);
+    store().activateNamedMapView("a");
+    assert.deepEqual(store().layers.map((l) => l.id), ["roads", "new"]);
+    assert.equal(store().layers[1].geojson, geojson);
+  } finally { store().newProject(); }
+});
+
+it("keeps plugin-managed native overlays mounted across map switches", () => {
+  const store = useAppStore.getState;
+  const overlay = geojsonLayer({ id: "plugin", metadata: { externalNativeLayer: true } });
+  try {
+    store().newProject({ layers: [overlay, geojsonLayer({ id: "roads" })] });
+    store().createNamedMapView("Blank", { copyLayers: false });
+    assert.deepEqual(store().layers.map((layer) => layer.id), ["plugin"]);
+    assert.deepEqual(store().inactiveMapLayers.map((layer) => layer.id), ["roads"]);
+    const project = parseProject(serializeProject(projectFromStore(store())));
+    store().loadProject(project);
+    assert.deepEqual(store().layers.map((layer) => layer.id), ["plugin"]);
+  } finally { store().newProject(); }
 });

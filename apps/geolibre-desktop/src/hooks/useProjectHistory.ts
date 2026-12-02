@@ -1,4 +1,5 @@
 import {
+  projectMapLayers,
   createProjectLayerSerializationCache,
   parseProject,
   registerProjectRestoreHistory,
@@ -175,7 +176,7 @@ export function useProjectHistory(mapControllerRef: RefObject<MapEngine | null>)
         let snapshot: ReturnType<typeof buildProjectSnapshot>;
         // Read in the same synchronous turn as the snapshot build, so each
         // entry is the record `snapshot.layers` at the same index came from.
-        const layerSources = useAppStore.getState().layers;
+        const layerSources = projectMapLayers(useAppStore.getState());
         try {
           snapshot = buildProjectSnapshot(mapControllerRef);
         } catch (error) {
@@ -260,7 +261,7 @@ export function useProjectHistory(mapControllerRef: RefObject<MapEngine | null>)
    * re-serialized.
    */
   const currentProjectContent = useCallback((): string => {
-    const layerSources = useAppStore.getState().layers;
+    const layerSources = projectMapLayers(useAppStore.getState());
     const snapshot = buildProjectSnapshot(mapControllerRef);
     return serializeProjectWithLayerCache(snapshot, layerSources, layerCacheRef.current);
   }, [mapControllerRef]);

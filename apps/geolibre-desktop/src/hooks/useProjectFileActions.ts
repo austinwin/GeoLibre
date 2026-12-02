@@ -1,4 +1,5 @@
 import {
+  projectMapLayers,
   DEFAULT_PROJECT_NAME,
   detachProjectCopy,
   isFetchedGeoJson,
@@ -1492,7 +1493,9 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
       basemapVisible: state.basemapVisible,
       basemapOpacity: state.basemapOpacity,
       blankBackgroundColor: state.blankBackgroundColor,
-      layers: layersOverride ?? state.layers,
+      layers: state.layers,
+      inactiveMapLayers: state.inactiveMapLayers,
+      projectLayerOverride: layersOverride,
       selectedLayerId: state.selectedLayerId,
       layerGroups: state.layerGroups,
       preferences: state.preferences,
@@ -1688,19 +1691,20 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
     { layers?: GeoLibreLayer[]; onProjectSaved?: () => void } | "cancel"
   > => {
     const state = useAppStore.getState();
-    const embeddable = await materializeEmbeddableVectorLayers(state.layers);
+    const projectLayers = projectMapLayers(state);
+    const embeddable = await materializeEmbeddableVectorLayers(projectLayers);
     if (useAppStore.getState().projectGeneration !== state.projectGeneration) return "cancel";
-    const editedLayers = state.layers.filter(hasEditedGeometry);
+    const editedLayers = projectLayers.filter(hasEditedGeometry);
     for (const layer of editedLayers) embeddable.set(layer.id, layer.geojson!);
     const localFileLayers = isTauri()
-      ? state.layers.filter(
+      ? projectLayers.filter(
           (layer) => isReloadableLocalFileLayer(layer) && !embeddable.has(layer.id),
         )
       : [];
     if (embeddable.size === 0 && localFileLayers.length === 0) return {};
 
     const count = embeddable.size + localFileLayers.length;
-    const bytes = estimateEmbedBytes(state.layers, embeddable);
+    const bytes = estimateEmbedBytes(projectLayers, embeddable);
     const remembered = saveChoicesForProject(saveChoicesRef.current, state.projectGeneration);
     saveChoicesRef.current = remembered;
     // A remembered Embed choice stays silent until the project crosses the
@@ -1728,7 +1732,7 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
       durableVectorDataChoice(reusableChoice, IS_MAS_BUILD) !== reusableChoice
         ? undefined
         : reusableChoice;
-    const writableEditedCandidates = listWritableLayerCandidates(editedLayers, {
+    const writableEditedCandidates = listWritableLayerCandidates(state.layers.filter(hasEditedGeometry), {
       collaboration: state.collaboration,
       geometryEditLayerId: getGeometryEditTargetLayerId(),
       attributeTableDrafts: state.ui.attributeTableDrafts,
@@ -1809,7 +1813,7 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
         setActionError(t("toolbar.error.saveLayerEditsFailed", { count: summary.failed, details }));
         return "cancel";
       }
-      const layers = useAppStore.getState().layers.map((layer) => {
+      const layers = projectMapLayers(useAppStore.getState()).map((layer) => {
         if (hasEditedGeometry(layer)) return embedEditedGeometry(layer);
         if (isReloadableLocalFileLayer(layer)) {
           return { ...layer, metadata: { ...layer.metadata, localFileReloadable: true } };
@@ -1829,7 +1833,7 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
       if (!directory || useAppStore.getState().projectGeneration !== state.projectGeneration) {
         return "cancel";
       }
-      const liveLayers = useAppStore.getState().layers;
+      const liveLayers = projectMapLayers(useAppStore.getState());
       const liveEditedIds = new Set(liveLayers.filter(hasEditedGeometry).map((layer) => layer.id));
       const copyResult = await saveGeojsonCopiesToDirectory(liveLayers, directory, {
         map: mapControllerRef.current?.getMap() ?? undefined,
@@ -1877,7 +1881,7 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
           { path: item.path, capturedGeojson: item.capturedGeojson },
         ]),
       );
-      const currentLiveLayers = useAppStore.getState().layers;
+      const currentLiveLayers = projectMapLayers(useAppStore.getState());
       const postCopyEditedIds = new Set(
         currentLiveLayers.filter(hasEditedGeometry).map((layer) => layer.id),
       );
@@ -1897,10 +1901,10 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
       // write succeeds so a cancelled or failed save leaves live state intact.
       const onProjectSaved = () => {
         if (useAppStore.getState().projectGeneration !== state.projectGeneration) return;
-        const liveAtCommit = useAppStore.getState().layers;
+        const stateAtCommit = useAppStore.getState();
+        const liveAtCommit = projectMapLayers(stateAtCommit);
         const updatedAtCommit = applyExternalCopyReferences(liveAtCommit, writtenByLayerId);
-        useAppStore.setState({
-          layers: liveAtCommit.map((layer, index) => {
+        const layersAtCommit = new Map(liveAtCommit.map((layer, index) => {
             const next = updatedAtCommit[index];
             const target = writtenByLayerId.get(layer.id);
             if (
@@ -1909,14 +1913,18 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
               next.sourcePath !== target.path ||
               next.metadata.localFileReloadable !== true
             ) {
-              return layer;
+              return [layer.id, layer] as const;
             }
-            return {
+            return [layer.id, {
               ...layer,
               sourcePath: next.sourcePath,
               metadata: next.metadata,
-            };
-          }),
+            }] as const;
+          }));
+        const repoint = (layer: GeoLibreLayer) => layersAtCommit.get(layer.id) ?? layer;
+        useAppStore.setState({
+          layers: stateAtCommit.layers.map(repoint),
+          inactiveMapLayers: stateAtCommit.inactiveMapLayers.map(repoint),
         });
       };
       notify.success(t("toolbar.item.saveCopiesWritten", { count: copyResult.written.length }), {
@@ -1971,7 +1979,7 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
     if (choice === "embed") {
       // Reuse the map already materialized for the size estimate.
       return {
-        layers: await buildEmbeddedLayers(useAppStore.getState().layers, embeddable),
+        layers: await buildEmbeddedLayers(projectMapLayers(useAppStore.getState()), embeddable),
       };
     }
 
@@ -1981,14 +1989,14 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
     // URL and drops the locally edited collection.
     let changed = false;
     if (!isTauri()) {
-      const layers = useAppStore.getState().layers.map((layer) => {
+      const layers = projectMapLayers(useAppStore.getState()).map((layer) => {
         const savedLayer = discardEditedWfsGeometry(layer);
         if (savedLayer !== layer) changed = true;
         return savedLayer;
       });
       return changed ? { layers } : {};
     }
-    const layers = useAppStore.getState().layers.map((layer) => {
+    const layers = projectMapLayers(useAppStore.getState()).map((layer) => {
       if (hasEditedGeometry(layer) && !isReloadableLocalFileLayer(layer)) {
         const savedLayer = discardEditedWfsGeometry(layer);
         if (savedLayer !== layer) changed = true;
@@ -2022,7 +2030,7 @@ export function useProjectFileActions(mapControllerRef: MapControllerRef) {
   // original files do not exist, so it must be self-contained — never file
   // references. Used by the Share dialog.
   const buildEmbeddedProject = async (nameOverride?: string) => {
-    const layers = (await buildEmbeddedLayers(useAppStore.getState().layers)).map(
+    const layers = (await buildEmbeddedLayers(projectMapLayers(useAppStore.getState()))).map(
       // A save leaves a URL-referenced GeoJSON layer's downloaded features out;
       // a self-contained export carries them. An unmarked copy is embedded.
       (layer) =>
