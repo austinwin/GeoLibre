@@ -117,6 +117,8 @@ interface LayerPanelProps {
    * still expand it again, and the prior state is restored when it flips off.
    */
   autoCollapse?: boolean;
+  /** Requests to expand the standalone Contents pane from the View ribbon. */
+  openRequest?: number;
   /**
    * Controlled collapse state for the shared left-sidebar (`replace-layers`)
    * mode. When defined, the panel's own collapse state is ignored and the parent
@@ -149,6 +151,7 @@ export function LayerPanel({
   onOpenStylePanel,
   onOpenRasterSubset,
   autoCollapse = false,
+  openRequest = 0,
   collapsed: controlledCollapsed,
   onCollapsedChange,
   hideOwnRail = false,
@@ -358,6 +361,12 @@ export function LayerPanel({
   const visibleLayers = useMemo(() => [...layers].reverse(), [layers]);
   const [layerSearch, setLayerSearch] = useState("");
   const searchTerm = layerSearch.trim().toLocaleLowerCase();
+  const lastOpenRequest = useRef(openRequest);
+  useEffect(() => {
+    if (lastOpenRequest.current === openRequest) return;
+    lastOpenRequest.current = openRequest;
+    setIsCollapsed(false);
+  }, [openRequest, setIsCollapsed]);
   const [contentsMode, setContentsMode] = useState<ContentsMode>("drawing");
   const [contentsView, setContentsView] = useState<ContentsView>("drawing");
   const [filterOpen, setFilterOpen] = useState(false);

@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { useConsentGatedActions } from "../../hooks/useConsentGatedActions";
 import type { CollaborationApi } from "../../hooks/useCollaboration";
 import { useDesktopSettingsStore } from "../../hooks/useDesktopSettings";
+import { useIsMobileViewport } from "../../hooks/useIsMobileViewport";
 import { useMapCapabilities } from "../../hooks/useMapCapabilities";
 import { useOsmPbfLoader } from "../../hooks/useOsmPbfLoader";
 import { createAppAPI, usePluginRegistry } from "../../hooks/usePlugins";
@@ -85,6 +86,7 @@ interface TopToolbarProps {
   projectFiles: ProjectFileActions;
   onOpenDiagnostics: () => void;
   onOpenStylePanel?: () => void;
+  onOpenContents?: () => void;
   geoprocessingHost?: HTMLDivElement;
   onOpenProjectHistory: () => void;
   onToggleThemeMode: () => void;
@@ -116,6 +118,7 @@ export function TopToolbar({
   projectFiles,
   onOpenDiagnostics,
   onOpenStylePanel,
+  onOpenContents,
   geoprocessingHost,
   onOpenProjectHistory,
   onToggleThemeMode,
@@ -268,9 +271,18 @@ export function TopToolbar({
   });
   const [processingMenuOpen, setProcessingMenuOpen] = useState(false);
   const [legacyMenusVisible, setLegacyMenusVisible] = useState(false);
-  const useProfessionalRibbon = !viewer && !compact && showLabels && !mobileShell;
-  const proCommands = useProRibbonCommands(mapControllerRef, useProfessionalRibbon, onOpenStylePanel);
+  const narrowViewport = useIsMobileViewport();
+  const useProfessionalRibbon = !viewer && !compact && showLabels && !mobileShell && !narrowViewport;
+  const proCommands = useProRibbonCommands(mapControllerRef, useProfessionalRibbon, onOpenStylePanel, onOpenContents);
   const processingPaneAllowed = Boolean(geoprocessingHost) && useProfessionalRibbon && isMenuVisible(uiProfile, "processing") && deploymentCapabilities.has("processing:run");
+  if (processingPaneAllowed) {
+    proCommands.push({
+      id: "pro.geoprocessing",
+      title: t("proRibbon.geoprocessing", { defaultValue: "Geoprocessing" }),
+      group: "Analysis",
+      run: () => { openRightPanel(PRO_GEOPROCESSING_PANEL_ID); },
+    });
+  }
   const processingPaneActive = useRightPanelState().activeId === PRO_GEOPROCESSING_PANEL_ID && processingPaneAllowed;
   const dockedToolOpen = useAppStore((state) => state.ui.vectorToolOpen !== null ||
     state.ui.networkToolOpen !== null || state.ui.statisticsToolOpen !== null ||
@@ -366,7 +378,7 @@ export function TopToolbar({
       loadEditorFeaturesLayerId={loadEditorFeaturesLayerId}
       setLoadEditorFeaturesOpen={setLoadEditorFeaturesOpen}
       allowedCommands={allowedCommands}
-      paletteCommands={paletteCommands}
+      paletteCommands={{ ...paletteCommands, commands: [...paletteCommands.commands, ...proCommands] }}
       onProjectCreated={handleNewProjectCreated}
     />
   );
@@ -426,7 +438,7 @@ export function TopToolbar({
     <>
       {useProfessionalRibbon ? (
         <ProRibbon
-          commands={[...paletteCommands.commands, ...proCommands, ...(processingPaneAllowed ? [{ id: "pro.geoprocessing", title: t("proRibbon.tools", { defaultValue: "Tools" }), group: "Geoprocessing", run: () => { openRightPanel(PRO_GEOPROCESSING_PANEL_ID); } }] : [])]}
+          commands={[...paletteCommands.commands, ...proCommands]}
           title={showProjectInfo ? `${projectName.trim() || appTitle} — ${appTitle}` : appTitle}
           projectMenu={projectMenu}
           menusVisible={legacyMenusVisible}

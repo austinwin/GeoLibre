@@ -343,7 +343,7 @@ export function DesktopShell({
   useTerrainRestore(mapControllerRef, mapReadyGeneration, projectGeneration);
   useScriptControlRestore(mapControllerRef, mapReadyGeneration, projectGeneration);
   useProjectInteractionRestore(mapControllerRef, mapReadyGeneration, projectGeneration);
-  const { touchUi, mobileShell } = useTouchUi({
+  const { touchUi, mobileShell, mobileViewport } = useTouchUi({
     compact: layoutOptions.compact,
     panelsHidden: layoutOptions.panelsHidden,
   });
@@ -353,6 +353,8 @@ export function DesktopShell({
   const uiProfile = useDesktopSettingsStore((s) => s.desktopSettings.uiProfile);
   const deploymentCapabilities = useAppStore((s) => s.deploymentCapabilities);
 
+  const [contentsOpenRequest, setContentsOpenRequest] = useState(0);
+  const openContents = useCallback(() => setContentsOpenRequest((request) => request + 1), []);
   const [stylePanelOpenRequest, setStylePanelOpenRequest] = useState(0);
   const openStylePanel = useCallback(() => {
     setStylePanelOpenRequest((request) => request + 1);
@@ -494,7 +496,7 @@ export function DesktopShell({
       ref={shellRef}
       data-testid="desktop-shell"
       data-mobile-shell={mobileShell ? "true" : undefined}
-      data-pro-workspace={!mobileShell && !layoutOptions.compact && !layoutOptions.viewer && layoutOptions.toolbarLabels ? "true" : undefined}
+      data-pro-workspace={!mobileShell && !mobileViewport && !layoutOptions.compact && !layoutOptions.viewer && layoutOptions.toolbarLabels ? "true" : undefined}
       className="relative flex h-full min-w-0 flex-col overflow-hidden bg-background"
       style={shellStyle}
       onDragEnter={handleDragEnter}
@@ -516,6 +518,7 @@ export function DesktopShell({
             collaboration={collaboration}
             projectFiles={projectFiles}
             onOpenStylePanel={layoutOptions.stylePanelVisible ? openStylePanel : undefined}
+            onOpenContents={!layoutOptions.panelsHidden && layoutOptions.layerPanelVisible && !storymapPresenting ? openContents : undefined}
             onOpenDiagnostics={() => setDiagnosticsOpen(true)}
             onOpenProjectHistory={() => {
               projectHistory.clearRestoreError();
@@ -597,6 +600,7 @@ export function DesktopShell({
                   pluginWidth={pluginPanelWidth}
                   onPluginWidthChange={setPluginPanelWidth}
                   builtinVisible={layoutOptions.layerPanelVisible}
+                  builtinOpenRequest={contentsOpenRequest}
                   builtinTitle={t("proRibbon.contents", { defaultValue: "Contents" })}
                   builtinIcon={<Layers className="h-4 w-4" />}
                   // The Browser docks here on by default but must not bury Layers:
@@ -659,6 +663,7 @@ export function DesktopShell({
                     }
                     onOpenStylePanel={layoutOptions.stylePanelVisible ? openStylePanel : undefined}
                     onOpenRasterSubset={setRasterSubsetLayer}
+                    openRequest={contentsOpenRequest}
                     autoCollapse={
                       storymapPresenting ||
                       layoutOptions.panelsCollapsed ||

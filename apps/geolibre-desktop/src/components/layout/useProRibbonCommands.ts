@@ -14,7 +14,7 @@ import {
 import type { MapEngine } from "@geolibre/map";
 import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
 import { openRightPanel } from "@geolibre/plugins/right-panel-registry";
-import { FolderOpen, Locate, MousePointer, Palette, Pencil, Plus, Redo2, SquareDashed, SquareFunction, TableProperties, Type, Undo2, X } from "lucide-react";
+import { FolderOpen, Layers, Locate, MousePointer, Palette, Pencil, Plus, Redo2, SquareDashed, SquareFunction, TableProperties, Type, Undo2, X } from "lucide-react";
 import { useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
@@ -28,7 +28,7 @@ import { getAttributePropertyNames } from "../../lib/expression-inputs";
 import { isMenuItemVisible, isMenuVisible } from "../../lib/ui-profile";
 
 /** Ribbon-specific shortcuts use the same state and gates as EditMenu. */
-export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | null>, enabled: boolean, onOpenStylePanel?: () => void): Command[] {
+export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | null>, enabled: boolean, onOpenStylePanel?: () => void, onOpenContents?: () => void): Command[] {
   const { t } = useTranslation();
   const profile = useDesktopSettingsStore((s) => s.desktopSettings.uiProfile);
   const capabilities = useAppStore((s) => s.deploymentCapabilities);
@@ -54,6 +54,10 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
     { id: "pro.catalog", title: t("proRibbon.catalog", { defaultValue: "Catalog" }), group: "Windows", icon: FolderOpen, run: () => { openRightPanel(BROWSER_PANEL_ID); } },
     { id: "pro.explore", title: t("proRibbon.explore", { defaultValue: "Explore" }), group: "Navigate", icon: MousePointer, disabledReason: geometryEditing ? t("proRibbon.editing", { defaultValue: "Finish the current edit first" }) : undefined, run: () => setIdentifyLayer(IDENTIFY_ALL_LAYERS_ID) },
   ];
+  if (onOpenContents) result.push({
+    id: "pro.contents", title: t("proRibbon.contents", { defaultValue: "Contents" }),
+    group: "Windows", icon: Layers, run: onOpenContents,
+  });
   if (isMenuVisible(profile,"edit") && capabilities.has("project:edit")) {
     result.push({id:"pro.create-features",title:t("proEdit.create",{defaultValue:"Create Features"}),group:"Features",icon:Plus,run:()=>openRightPanel(PRO_CREATE_PANEL)});
     result.push({id:"pro.modify-features",title:t("proEdit.modify",{defaultValue:"Modify Features"}),group:"Features",icon:Pencil,run:()=>openRightPanel(PRO_MODIFY_PANEL)});

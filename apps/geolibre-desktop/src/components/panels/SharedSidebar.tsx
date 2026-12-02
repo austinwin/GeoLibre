@@ -1,7 +1,7 @@
 import { collapseRightPanel, getRightPanel, openRightPanel } from "@geolibre/plugins/runtime";
 import { cn } from "@geolibre/ui";
 import { PanelRight } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRightPanelState } from "../../hooks/useRightPanels";
 import { isImageSource } from "../../lib/icon-source";
@@ -25,6 +25,8 @@ interface SharedSidebarProps {
   onPluginWidthChange: (width: number) => void;
   /** Whether the built-in panel (Layers/Style) is part of this layout. */
   builtinVisible: boolean;
+  /** A shell-level request to reveal the built-in pane, if available. */
+  builtinOpenRequest?: number;
   /** Rail-entry title for the built-in panel (e.g. "Layers", "Style"). */
   builtinTitle: string;
   /** Rail-entry icon for the built-in panel. */
@@ -85,6 +87,7 @@ export function SharedSidebar({
   pluginWidth,
   onPluginWidthChange,
   builtinVisible,
+  builtinOpenRequest = 0,
   builtinTitle,
   builtinIcon,
   forceBuiltinCollapsed,
@@ -99,7 +102,16 @@ export function SharedSidebar({
   const [builtinOptedIn, setBuiltinOptedIn] = useState(initialBuiltinExpanded);
 
   const panelIds = [pluginId, ...additionalPanelIds.filter((id) => id !== pluginId)];
-  const pluginExpanded = panelIds.includes(activeId ?? "") && !collapsed;
+  const activeSharedPanelId = activeId && panelIds.includes(activeId) ? activeId : null;
+  const pluginExpanded = activeSharedPanelId !== null && !collapsed;
+  const lastBuiltinOpenRequest = useRef(builtinOpenRequest);
+  useEffect(() => {
+    if (lastBuiltinOpenRequest.current === builtinOpenRequest) return;
+    lastBuiltinOpenRequest.current = builtinOpenRequest;
+    if (!builtinVisible || forceBuiltinCollapsed) return;
+    setBuiltinOptedIn(true);
+    if (activeSharedPanelId) collapseRightPanel(activeSharedPanelId);
+  }, [activeSharedPanelId, builtinOpenRequest, builtinVisible, forceBuiltinCollapsed]);
   // The plugin displaces the built-in panel: one shared surface, one expanded
   // panel at a time. `forceBuiltinCollapsed` gates this too (it only gates, never
   // clears the opt-in, so the panel restores when the trigger lifts).
@@ -113,11 +125,13 @@ export function SharedSidebar({
     setBuiltinOptedIn(false);
     openRightPanel(id);
   };
-  const collapsePlugin = () => collapseRightPanel(pluginId);
+  const collapsePlugin = () => {
+    if (activeSharedPanelId) collapseRightPanel(activeSharedPanelId);
+  };
   const expandBuiltin = () => {
     setBuiltinOptedIn(true);
     // Collapse the plugin so it yields the surface to the built-in panel.
-    collapseRightPanel(pluginId);
+    collapsePlugin();
   };
   const collapseBuiltin = () => setBuiltinOptedIn(false);
 

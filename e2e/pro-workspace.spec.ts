@@ -12,8 +12,8 @@ test("professional desktop workspace exposes ribbon, Contents modes and table ta
   await waitForMap(page, "/?theme=light");
   const ribbon = page.getByRole("region",{name:"Workspace ribbon"});
   await expect(ribbon).toBeVisible();
-  await expect(ribbon.getByRole("button",{name:"Imagery",exact:true})).toBeVisible();
-  await expect(ribbon.getByRole("button",{name:"Help",exact:true})).toBeVisible();
+  await expect(ribbon.getByRole("tab",{name:"Imagery",exact:true})).toBeVisible();
+  await expect(ribbon.getByRole("tab",{name:"Help",exact:true})).toBeVisible();
   await dropGeoJson(page,"Water mains",fixture);
   await expect(layerRow(page,"Water mains")).toBeVisible();
   await page.getByRole("button",{name:"Snapping",exact:true}).click();
@@ -88,4 +88,34 @@ test("professional desktop workspace exposes ribbon, Contents modes and table ta
     referenceCompared=true;
   }
   await testInfo.attach("workspace-performance.json",{body:JSON.stringify({metric:"table tab click to restored filter and visible row (ms)",...stats(timings),activeState:stats(activeTimings),warmupSwitches:2,referenceCompared,viewport:[1920,1080],fixtureSha256:createHash("sha256").update(fixture).digest("hex"),environment:{platform:platform(),release:release(),arch:arch(),logicalCpus:cpus().length,browser:page.context().browser()?.version(),ci:Boolean(process.env.CI)}},null,2),contentType:"application/json"});
+});
+
+
+test("reopens Contents from View or Command Search and keeps the legacy toolbar accessible", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await waitForMap(page);
+  const ribbon = page.getByRole("region", { name: "Workspace ribbon" });
+  const contentsViews = page.getByRole("group", { name: "Contents views" });
+  await contentsViews.getByRole("button", { name: "Snapping", exact: true }).click();
+  await page.getByRole("button", { name: "Collapse Layers", exact: true }).click();
+  await expect(contentsViews).toBeHidden();
+
+  const view = ribbon.getByRole("tab", { name: "View", exact: true });
+  await view.click();
+  await expect(view).toHaveAttribute("aria-selected", "true");
+  const windows = ribbon.getByRole("group", { name: "Windows", exact: true });
+  await windows.getByRole("button", { name: "Contents", exact: true }).click();
+  await expect(contentsViews).toBeVisible();
+  await expect(contentsViews.getByRole("button", { name: "Snapping" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Collapse Layers", exact: true }).click();
+  await ribbon.getByRole("button", { name: "Find tools" }).click();
+  const palette = page.getByRole("dialog");
+  await palette.getByRole("combobox").fill("contents");
+  await palette.getByRole("option", { name: "Contents", exact: true }).click();
+  await expect(contentsViews).toBeVisible();
+
+  await page.setViewportSize({ width: 700, height: 760 });
+  await expect(ribbon).toBeHidden();
+  await expect(page.locator("header").first().getByRole("button", { name: "View", exact: true })).toBeVisible();
 });

@@ -5335,7 +5335,7 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
   color: #24465d;
   border-top: 2px solid #79a6c9;
 }
-:root:not(.dark) [data-pro-workspace="true"] .pro-ribbon-tabs button[data-contextual="true"][aria-pressed="true"] {
+:root:not(.dark) [data-pro-workspace="true"] .pro-ribbon-tabs button[data-contextual="true"][aria-selected="true"] {
   background-color: white;
   border-bottom-color: #0076bd;
 }

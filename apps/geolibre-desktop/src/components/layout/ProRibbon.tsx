@@ -1,8 +1,8 @@
-import { ChevronDown, ChevronUp, Menu, Search, Wrench } from "lucide-react";
+import { ChevronDown, ChevronUp, Menu, Search } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Command } from "../../lib/commands";
+import { formatShortcut, isMacPlatform, type Command } from "../../lib/commands";
 import { ProLabelingControls } from "./ProLabelingControls";
 import { ProGisIcon } from "./ProGisIcon";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@geolibre/ui";
@@ -16,7 +16,7 @@ const primaryCommands = new Set([
   "pro.select-attributes", "pro.geoprocessing", "pro.symbology",
   "pro.attribute-table", "pro.label-toggle", "project.print-layout",
   "plugin.maplibre-gl-geo-editor", "project.share", "pro.catalog",
-  "control.measure", "project.new", "project.save", "pro.create-features", "pro.modify-features", "pro.attributes",
+  "control.measure", "project.new", "project.save", "pro.contents", "pro.create-features", "pro.modify-features", "pro.attributes",
 ]);
 const tabs: readonly RibbonTab[] = [
   {
@@ -55,8 +55,8 @@ const tabs: readonly RibbonTab[] = [
     label: "View",
     groups: [
       { label: "Map navigation", ids: ["view.reset-north", "view.reset-pitch", "view.set-view", "view.previous", "view.next"] },
-      { label: "Windows", ids: ["pro.catalog", "pro.geoprocessing", "pro.attribute-table", "project.print-layout", "settings.style-manager", "control.legend", "control.minimap"] },
-      { label: "Display", ids: ["control.view-state", "view.theme"] },
+      { label: "Windows", ids: ["pro.contents", "pro.catalog", "pro.geoprocessing", "pro.attribute-table", "settings.style-manager"] },
+      { label: "Display", ids: ["project.print-layout", "control.legend", "control.minimap", "control.view-state", "view.theme"] },
     ],
   },
   {
@@ -118,7 +118,8 @@ interface ProRibbonProps {
  */
 export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMenus, projectMenu }: ProRibbonProps) {
   const { t } = useTranslation();
-  const [active, setActive] = useState("Map");
+  const ribbonId = useId();
+  const [active, setActive] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const commandById = new Map(commands.map((command) => [command.id, command]));
   const tabOrder = ["Project", "Map", "Insert", "Analysis", "View", "Edit", "Imagery", "Share", "Help", "Feature Layer", "Labeling", "Data"];
@@ -128,37 +129,47 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
     (!tab.contextual || (tab.label === "Feature Layer" ? commandById.has("pro.symbology") : tab.label === "Labeling" ? commandById.has("pro.label-toggle") : commandById.has("pro.attribute-table"))) &&
     tab.groups.some((group) => group.ids.some((id) => commandById.has(id))),
   );
-  const selected = visibleTabs.find((tab) => tab.label === active) ?? visibleTabs[0];
+  const activeTab = visibleTabs.find((tab) => tab.label === active);
+  // A contextual tab belongs to the current selection; do not reactivate it
+  // unexpectedly when a later layer exposes the same contextual commands.
+  if (active !== null && !activeTab) setActive(null);
+  const selected = activeTab ?? visibleTabs.find((tab) => tab.label === "Map") ?? visibleTabs[0];
+  const tabId = (label: string) => `${ribbonId}-${label.replaceAll(" ", "-")}`;
+  const groupPanelId = `${ribbonId}-commands`;
   const CollapseIcon = collapsed ? ChevronDown : ChevronUp;
 
   return (
-    <section className="pro-ribbon hidden shrink-0 border-b bg-card md:block" aria-label={t("proRibbon.label", { defaultValue: "Workspace ribbon" })}>
-      <div className="pro-quick-access flex h-8 min-w-0 items-center gap-1 border-b bg-muted/40 px-2">
-        {["project.new", "project.open-file", "project.save", "pro.undo", "pro.redo"].map((id) => {
-          const command = commandById.get(id);
-          if (!command) return null;
-          const Icon = command.icon ?? Wrench;
-          return (
-            <button key={id} type="button" title={command.disabledReason ?? command.title} aria-label={command.title} disabled={Boolean(command.disabledReason)} onClick={command.run} className="flex h-6 w-7 shrink-0 items-center justify-center rounded-sm hover:bg-accent focus-visible:outline focus-visible:outline-primary disabled:opacity-40">
-              <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
-            </button>
-          );
-        })}
-        <div className="min-w-0 flex-1 truncate px-3 text-start text-xs">{title}</div>
-        <button type="button" className="pro-command-search flex h-6 w-[210px] shrink-0 items-center gap-1.5 border bg-background px-2 text-start text-xs text-muted-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary" onClick={onSearch} aria-label={t("proRibbon.search", { defaultValue: "Find tools" })}>
-          <span className="flex-1 truncate">{t("proRibbon.commandSearch", { defaultValue: "Command Search" })}</span><kbd className="text-[10px]">Ctrl+K</kbd><Search className="h-3.5 w-3.5" aria-hidden="true" />
+    <section className="pro-ribbon hidden shrink-0 border-b bg-card md:block" aria-label={t("proRibbon.workspace", { defaultValue: "Workspace ribbon" })}>
+      <div className="pro-quick-access grid h-8 min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-muted/40 px-2">
+        <div className="flex min-w-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t("proRibbon.quickAccess", { defaultValue: "Quick Access" })}>
+            {["project.new", "project.open-file", "project.save", "pro.undo", "pro.redo"].map((id) => {
+              const command = commandById.get(id);
+              if (!command) return null;
+              return (
+                <button key={id} type="button" title={command.disabledReason ?? command.title} aria-label={command.title} disabled={Boolean(command.disabledReason)} onClick={command.run} className="flex h-6 w-7 shrink-0 items-center justify-center rounded-sm hover:bg-accent focus-visible:outline focus-visible:outline-primary disabled:opacity-40">
+                  <ProGisIcon command={command} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="min-w-0 truncate px-2 text-start text-xs">{title}</div>
+        </div>
+        <button type="button" className="pro-command-search flex h-6 w-[clamp(9rem,20vw,19rem)] items-center gap-1.5 border bg-background px-2 text-start text-xs text-muted-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary" onClick={onSearch} aria-label={t("proRibbon.search", { defaultValue: "Find tools" })}>
+          <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="flex-1 truncate">{t("proRibbon.commandSearch", { defaultValue: "Command Search" })}</span>
+          <kbd className="text-[10px]">{formatShortcut({ key: "k", mod: true }, isMacPlatform())}</kbd>
         </button>
-        <div className="flex-1" />
-        <button type="button" className="flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 text-xs hover:bg-accent focus-visible:outline focus-visible:outline-primary" aria-expanded={menusVisible} onClick={onToggleMenus}>
+        <button type="button" className="flex items-center gap-1 justify-self-end rounded-sm px-2 py-1 text-xs hover:bg-accent focus-visible:outline focus-visible:outline-primary" aria-expanded={menusVisible} onClick={onToggleMenus}>
           <Menu className="h-3.5 w-3.5" aria-hidden="true" />
           {t("proRibbon.menus", { defaultValue: "All menus" })}
         </button>
       </div>
       <div className="pro-ribbon-tabs flex min-w-0 items-center border-b bg-muted/30">
         {projectMenu && <div className="pro-project-tab shrink-0">{projectMenu}</div>}
-        <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="group" aria-label={t("proRibbon.tabs", { defaultValue: "Ribbon tabs" })} onKeyDown={(event) => {
+        <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="tablist" aria-label={t("proRibbon.tabs", { defaultValue: "Ribbon tabs" })} onKeyDown={(event) => {
           if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
           const index = buttons.findIndex((button) => button === event.target);
           if (index < 0 || buttons.length === 0) return;
           const rtl = getComputedStyle(event.currentTarget).direction === "rtl" || event.currentTarget.closest("[dir]")?.getAttribute("dir") === "rtl";
@@ -172,14 +183,18 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
           }
           event.preventDefault();
           buttons[next].focus();
-          buttons[next].click();
+          setActive(visibleTabs[next].label);
         }}>
           {visibleTabs.map((tab) => (
             <button
               key={tab.label}
               type="button"
               data-contextual={tab.contextual || undefined}
-              aria-pressed={selected?.label === tab.label}
+              role="tab"
+              id={tabId(tab.label)}
+              aria-selected={selected?.label === tab.label}
+              aria-controls={selected?.label === tab.label ? groupPanelId : undefined}
+              tabIndex={selected?.label === tab.label ? 0 : -1}
               onClick={() => {
                 setActive(tab.label);
                 setCollapsed(false);
@@ -195,14 +210,16 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
           type="button"
           className="shrink-0 px-2 py-1.5 text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           aria-expanded={!collapsed}
+          aria-controls={selected ? groupPanelId : undefined}
           aria-label={collapsed ? t("proRibbon.expand", { defaultValue: "Expand ribbon" }) : t("proRibbon.collapse", { defaultValue: "Collapse ribbon" })}
           onClick={() => setCollapsed((value) => !value)}
         >
           <CollapseIcon className="h-4 w-4" />
         </button>
       </div>
-      {!collapsed && selected ? (
-        <div className="pro-ribbon-groups flex min-w-0 items-stretch overflow-x-auto px-1 py-1">
+      {selected && (
+        <div id={groupPanelId} role="tabpanel" aria-labelledby={tabId(selected.label)} hidden={collapsed}>
+          {!collapsed && <div className="pro-ribbon-groups flex min-w-0 items-stretch overflow-x-auto px-1 py-1">
           {selected.groups.map((group) => {
             const items = group.ids.flatMap((id) => {
               const command = commandById.get(id);
@@ -220,7 +237,14 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                     const large = big.length ? big : items.length <= 3 ? items : [];
                     const compact = big.length ? small : items.length <= 3 ? [] : items;
                     const renderCommand = (command: Command, large: boolean) => {
-                      const alternatives = large && command.id === "add.vector" ? ["add.raster","add.geoparquet","add.flatgeobuf","add.pmtiles","add.stac"].flatMap(id => commandById.has(id) ? [commandById.get(id)!] : []) : [];
+                      const alternatives = large && command.id === "add.vector"
+                        ? ["add.raster", "add.geoparquet", "add.flatgeobuf", "add.pmtiles", "add.stac"]
+                          .filter((id) => !group.ids.includes(id))
+                          .flatMap((id) => {
+                            const entry = commandById.get(id);
+                            return entry ? [entry] : [];
+                          })
+                        : [];
                       const action = (
                         <button key={command.id} type="button" disabled={Boolean(command.disabledReason)}
                           data-ribbon-size={large ? "large" : "small"}
@@ -243,8 +267,9 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
             );
           })}
           {selected.label === "Labeling" && <ProLabelingControls />}
+          </div>}
         </div>
-      ) : null}
+      )}
     </section>
   );
 }

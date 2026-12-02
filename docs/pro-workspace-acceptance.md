@@ -9,3 +9,8 @@ Command: `npx playwright test e2e/pro-workspace.spec.ts --project=core --reporte
 Use `ARCGIS_PRO_REFERENCE_PNG=/path/to/reference.png` when a real reference screenshot is available. Review the generated HTML report, attachments, and test result; a missing reference is not a passing visual-parity result.
 
 Acceptance requires human review of the screenshot pair, tests passing, and benchmark evidence on a documented machine. The benchmark records both click-to-active-state and click-to-restored-filter/visible-row latency, checking distinct filters on each table. It does not measure map redraw, map/layout document switching, or GPU presentation latency. The screenshot is taken after resetting the table filters. It is not a universal threshold. Point obstacles use native MapLibre collision symbols; line and polygon obstacle optimization remains separate work. Map documents currently share layer membership.
+
+
+## Desktop ribbon and panes
+
+The core suite also checks that **View → Windows → Contents** and **Command Search → Contents** reopen the pane without resetting its display mode, and that a narrow desktop window keeps the compact toolbar accessible. The ribbon uses one keyboard tab stop, arrow/Home/End movement, and automatic fallback to Map if the selected contextual tab disappears. The desktop title strip groups Quick Access actions and centers Command Search. Reference workflow: [Introducing ArcGIS Pro](https://pro.arcgis.com/en/pro-app/3.6/get-started/introducing-arcgis-pro.htm).
