@@ -60,6 +60,7 @@ export interface ToolbarDialogsHostProps {
   allowedCommands: ComponentProps<typeof KeyboardShortcutsDialog>["commands"];
   paletteCommands: ReturnType<typeof usePaletteCommands>;
   onProjectCreated: () => void;
+  suppressPrintLayout?: boolean;
 }
 
 /**
@@ -85,6 +86,7 @@ export function ToolbarDialogsHost({
   allowedCommands,
   paletteCommands,
   onProjectCreated,
+  suppressPrintLayout = false,
 }: ToolbarDialogsHostProps) {
   const paletteSearch = usePaletteSearch(mapControllerRef);
   return (
@@ -116,12 +118,12 @@ export function ToolbarDialogsHost({
       {/* Remount on every project load so the composer starts from the opened
           project's saved layout instead of keeping the previous project's
           settings and captured map (GeoLibre discussion #1992). */}
-      <PrintLayoutDialog
+      {!suppressPrintLayout && <PrintLayoutDialog
         key={`print-layout-${projectGeneration}`}
         open={dialogs.printLayoutOpen}
         onOpenChange={dialogs.setPrintLayoutOpen}
         mapControllerRef={mapControllerRef}
-      />
+      />}
       {/* Field Collection and GPS Tracking add features and layers to the
           project, so they follow the Controls menu entries that open them out
           of the read-only viewer preset. Record Tour and Record Video below

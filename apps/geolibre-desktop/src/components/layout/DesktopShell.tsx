@@ -86,6 +86,9 @@ import { KnowledgeCardConsentDialog } from "./KnowledgeCardConsentDialog";
 import { CvdPreview } from "./CvdPreview";
 import { MapGrid } from "./MapGrid";
 import { MapViewTabs } from "./MapViewTabs";
+import { PrintLayoutDialog } from "./PrintLayoutDialog";
+import { PrintLayoutWorkspaceTabs } from "./PrintLayoutWorkspaceTabs";
+import { usePrintLayoutWorkspace } from "./usePrintLayoutWorkspace";
 import { PrimaryMapboxCanvas } from "./PrimaryMapboxCanvas";
 import { PrimaryArcgisCanvas } from "./PrimaryArcgisCanvas";
 import { PrimaryCesiumCanvas } from "./PrimaryCesiumCanvas";
@@ -353,6 +356,12 @@ export function DesktopShell({
   const uiProfile = useDesktopSettingsStore((s) => s.desktopSettings.uiProfile);
   const deploymentCapabilities = useAppStore((s) => s.deploymentCapabilities);
 
+  const layoutCollaborationActive = useAppStore((state) => state.collaboration.isActive || state.collaboration.connecting);
+  const layoutWorkspaceEnabled = !mobileViewport && !touchUi && !mobileShell && !layoutOptions.viewer &&
+    !layoutOptions.compact && !layoutOptions.panelsHidden && !storymapPresenting &&
+    layoutOptions.toolbarLabels && !geometryEditLayerId &&
+    !layoutCollaborationActive && deploymentCapabilities.has("project:edit");
+  const layoutWorkspace = usePrintLayoutWorkspace(projectGeneration, layoutWorkspaceEnabled);
   const [contentsOpenRequest, setContentsOpenRequest] = useState(0);
   const openContents = useCallback(() => setContentsOpenRequest((request) => request + 1), []);
   const [stylePanelOpenRequest, setStylePanelOpenRequest] = useState(0);
@@ -511,6 +520,7 @@ export function DesktopShell({
             diagnosticsErrorCount={diagnostics.errorCount}
             mapControllerRef={mapControllerRef}
             mapReadyGeneration={mapReadyGeneration}
+            layoutWorkspaceActive={layoutWorkspace.active}
             geoprocessingHost={!layoutOptions.panelsHidden && layoutOptions.stylePanelVisible ? geoprocessingContentEl : undefined}
             showLabels={layoutOptions.toolbarLabels}
             showProjectInfo={layoutOptions.showProjectInfo}
@@ -549,6 +559,9 @@ export function DesktopShell({
           browser={{
             onOpenRecentProject: projectFiles.handleOpenRecent,
             onAddFilePath: addFilePath,
+            onOpenLayout: layoutWorkspaceEnabled ? layoutWorkspace.open : undefined,
+            onShowMapWorkspace: layoutWorkspace.showMap,
+            workspaceBusy: layoutWorkspace.busy,
           }}
           comments={{
             collaboration,
@@ -696,7 +709,13 @@ export function DesktopShell({
             layoutOptions.compact ? "min-h-0" : "md:min-h-0"
           }`}
         >
-          {!layoutOptions.viewer && !layoutOptions.compact && !layoutOptions.panelsHidden && !storymapPresenting && <MapViewTabs key={projectGeneration} />}
+          {!layoutOptions.viewer && !layoutOptions.compact && !layoutOptions.panelsHidden && !storymapPresenting && (
+            <div className="hidden min-w-0 shrink-0 items-stretch border-b bg-muted/30 md:flex">
+              <MapViewTabs key={projectGeneration} mapActive={!layoutWorkspace.active}
+                workspaceBusy={layoutWorkspace.busy} onShowMap={layoutWorkspace.showMap} />
+              {layoutWorkspaceEnabled && <PrintLayoutWorkspaceTabs workspace={layoutWorkspace} />}
+            </div>
+          )}
           <main
             ref={mapAreaRef}
             // `isolate` creates a stacking context so map-panel z-indexes (up to 10000) stay below body-portaled dialogs. See #451.
@@ -710,6 +729,7 @@ export function DesktopShell({
               chrome-free visual layout. Placed inside the main landmark so it
               is not flagged as content outside a landmark. */}
             <h1 className="sr-only">{t("shell.workspaceTitle")}</h1>
+            <div className="absolute inset-0" inert={layoutWorkspace.visible || undefined}>
             <SectionErrorBoundary
               label="Map"
               displayName={t("shell.section.map")}
@@ -948,6 +968,17 @@ export function DesktopShell({
               />
             )}
             {touchUi ? <MobileMapOverlays mapControllerRef={mapControllerRef} /> : null}
+            </div>
+            {layoutWorkspace.active && (
+              <SectionErrorBoundary label="Layout workspace" displayName={t("proLayout.workspace", { defaultValue: "Layout workspace" })}>
+                <PrintLayoutDialog key={`${projectGeneration}-${layoutWorkspace.revision}`} workspace
+                  open={layoutWorkspace.visible}
+                  onOpenChange={layoutWorkspace.setEditorVisible}
+                  mapControllerRef={mapControllerRef}
+                  onWorkspaceBusyChange={layoutWorkspace.setBusy}
+                  onWorkspaceLayoutChanged={layoutWorkspace.onEditorLayoutChanged} />
+              </SectionErrorBoundary>
+            )}
           </main>
           {mobileShell && layoutOptions.statusBarVisible ? (
             <MobileStatusPill
@@ -956,7 +987,7 @@ export function DesktopShell({
               onOpenDiagnostics={() => setDiagnosticsOpen(true)}
             />
           ) : null}
-          {!mobileShell && layoutOptions.bottomPanelsUnderMap ? bottomPanels : null}
+          {!mobileShell && layoutOptions.bottomPanelsUnderMap ? <div className={layoutWorkspace.visible ? "hidden" : "contents"}>{bottomPanels}</div> : null}
         </div>
         {/* Same as the left dock: a map-only / hidden-panels embed skips the
             entire right side-dock (Style, plugin panels, and their shared rail).
@@ -1095,7 +1126,7 @@ export function DesktopShell({
           />
         ) : null}
       </div>
-      {!mobileShell && !layoutOptions.bottomPanelsUnderMap ? bottomPanels : null}
+      {!mobileShell && !layoutOptions.bottomPanelsUnderMap ? <div className={layoutWorkspace.visible ? "hidden" : "contents"}>{bottomPanels}</div> : null}
       {mobileShell ? (
         <MobileBottomNav
           activeTab={mobile.activeMobileTab}

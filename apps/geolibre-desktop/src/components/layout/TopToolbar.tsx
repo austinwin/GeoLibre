@@ -87,6 +87,7 @@ interface TopToolbarProps {
   onOpenDiagnostics: () => void;
   onOpenStylePanel?: () => void;
   onOpenContents?: () => void;
+  layoutWorkspaceActive?: boolean;
   geoprocessingHost?: HTMLDivElement;
   onOpenProjectHistory: () => void;
   onToggleThemeMode: () => void;
@@ -119,6 +120,7 @@ export function TopToolbar({
   onOpenDiagnostics,
   onOpenStylePanel,
   onOpenContents,
+  layoutWorkspaceActive = false,
   geoprocessingHost,
   onOpenProjectHistory,
   onToggleThemeMode,
@@ -217,7 +219,10 @@ export function TopToolbar({
   );
   const addData = useAddDataDialogState(viewer);
   const { openAddDataKind } = addData;
-  const dialogs = useToolbarDialogs();
+  const toolbarDialogs = useToolbarDialogs();
+  const dialogs = layoutWorkspaceActive
+    ? { ...toolbarDialogs, setPrintLayoutOpen: () => {} }
+    : toolbarDialogs;
   // Whether this deployment has a usable share host. Read once per render (the
   // deployment env does not change while the app is running) and passed down so
   // the menu, the command palette, and the dialogs agree.
@@ -380,6 +385,7 @@ export function TopToolbar({
       allowedCommands={allowedCommands}
       paletteCommands={{ ...paletteCommands, commands: [...paletteCommands.commands, ...proCommands] }}
       onProjectCreated={handleNewProjectCreated}
+      suppressPrintLayout={layoutWorkspaceActive}
     />
   );
 

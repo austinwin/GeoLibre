@@ -18,3 +18,7 @@ The core suite also checks that **View → Windows → Contents** and **Command 
 ## Named map tabs and Catalog
 
 Named map tabs are separate from project documents: close an active or inactive tab without deleting its map, and reopen it in **Catalog → Maps**. Closed maps are searchable and retain their own camera and display settings. Deleting an inactive map is a separate confirmed Catalog action. The project saves the open tab order; old projects open all saved maps. GeoLibre keeps the last map tab open, and its named maps still share layer membership. This does not yet implement ArcGIS Pro-style layout view tabs or independent map layer membership.
+
+## Print layout workspace
+
+On the professional desktop, use **Open print layout workspace** beside the map tabs or select a saved layout in **Catalog → Layouts**. Layout tabs reopen saved documents without changing the open map tab; closing a tab does not delete its layout. The layout editor uses the live map for capture and temporarily shows the map while drawing an extent. Its existing modal action and exports remain available from the map workspace. Open layout tabs are session state; the named layouts and their configuration still save with the project. Layouts are not yet bound to independent map documents and do not replace the main Contents pane with a full layout-element tree.

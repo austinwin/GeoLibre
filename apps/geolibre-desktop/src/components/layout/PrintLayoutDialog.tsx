@@ -62,6 +62,9 @@ interface PrintLayoutDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mapControllerRef: React.RefObject<MapEngine | null>;
+  workspace?: boolean;
+  onWorkspaceBusyChange?: (busy: boolean) => void;
+  onWorkspaceLayoutChanged?: (id: string | null) => void;
 }
 
 /**
@@ -78,6 +81,9 @@ export function PrintLayoutDialog({
   open,
   onOpenChange,
   mapControllerRef,
+  workspace = false,
+  onWorkspaceBusyChange,
+  onWorkspaceLayoutChanged,
 }: PrintLayoutDialogProps) {
   const { t } = useTranslation();
   // Layers are only read while the dialog is open; it stays mounted closed (to
@@ -300,6 +306,10 @@ export function PrintLayoutDialog({
 
   const { dialogSize, controlsWidth } = state;
   const layoutLocked = atlasBusy || exporting || state.drawingExtent;
+  useEffect(() => {
+    onWorkspaceBusyChange?.(layoutLocked);
+    return () => onWorkspaceBusyChange?.(false);
+  }, [layoutLocked, onWorkspaceBusyChange]);
   const saveCurrent = (): NamedPrintLayouts => ({
     ...namedLayouts,
     documents: namedLayouts.documents.map((doc) => doc.id === namedLayouts.activeId ? { ...doc, layout } : doc),
@@ -308,6 +318,7 @@ export function PrintLayoutDialog({
     const cleaned = scrubPrintLayoutForLayers(next, new Set(useAppStore.getState().layers.map((layer) => layer.id)));
     const documents = collection.documents.map((doc) => doc.id === collection.activeId ? { ...doc, layout: cleaned } : doc);
     setNamedPrintLayouts({ ...collection, documents }, cleaned);
+    onWorkspaceLayoutChanged?.(collection.activeId);
     dispatch({ type: "replaceLayout", layout: cleaned });
     setLayoutName("");
     void recapture(cleaned.captureMode === "extent" ? cleaned.extentBbox : null);
@@ -336,52 +347,13 @@ export function PrintLayoutDialog({
     switchLayout({ documents, activeId: next?.id ?? null }, next?.layout ?? createDefaultPrintLayout());
   };
   const editorProps = { layout, dispatch };
-  return (
-    <Dialog open={open} onOpenChange={actions.handleDialogOpenChange}>
-      <DialogContent
-        ref={dialogRef}
-        className="max-w-5xl"
-        style={
-          dialogSize
-            ? {
-                width: dialogSize.width,
-                height: dialogSize.height,
-                maxWidth: "none",
-              }
-            : undefined
-        }
-        bodyClassName={
-          dialogSize ? "flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-4 sm:p-6" : undefined
-        }
-        resizeHandle={
-          <div
-            role="separator"
-            aria-label={t("printLayout.resizeDialog")}
-            onPointerDown={startDialogResize}
-            // eslint-disable-next-line local/no-physical-tailwind -- the resize grip's drag math and cursor are physical (bottom-right).
-            className="absolute bottom-0 right-0 z-10 hidden h-5 w-5 cursor-nwse-resize touch-none select-none text-muted-foreground hover:text-foreground md:block"
-            title={t("printLayout.resizeDialog")}
-          >
-            <svg viewBox="0 0 16 16" className="h-full w-full" aria-hidden="true">
-              <path
-                d="M11 15L15 11M6 15L15 6"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </div>
-        }
-      >
-        <DialogHeader>
-          <DialogTitle>{t("printLayout.title")}</DialogTitle>
-          <DialogDescription>{t("printLayout.description")}</DialogDescription>
-        </DialogHeader>
-        {namedLayouts.documents.length > 0 && <div className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30" role="group" aria-label={t("proLayout.tabs",{defaultValue:"Layout tabs"})}>{namedLayouts.documents.map(doc=><button key={doc.id} type="button" disabled={layoutLocked||!canEditLayouts} aria-pressed={doc.id===namedLayouts.activeId} className="h-8 shrink-0 border-b-2 border-transparent px-3 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-card" onClick={()=>chooseLayout(doc.id)}>{doc.name}</button>)}</div>}
+  const editors = (
+    <>
+        {!workspace && namedLayouts.documents.length > 0 && <div className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30" role="group" aria-label={t("proLayout.tabs",{defaultValue:"Layout tabs"})}>{namedLayouts.documents.map(doc=><button key={doc.id} type="button" disabled={layoutLocked||!canEditLayouts} aria-pressed={doc.id===namedLayouts.activeId} className="h-8 shrink-0 border-b-2 border-transparent px-3 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-card" onClick={()=>chooseLayout(doc.id)}>{doc.name}</button>)}</div>}
 
         <div
           className={`grid min-h-0 grid-cols-1 gap-6 md:gap-2 md:[grid-template-columns:var(--pl-cols)] ${
-            dialogSize ? "flex-1" : ""
+            workspace || dialogSize ? "flex-1" : ""
           }`}
           style={
             {
@@ -392,7 +364,7 @@ export function PrintLayoutDialog({
           {/* Controls */}
           <div
             className={`min-w-0 space-y-4 overflow-y-auto pe-1 ${
-              dialogSize ? "h-full" : "max-h-[60vh]"
+              workspace || dialogSize ? "h-full" : "max-h-[60vh]"
             }`}
           >
             {canEditLayouts && <section className="space-y-2 rounded-sm border p-2 text-xs" aria-label={t("proLayout.documents", { defaultValue: "Layout documents" })}>
@@ -526,7 +498,7 @@ export function PrintLayoutDialog({
           <PreviewPane
             atlas={atlas}
             atlasBusy={atlasBusy}
-            sized={dialogSize !== null}
+            sized={workspace || dialogSize !== null}
             error={state.error}
             previewRef={previewRef}
             previewBoxRef={previewBoxRef}
@@ -552,6 +524,59 @@ export function PrintLayoutDialog({
           atlas={atlas}
           actions={actions}
         />
+    </>
+  );
+  if (workspace) {
+    return open ? (
+      <section className="absolute inset-0 z-[11000] flex min-h-0 flex-col gap-3 overflow-hidden bg-background p-3"
+        aria-label={t("proLayout.workspace", { defaultValue: "Layout workspace" })}>
+        <h2 className="shrink-0 text-sm font-semibold">{activeLayout?.name ?? t("printLayout.title")}</h2>
+        {editors}
+      </section>
+    ) : null;
+  }
+  return (
+    <Dialog open={open} onOpenChange={actions.handleDialogOpenChange}>
+      <DialogContent
+        ref={dialogRef}
+        className="max-w-5xl"
+        style={
+          dialogSize
+            ? {
+                width: dialogSize.width,
+                height: dialogSize.height,
+                maxWidth: "none",
+              }
+            : undefined
+        }
+        bodyClassName={
+          dialogSize ? "flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-4 sm:p-6" : undefined
+        }
+        resizeHandle={
+          <div
+            role="separator"
+            aria-label={t("printLayout.resizeDialog")}
+            onPointerDown={startDialogResize}
+            // eslint-disable-next-line local/no-physical-tailwind -- the resize grip's drag math and cursor are physical (bottom-right).
+            className="absolute bottom-0 right-0 z-10 hidden h-5 w-5 cursor-nwse-resize touch-none select-none text-muted-foreground hover:text-foreground md:block"
+            title={t("printLayout.resizeDialog")}
+          >
+            <svg viewBox="0 0 16 16" className="h-full w-full" aria-hidden="true">
+              <path
+                d="M11 15L15 11M6 15L15 6"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+        }
+      >
+        <DialogHeader>
+          <DialogTitle>{t("printLayout.title")}</DialogTitle>
+          <DialogDescription>{t("printLayout.description")}</DialogDescription>
+        </DialogHeader>
+        {editors}
       </DialogContent>
     </Dialog>
   );

@@ -1,5 +1,5 @@
 import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
-import { openNamedMapIds, readNamedMapViews } from "@geolibre/core";
+import { openNamedMapIds, readNamedMapViews, readNamedPrintLayouts } from "@geolibre/core";
 import {
   createLayerLibraryEntryId,
   parseLayerLibrary,
@@ -12,7 +12,7 @@ import {
 import type { MapEngine } from "@geolibre/map";
 import { fetchArcGISMapServiceSublayers } from "@geolibre/plugins/arcgis-layer";
 import { Input, ScrollArea } from "@geolibre/ui";
-import { ChevronDown, Map as MapIcon, Search, Trash2 } from "lucide-react";
+import { ChevronDown, LayoutTemplate, Map as MapIcon, Search, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchMssqlBrowserTables, forgetMssqlBrowserConnection } from "../../lib/mssql-browser";
@@ -74,6 +74,9 @@ interface BrowserPanelProps {
    * section renders there).
    */
   onAddFilePath?: (path: string) => Promise<string | null>;
+  onOpenLayout?: (id: string) => void;
+  onShowMapWorkspace?: () => void;
+  workspaceBusy?: boolean;
 }
 
 /** The section nodes are expanded by default so their contents are visible. */
@@ -124,6 +127,9 @@ export function BrowserPanel({
   mapControllerRef,
   onOpenRecentProject,
   onAddFilePath,
+  onOpenLayout,
+  onShowMapWorkspace,
+  workspaceBusy = false,
 }: BrowserPanelProps) {
   const { t } = useTranslation();
   const addLayer = useAppStore((s) => s.addLayer);
@@ -152,6 +158,7 @@ export function BrowserPanel({
 
   const [query, setQuery] = useState("");
   const [mapsExpanded, setMapsExpanded] = useState(true);
+  const [layoutsExpanded, setLayoutsExpanded] = useState(true);
   const [catalogScope, setCatalogScope] = useState<"project" | "services" | "favorites">("project");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(DEFAULT_EXPANDED));
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -911,6 +918,9 @@ export function BrowserPanel({
   const catalogMaps = catalogScope === "project"
     ? namedMapViews.documents.filter((doc) => doc.name.toLocaleLowerCase().includes(queryText))
     : [];
+  const catalogLayouts = catalogScope === "project" && onOpenLayout
+    ? readNamedPrintLayouts(namedMapMetadata).documents.filter((doc) => doc.name.toLocaleLowerCase().includes(queryText))
+    : [];
   const hasContent = filtered.some(
     (section) =>
       section.children?.length ||
@@ -972,8 +982,8 @@ export function BrowserPanel({
                       type="button"
                       aria-pressed={active}
                       aria-label={doc.name}
-                      disabled={!canSwitchMap || geometryEditing}
-                      onClick={() => activateNamedMapView(doc.id)}
+                      disabled={!canSwitchMap || geometryEditing || workspaceBusy}
+                      onClick={() => { onShowMapWorkspace?.(); activateNamedMapView(doc.id); }}
                       title={open ? doc.name : t("proCatalog.openMap", { defaultValue: "Open {{name}}", name: doc.name })}
                       className="flex min-w-0 flex-1 items-center gap-1 border border-transparent px-1 py-1 text-start hover:bg-accent aria-pressed:border-primary/40 aria-pressed:bg-accent"
                     >
@@ -981,7 +991,7 @@ export function BrowserPanel({
                       <span className="min-w-0 flex-1 truncate">{doc.name}</span>
                       {!open && <span className="shrink-0 text-muted-foreground">{t("proCatalog.closedMap", { defaultValue: "Closed" })}</span>}
                     </button>
-                    {!active && canSwitchMap && !geometryEditing && (
+                    {!active && canSwitchMap && !geometryEditing && !workspaceBusy && (
                       <button
                         type="button"
                         className="shrink-0 p-1 text-muted-foreground hover:bg-accent hover:text-destructive"
@@ -1000,6 +1010,27 @@ export function BrowserPanel({
                 );
               })}
             </div>}
+          </section>
+        )}
+        {catalogLayouts.length > 0 && (
+          <section className="border-b px-2 py-1 text-xs">
+            <button type="button" className="flex w-full items-center gap-1 py-1 text-start font-medium"
+              disabled={Boolean(queryText)} aria-expanded={Boolean(queryText) || layoutsExpanded}
+              onClick={() => setLayoutsExpanded((expanded) => !expanded)}>
+              <ChevronDown className={`h-3 w-3 ${queryText || layoutsExpanded ? "" : "-rotate-90 rtl:rotate-90"}`} aria-hidden="true" />
+              {t("proCatalog.layouts", { defaultValue: "Layouts" })}
+            </button>
+            {(queryText || layoutsExpanded) && (
+              <div role="group" aria-label={t("proCatalog.projectLayouts", { defaultValue: "Project layouts" })} className="space-y-0.5 pb-2 ps-3">
+                {catalogLayouts.map((doc) => (
+                  <button key={doc.id} type="button" className="flex w-full min-w-0 items-center gap-1 px-1 py-1 text-start hover:bg-accent"
+                    disabled={workspaceBusy} onClick={() => onOpenLayout?.(doc.id)}>
+                    <LayoutTemplate className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="truncate">{doc.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         )}
         {catalogScope === "project" && showMapViews && !query.trim() && (
@@ -1057,7 +1088,7 @@ export function BrowserPanel({
               />
             ))}
           </ul>
-        ) : catalogMaps.length === 0 ? (
+        ) : catalogMaps.length === 0 && catalogLayouts.length === 0 ? (
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {query.trim() ? t("browser.noMatches") : t("browser.empty")}
           </p>

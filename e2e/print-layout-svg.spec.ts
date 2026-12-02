@@ -20,6 +20,14 @@ for (const theme of ["light", "dark"]) {
       // Exercise the real browser download fallback, avoiding a native picker.
       Reflect.deleteProperty(window, "showSaveFilePicker");
     });
+    // This test verifies composition and export, not external tile uptime.
+    // A local style still exercises the real WebGL capture and GeoJSON layer.
+    await page.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+      route.fulfill({
+        json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e8edf2" } }] },
+        headers: { "access-control-allow-origin": "*" },
+      }),
+    );
     await waitForMap(page, `/?theme=${theme}`);
     await dropGeoJson(page, "smoke", readFixture("smoke.geojson"));
     await expect(layerRow(page, "smoke")).toBeVisible();

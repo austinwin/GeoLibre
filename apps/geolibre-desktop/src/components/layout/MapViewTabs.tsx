@@ -7,7 +7,7 @@ import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/p
 /** Professional workspace tabs operate the primary map, so all existing
  * editing, table, and ribbon commands still address the visible workspace.
  */
-export function MapViewTabs() {
+export function MapViewTabs({ mapActive = true, workspaceBusy = false, onShowMap }: { mapActive?: boolean; workspaceBusy?: boolean; onShowMap?: () => void }) {
   const { t } = useTranslation();
   const metadata = useAppStore((s) => s.metadata);
   const primaryLabel = useAppStore((s) => s.primaryMapLabel);
@@ -23,7 +23,7 @@ export function MapViewTabs() {
   const close = useAppStore((s) => s.closeNamedMapView);
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const blocked = !canEdit || geometryEditing || collaborative;
+  const blocked = !canEdit || geometryEditing || collaborative || workspaceBusy;
   const commit = () => {
     if (!name.trim() || blocked) return;
     if (editing === "new") create(name);
@@ -32,11 +32,17 @@ export function MapViewTabs() {
   };
   return (
     <div ref={tabsRef} role="group" className="hidden h-8 shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30 px-1 md:flex" aria-label={t("proMap.views", { defaultValue: "Map view tabs" })}>
-      {collection.documents.length === 0 && <span className="flex shrink-0 items-center gap-1 border-x border-b-2 border-primary bg-primary px-3 text-xs font-medium text-primary-foreground"><Map className="h-3.5 w-3.5" aria-hidden="true" />{primaryLabel || t("proMap.map", { defaultValue: "Map" })}</span>}
+      {collection.documents.length === 0 && (
+        <button type="button" aria-pressed={mapActive} disabled={workspaceBusy} onClick={onShowMap}
+          className={`flex shrink-0 items-center gap-1 border-x border-b-2 px-3 text-xs font-medium ${mapActive ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-accent"}`}>
+          <Map className="h-3.5 w-3.5" aria-hidden="true" />{primaryLabel || t("proMap.map", { defaultValue: "Map" })}
+        </button>
+      )}
       {openMaps.map((doc) => {
-        const active = doc.id === collection.activeId;
+        const currentMap = doc.id === collection.activeId;
+        const active = mapActive && currentMap;
         return <div key={doc.id} className={`flex shrink-0 items-center gap-0.5 border-x border-b-2 ${active ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-accent"}`}>
-          <button type="button" aria-pressed={active} data-map-tab="" disabled={blocked && !active} className="flex h-full max-w-44 items-center gap-1 px-2 text-xs" onClick={() => activate(doc.id)}><Map className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{doc.name}</span></button>
+          <button type="button" aria-pressed={active} data-map-tab="" disabled={workspaceBusy || (blocked && !currentMap)} className="flex h-full max-w-44 items-center gap-1 px-2 text-xs" onClick={() => { onShowMap?.(); activate(doc.id); }}><Map className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{doc.name}</span></button>
           {active && !blocked && <button type="button" className="p-1 hover:bg-foreground/15" aria-label={t("proMap.rename", { defaultValue: "Rename map view" })} onClick={() => { setEditing(doc.id); setName(doc.name); }}><Pencil className="h-3 w-3" /></button>}
           {!blocked && openMaps.length > 1 && (
             <button
@@ -45,6 +51,7 @@ export function MapViewTabs() {
               aria-label={t("proMap.closeTab", { defaultValue: "Close {{name}} tab", name: doc.name })}
               onClick={() => {
                 close(doc.id);
+                if (!mapActive) return;
                 requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLButtonElement>('[data-map-tab][aria-pressed="true"]')?.focus());
               }}
             >
@@ -53,7 +60,7 @@ export function MapViewTabs() {
           )}
         </div>;
       })}
-      <button type="button" className="flex shrink-0 items-center px-2 hover:bg-accent disabled:opacity-40" disabled={blocked || collection.documents.length >= MAX_NAMED_MAP_VIEWS} aria-label={t("proMap.add", { defaultValue: "New map view" })} title={t("proMap.add", { defaultValue: "New map view" })} onClick={() => { setEditing("new"); setName(`Map ${Math.max(2, collection.documents.length + 1)}`); }}><Plus className="h-4 w-4" /></button>
+      <button type="button" className="flex shrink-0 items-center px-2 hover:bg-accent disabled:opacity-40" disabled={blocked || collection.documents.length >= MAX_NAMED_MAP_VIEWS} aria-label={t("proMap.add", { defaultValue: "New map view" })} title={t("proMap.add", { defaultValue: "New map view" })} onClick={() => { onShowMap?.(); setEditing("new"); setName(`Map ${Math.max(2, collection.documents.length + 1)}`); }}><Plus className="h-4 w-4" /></button>
       {editing && <form className="flex shrink-0 items-center gap-1" onSubmit={(event) => { event.preventDefault(); commit(); }}><input autoFocus className="h-6 w-32 border bg-background px-1 text-xs" value={name} maxLength={128} aria-label={t("proMap.name", { defaultValue: "Map view name" })} onChange={(event) => setName(event.target.value)} /><button type="submit" className="border px-1 text-xs" disabled={blocked || !name.trim()}>{t("common.save")}</button><button type="button" aria-label={t("common.cancel")} onClick={() => setEditing(null)}><X className="h-3.5 w-3.5" /></button></form>}
     </div>
   );

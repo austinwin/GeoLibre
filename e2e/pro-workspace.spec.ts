@@ -156,3 +156,42 @@ test("closes an active map tab and reopens the saved map from Catalog", async ({
   await maps.getByRole("button", { name: "Delete Inspection detail from project" }).click();
   await expect(maps.getByRole("button", { name: "Inspection detail", exact: true })).toHaveCount(0);
 });
+
+
+test("opens, switches and closes saved layout tabs without affecting the map or deleting layouts", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await waitForMap(page, "/?theme=light");
+  const layoutTabs = page.getByRole("group", { name: "Open layout tabs" });
+  const editor = page.getByRole("region", { name: "Layout workspace" });
+  await layoutTabs.getByRole("button", { name: "Open print layout workspace" }).click();
+  await expect(editor).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Print Layout" })).toHaveCount(0);
+  const documents = editor.getByRole("region", { name: "Layout documents" });
+  const title = editor.locator("#layout-title");
+
+  await documents.getByRole("textbox", { name: "Layout name" }).fill("Inspection plan");
+  await documents.getByRole("button", { name: "New", exact: true }).click();
+  await expect(layoutTabs.getByRole("button", { name: "Inspection plan", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await title.fill("Inspection title");
+
+  await documents.getByRole("textbox", { name: "Layout name" }).fill("Overview sheet");
+  await documents.getByRole("button", { name: "New", exact: true }).click();
+  await title.fill("Overview title");
+  await layoutTabs.getByRole("button", { name: "Inspection plan", exact: true }).click();
+  await expect(title).toHaveValue("Inspection title");
+  await layoutTabs.getByRole("button", { name: "Overview sheet", exact: true }).click();
+  await expect(title).toHaveValue("Overview title");
+
+  const mapTabs = page.getByRole("group", { name: "Map view tabs" });
+  await mapTabs.getByRole("button", { name: "Map", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByTestId("map-canvas")).toBeVisible();
+  await layoutTabs.getByRole("button", { name: "Close Inspection plan layout tab" }).click();
+  await expect(layoutTabs.getByRole("button", { name: "Inspection plan", exact: true })).toHaveCount(0);
+
+  await page.getByPlaceholder("Search data sources").fill("inspection");
+  const catalog = page.getByRole("group", { name: "Project layouts" });
+  await catalog.getByRole("button", { name: "Inspection plan", exact: true }).click();
+  await expect(editor.getByRole("heading", { name: "Inspection plan" })).toBeVisible();
+  await expect(title).toHaveValue("Inspection title");
+});
