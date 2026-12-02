@@ -63,7 +63,7 @@ export function compileLabelClasses(labels: LabelStyle, base: { text: unknown; s
     size: choose((c) => c.size, base.size),
     color: choose((c) => c.color, base.color),
     anchor: classes.some(c=>c.anchor) ? choose(c=>c.anchor??labels.anchor,labels.anchor) : null,
-    priority: choose(c => c.weightField && c.weightMultiplier ? ["-",c.priority,["*",c.weightMultiplier,["max",-1000000,["min",1000000,["to-number",["get",c.weightField],0]]]]] : c.priority, base.priority ?? 1000),
+    priority: choose(c => c.weightField && (c.weightMultiplier ?? 1) !== 0 ? ["-",c.priority,["*",c.weightMultiplier ?? 1,["max",-1000000,["min",1000000,["to-number",["get",c.weightField],0]]]]] : c.priority, base.priority ?? 1000),
   };
 }
 
@@ -75,7 +75,7 @@ export function diagnoseLabelClasses(classes: readonly LabelClass[], fields: rea
   const result: {id:string; problem:"missing-field"|"shadowed"}[] = [];
   for (const c of classes) {
     if (!c.enabled) continue;
-    if (!available.has(c.matchField) || !available.has(c.labelField)) { result.push({id:c.id,problem:"missing-field"}); continue; }
+    if (!available.has(c.matchField) || !available.has(c.labelField) || (Boolean(c.weightField) && !available.has(c.weightField!))) { result.push({id:c.id,problem:"missing-field"}); continue; }
     const key = JSON.stringify([c.matchField,c.matchOperator ?? "equals",c.matchValue]);
     if (seen.has(key)) result.push({id:c.id,problem:"shadowed"});
     seen.add(key);
