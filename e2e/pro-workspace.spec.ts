@@ -1,10 +1,13 @@
 import { expect, test } from "./test";
 import { readFileSync } from "node:fs";
+import { arch, cpus, platform, release } from "node:os";
+import { createHash } from "node:crypto";
 import { dropGeoJson, layerRow, readFixture, waitForMap } from "./helpers";
 
 const fixture = readFixture("smoke.geojson");
 
 test("professional desktop workspace exposes ribbon, Contents modes and table tabs", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({width:1920,height:1080});
   await waitForMap(page, "/?theme=light");
   const ribbon = page.getByRole("region",{name:"Workspace ribbon"});
@@ -28,19 +31,47 @@ test("professional desktop workspace exposes ribbon, Contents modes and table ta
   await expect(tabs.getByRole("button",{name:"Valves",exact:true})).toBeVisible();
   await tabs.getByRole("button",{name:"Water mains",exact:true}).click();
   await expect(tabs.getByRole("button",{name:"Water mains",exact:true})).toHaveAttribute("aria-pressed","true");
+  const search=page.getByPlaceholder("Search attributes…");
+  const rows=page.getByTestId("attribute-table").locator("tbody tr");
+  const mains=tabs.getByRole("button",{name:"Water mains",exact:true});
+  const valves=tabs.getByRole("button",{name:"Valves",exact:true});
+  await search.fill("Alpha");
+  await expect(rows.first()).toContainText("Alpha");
+  await valves.click();
+  await search.fill("Bravo");
+  await expect(rows.first()).toContainText("Bravo");
   const timings:number[]=[];
-  for(let i=0;i<10;i++){
-    const target=tabs.getByRole("button",{name:i%2===0?"Valves":"Water mains",exact:true});
+  const activeTimings:number[]=[];
+  // Two warm-up switches followed by 20 measured switches. The second
+  // timestamp includes restored table state, not just active tab styling.
+  for(let i=0;i<22;i++){
+    const isMains=i%2===0;
+    const target=isMains?mains:valves;
+    const value=isMains?"Alpha":"Bravo";
     const start=performance.now();
     await target.click();
     await expect(target).toHaveAttribute("aria-pressed","true");
-    timings.push(performance.now()-start);
+    const active=performance.now()-start;
+    await expect(search).toHaveValue(value);
+    await expect(rows.first()).toContainText(value);
+    if(i>=2){activeTimings.push(active);timings.push(performance.now()-start);}
   }
-  const sorted=[...timings].sort((a,b)=>a-b);
-  const screenshot = await page.screenshot({animations:"disabled"});
+  const stats=(samples:number[])=>{
+    const sorted=[...samples].sort((a,b)=>a-b);
+    const middle=Math.floor(sorted.length/2);
+    return {samples,medianMs:sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])/2,p95Ms:sorted[Math.ceil(sorted.length*.95)-1]};
+  };
+  // Restore an unfiltered table for the reference screenshot.
+  await search.fill("");
+  await mains.click();
+  await search.fill("");
+  await expect(rows.first()).toContainText("Alpha");
+  const screenshot = await page.screenshot({animations:"disabled",scale:"css"});
+  expect([screenshot.readUInt32BE(16),screenshot.readUInt32BE(20)]).toEqual([1920,1080]);
   await testInfo.attach("professional-workspace-1920x1080",{body:screenshot,contentType:"image/png"});
   await testInfo.attach("shared-reference-dataset.geojson",{body:fixture,contentType:"application/geo+json"});
   const referencePath=process.env.ARCGIS_PRO_REFERENCE_PNG;
+  let referenceCompared=false;
   if(referencePath){
     const reference=readFileSync(referencePath);
     const compare=await page.evaluate(async({left,right})=>{
@@ -54,6 +85,7 @@ test("professional desktop workspace exposes ribbon, Contents modes and table ta
       return canvas.toDataURL("image/png").split(",")[1];
     },{left:reference.toString("base64"),right:screenshot.toString("base64")});
     await testInfo.attach("arcgis-pro-vs-geolibre",{body:Buffer.from(compare,"base64"),contentType:"image/png"});
+    referenceCompared=true;
   }
-  await testInfo.attach("workspace-performance.json",{body:JSON.stringify({metric:"table tab click to active state (ms)",samples:timings,medianMs:(sorted[4]+sorted[5])/2,p95Ms:sorted[9],referenceCompared:Boolean(referencePath),viewport:[1920,1080]},null,2),contentType:"application/json"});
+  await testInfo.attach("workspace-performance.json",{body:JSON.stringify({metric:"table tab click to restored filter and visible row (ms)",...stats(timings),activeState:stats(activeTimings),warmupSwitches:2,referenceCompared,viewport:[1920,1080],fixtureSha256:createHash("sha256").update(fixture).digest("hex"),environment:{platform:platform(),release:release(),arch:arch(),logicalCpus:cpus().length,browser:page.context().browser()?.version(),ci:Boolean(process.env.CI)}},null,2),contentType:"application/json"});
 });
