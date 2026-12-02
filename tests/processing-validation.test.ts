@@ -15,3 +15,16 @@ it("rejects inverted manual extents",()=>{
  assert.ok(validateToolParameters(parameters,{west:10,south:0,east:5,north:20},()=>true));
  assert.equal(validateToolParameters(parameters,{west:0,south:0,east:5,north:20},()=>true),null);
 });
+
+it("validates optional manual WGS84 extents without coercing empty coordinates to zero",()=>{
+ const parameters=["west","south","east","north"].map(id=>({id,label:id,type:"number" as const,required:false}));
+ const validate=(values:Record<string,unknown>)=>validateToolParameters(parameters,values,()=>true);
+ assert.equal(validate({}),null);
+ assert.ok(validate({west:"",south:0,east:5,north:20}));
+ assert.ok(validate({west:-181,south:0,east:5,north:20}));
+ assert.ok(validate({west:0,south:-91,east:5,north:20}));
+ assert.ok(validate({west:0,south:0,east:181,north:20}));
+ assert.ok(validate({west:0,south:0,east:5,north:91}));
+ assert.equal(validate({west:-180,south:-90,east:180,north:90}),null);
+ assert.equal(validateToolParameters(parameters,{west:0,south:0,east:5,north:20},p=>p.id!=="north"),null);
+});
