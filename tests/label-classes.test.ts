@@ -43,3 +43,13 @@ it("compiles data-driven priority and fixed placement anchors",()=>{
  assert.ok(validateMapExpression(JSON.stringify(compiled.priority),{expectedType:"number"}).ok);
  assert.ok(validateMapExpression(JSON.stringify(compiled.anchor),{expectedType:"string"}).ok);
 });
+
+it("defaults an attribute weight factor to one and preserves explicit zero",()=>{
+ const c={id:"weighted",name:"Weighted",enabled:true,matchField:"type",matchValue:"main",labelField:"name",size:14,color:"#123456",priority:100,weightField:"diameter"};
+ const base={text:"",size:12,color:"#000000",priority:1000};
+ const compile=(weightMultiplier?:number)=>compileLabelClasses({...DEFAULT_LAYER_STYLE.labels,classes:[{...c,weightMultiplier}]},base)!;
+ assert.deepEqual(compile().priority,compile(1).priority);
+ assert.deepEqual(compile(0).priority[2],100);
+ assert.ok(validateMapExpression(JSON.stringify(compile().priority),{expectedType:"number"}).ok);
+ assert.deepEqual(diagnoseLabelClasses([c],["type","name"]),[{id:"weighted",problem:"missing-field"}]);
+});
