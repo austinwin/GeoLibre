@@ -1,9 +1,11 @@
 # Professional GIS workspace acceptance
 
-The Playwright core suite captures the actual GeoLibre workspace at 1920 × 1080, exercises Contents, table tabs, and measures ten document-tab interactions. It attaches the PNG, the exact GeoJSON fixture and raw timing samples (median and p95) to its report. Results are measurements, not an ArcGIS Pro performance claim.
+The Playwright core suite captures the actual GeoLibre workspace at 1920 × 1080, exercises Contents, table tabs, and measures twenty table-document switches after two warm-up switches. It attaches the PNG, the exact GeoJSON fixture, its SHA-256 hash, runtime environment, raw timing samples (median and nearest-rank p95), and a verified 1920 × 1080 PNG to its report. Results are measurements, not an ArcGIS Pro performance claim.
 
 For a side-by-side comparison, import the same e2e/fixtures/smoke.geojson file twice in ArcGIS Pro, name the layers Water mains and Valves, open their attribute tables, and capture the ArcGIS Pro application with a 1920 × 1080 screenshot. Match theme, display scaling, extent, basemap and table arrangement. Run the same E2E test with ARCGIS_PRO_REFERENCE_PNG pointing to that PNG; the report then includes a side-by-side actual screenshot. Without the reference file, the report explicitly records referenceCompared=false.
 
-Command: `npx playwright test e2e/pro-workspace.spec.ts --project=core`
+Command: `npx playwright test e2e/pro-workspace.spec.ts --project=core --reporter=html`
 
-Acceptance requires human review of the screenshot pair, tests passing, and benchmark evidence on a documented machine. The benchmark measures click-to-active-state, not full map redraw latency. It is not a universal threshold. Point obstacles use native MapLibre collision symbols; line and polygon obstacle optimization remains separate work. Map documents currently share layer membership.
+Use `ARCGIS_PRO_REFERENCE_PNG=/path/to/reference.png` when a real reference screenshot is available. Review the generated HTML report, attachments, and test result; a missing reference is not a passing visual-parity result.
+
+Acceptance requires human review of the screenshot pair, tests passing, and benchmark evidence on a documented machine. The benchmark records both click-to-active-state and click-to-restored-filter/visible-row latency, checking distinct filters on each table. It does not measure map redraw, map/layout document switching, or GPU presentation latency. The screenshot is taken after resetting the table filters. It is not a universal threshold. Point obstacles use native MapLibre collision symbols; line and polygon obstacle optimization remains separate work. Map documents currently share layer membership.
