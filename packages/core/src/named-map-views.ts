@@ -21,6 +21,8 @@ export interface NamedMapView {
 export interface NamedMapViews {
   activeId: string | null;
   documents: NamedMapView[];
+  /** Ordered open tabs. Older projects omit this and open every saved map. */
+  openIds?: string[];
 }
 function visibilityMap(raw: unknown): Record<string, boolean> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
@@ -61,7 +63,23 @@ export function readNamedMapViews(metadata: Record<string, unknown>): NamedMapVi
       documents.push({ id: row.id, name: row.name.trim().slice(0, 128), view: normalizeMapViewState(row.view), layerVisibility: visibilityMap(row.layerVisibility), groupVisibility: visibilityMap(row.groupVisibility), layerOrder: layerOrder(row.layerOrder), layerOpacity: opacityMap(row.layerOpacity), layerStyles: styleMap(row.layerStyles), background: readBackground(row.background) });
     }
   }
-  return { activeId: typeof data.activeId === "string" && ids.has(data.activeId) ? data.activeId : null, documents };
+  const activeId = typeof data.activeId === "string" && ids.has(data.activeId)
+    ? data.activeId
+    : documents[0]?.id ?? null;
+  if (!Array.isArray(data.openIds)) return { activeId, documents };
+  const openIds = [...new Set(data.openIds.slice(0, MAX_NAMED_MAP_VIEWS).filter((id): id is string => typeof id === "string" && ids.has(id)))];
+  if (activeId && !openIds.includes(activeId)) openIds.push(activeId);
+  return { activeId, documents, openIds };
+}
+export function openNamedMapIds(collection: NamedMapViews): string[] {
+  return collection.openIds ?? collection.documents.map((doc) => doc.id);
+}
+export function openNamedMapDocuments(collection: NamedMapViews): NamedMapView[] {
+  const byId = new Map(collection.documents.map((doc) => [doc.id, doc]));
+  return openNamedMapIds(collection).flatMap((id) => {
+    const map = byId.get(id);
+    return map ? [map] : [];
+  });
 }
 export function writeNamedMapViews(metadata: Record<string, unknown>, collection: NamedMapViews): Record<string, unknown> {
   return { ...metadata, [NAMED_MAP_VIEWS_KEY]: collection };

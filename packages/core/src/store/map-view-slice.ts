@@ -27,7 +27,7 @@ import {
 } from "../types";
 import type { AppState, SliceCreator } from "./types";
 import { replaceHistoryBasemap, withoutHistory } from "./undo-history";
-import { applyNamedPresentation, applyNamedVisibility, captureNamedMapView, MAX_NAMED_MAP_VIEWS, readNamedMapViews, writeNamedMapViews } from "../named-map-views";
+import { applyNamedPresentation, applyNamedVisibility, captureNamedMapView, MAX_NAMED_MAP_VIEWS, openNamedMapIds, readNamedMapViews, writeNamedMapViews, type NamedMapView, type NamedMapViews } from "../named-map-views";
 
 /** An explicit background choice replaces the active renderer's override. */
 function preferencesForBasemap(state: AppState, ellipsoidId = state.preferences.map.ellipsoidId) {
@@ -199,6 +199,7 @@ export interface MapViewSlice {
   setMapView: (view: Partial<MapViewState>, markDirty?: boolean) => void;
   createNamedMapView: (name: string) => void;
   activateNamedMapView: (id: string) => void;
+  closeNamedMapView: (id: string) => void;
   renameNamedMapView: (id: string, name: string) => void;
   deleteNamedMapView: (id: string) => void;
   /**
@@ -292,6 +293,37 @@ export interface MapViewSlice {
   resolveRegionalBasemapHold: (load: boolean, options?: { remember?: boolean }) => void;
 }
 
+function canChangeNamedMaps(s: AppState): boolean {
+  return s.deploymentCapabilities.has("project:edit") && !s.collaboration.isActive && !s.collaboration.connecting;
+}
+
+/** Capture the outgoing map and restore the target in the same store update. */
+function switchNamedMap(s: AppState, collection: NamedMapViews, target: NamedMapView): Partial<AppState> {
+  const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
+  const background = target.background;
+  const priorAnswer = background ? s.regionalBasemapAnswers[background.styleUrl] : undefined;
+  const gated = background ? gateRegionalBasemap(background.styleUrl, s.regionalBasemapPolicy, DEFAULT_BASEMAP, priorAnswer === true) : undefined;
+  const hold = gated?.held && !(gated.held === "prompt" && priorAnswer === false) ? gated.held : undefined;
+  return {
+    metadata: writeNamedMapViews(s.metadata, { ...collection, activeId: target.id, documents }),
+    mapView: target.view,
+    ...(background && gated ? {
+      basemapStyleUrl: gated.styleUrl, basemapVisible: background.visible,
+      basemapOpacity: background.opacity, blankBackgroundColor: background.color,
+      basemapChoiceGeneration: s.basemapChoiceGeneration + 1,
+      regionalBasemapHold: hold ? {styleUrl:background.styleUrl,reason:hold} : null,
+      preferences: { ...preferencesForBasemap(s), map: { ...preferencesForBasemap(s).map, mapCrs: background.mapCrs } },
+    } : {}),
+    selectedFeatureId: null,
+    selectedFeatureIds: [],
+    attributeFilter: "",
+    attributeTableSessions: {},
+    layers: applyNamedPresentation(s.layers, target),
+    layerGroups: applyNamedVisibility(s.layerGroups, target.groupVisibility),
+    isDirty: true,
+  };
+}
+
 export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
   mapView: createDefaultMapView(),
   basemapStyleUrl: DEFAULT_BASEMAP,
@@ -317,60 +349,54 @@ export const createMapViewSlice: SliceCreator<MapViewSlice> = (set, get) => ({
     const title = name.trim().slice(0, 128);
     if (!title) return;
     withoutHistory(() => set((s) => {
-      if ((!s.deploymentCapabilities.has("project:edit") || s.collaboration.isActive || s.collaboration.connecting)) return s;
+      if (!canChangeNamedMaps(s)) return s;
       const collection = readNamedMapViews(s.metadata);
       if (collection.documents.length >= MAX_NAMED_MAP_VIEWS) return s;
       const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
       if (documents.length === 0) documents.push(captureNamedMapView(uuidv4(), s.primaryMapLabel || "Map", s));
       const id = uuidv4();
       documents.push(captureNamedMapView(id, title, s));
-      return { metadata: writeNamedMapViews(s.metadata, { activeId: id, documents }), isDirty: true };
+      const openIds = collection.openIds && collection.documents.length > 0 ? [...collection.openIds, id] : undefined;
+      return { metadata: writeNamedMapViews(s.metadata, { activeId: id, documents, openIds }), isDirty: true };
     }));
   },
   activateNamedMapView: (id) => withoutHistory(() => set((s) => {
-    if ((!s.deploymentCapabilities.has("project:edit") || s.collaboration.isActive || s.collaboration.connecting)) return s;
+    if (!canChangeNamedMaps(s)) return s;
     const collection = readNamedMapViews(s.metadata);
     if (collection.activeId === id) return s;
     const target = collection.documents.find((doc) => doc.id === id);
     if (!target) return s;
-    const documents = collection.documents.map((doc) => doc.id === collection.activeId ? captureNamedMapView(doc.id, doc.name, s) : doc);
-    const background = target.background;
-    const priorAnswer = background ? s.regionalBasemapAnswers[background.styleUrl] : undefined;
-    const gated = background ? gateRegionalBasemap(background.styleUrl, s.regionalBasemapPolicy, DEFAULT_BASEMAP, priorAnswer === true) : undefined;
-    const hold = gated?.held && !(gated.held === "prompt" && priorAnswer === false) ? gated.held : undefined;
-    return {
-      metadata: writeNamedMapViews(s.metadata, { activeId: id, documents }),
-      mapView: target.view,
-      ...(background && gated ? {
-        basemapStyleUrl: gated.styleUrl, basemapVisible: background.visible,
-        basemapOpacity: background.opacity, blankBackgroundColor: background.color,
-        basemapChoiceGeneration: s.basemapChoiceGeneration + 1,
-        regionalBasemapHold: hold ? {styleUrl:background.styleUrl,reason:hold} : null,
-        preferences: { ...preferencesForBasemap(s), map: { ...preferencesForBasemap(s).map, mapCrs: background.mapCrs } },
-      } : {}),
-      selectedFeatureId: null,
-      selectedFeatureIds: [],
-      attributeFilter: "",
-      attributeTableSessions: {},
-      layers: applyNamedPresentation(s.layers, target),
-      layerGroups: applyNamedVisibility(s.layerGroups, target.groupVisibility),
-      isDirty: true,
-    };
+    const openIds = openNamedMapIds(collection);
+    return switchNamedMap(s, openIds.includes(id) ? collection : { ...collection, openIds: [...openIds, id] }, target);
+  })),
+  closeNamedMapView: (id) => withoutHistory(() => set((s) => {
+    if (!canChangeNamedMaps(s)) return s;
+    const collection = readNamedMapViews(s.metadata);
+    const openIds = openNamedMapIds(collection);
+    const index = openIds.indexOf(id);
+    if (index === -1 || openIds.length <= 1) return s;
+    const next = { ...collection, openIds: openIds.filter((openId) => openId !== id) };
+    if (collection.activeId !== id) {
+      return { metadata: writeNamedMapViews(s.metadata, next), isDirty: true };
+    }
+    const neighbor = openIds[index + 1] ?? openIds[index - 1];
+    const target = collection.documents.find((doc) => doc.id === neighbor);
+    return target ? switchNamedMap(s, next, target) : s;
   })),
   renameNamedMapView: (id, name) => withoutHistory(() => set((s) => {
     const title = name.trim().slice(0, 128);
-    if (!title || (!s.deploymentCapabilities.has("project:edit") || s.collaboration.isActive || s.collaboration.connecting)) return s;
+    if (!title || !canChangeNamedMaps(s)) return s;
     const collection = readNamedMapViews(s.metadata);
     if (!collection.documents.some((doc) => doc.id === id)) return s;
     return { metadata: writeNamedMapViews(s.metadata, { ...collection, documents: collection.documents.map((doc) => doc.id === id ? { ...doc, name: title } : doc) }), isDirty: true };
   })),
   deleteNamedMapView: (id) => withoutHistory(() => set((s) => {
-    if ((!s.deploymentCapabilities.has("project:edit") || s.collaboration.isActive || s.collaboration.connecting)) return s;
+    if (!canChangeNamedMaps(s)) return s;
     const collection = readNamedMapViews(s.metadata);
-    // Keep one view and only delete inactive views; users switch before closing
-    // an active view so the visible map cannot unexpectedly jump.
+    // Deleting is separate from closing. Keep the active map and at least one
+    // saved document; the Catalog only offers deletion for inactive maps.
     if (collection.documents.length <= 1 || collection.activeId === id || !collection.documents.some((doc) => doc.id === id)) return s;
-    return { metadata: writeNamedMapViews(s.metadata, { ...collection, documents: collection.documents.filter((doc) => doc.id !== id) }), isDirty: true };
+    return { metadata: writeNamedMapViews(s.metadata, { ...collection, documents: collection.documents.filter((doc) => doc.id !== id), openIds: collection.openIds?.filter((openId) => openId !== id) }), isDirty: true };
   })),
   setMapGrid: (rows, cols) =>
     set((s) => {

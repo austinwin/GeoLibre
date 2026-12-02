@@ -119,3 +119,40 @@ test("reopens Contents from View or Command Search and keeps the legacy toolbar 
   await expect(ribbon).toBeHidden();
   await expect(page.locator("header").first().getByRole("button", { name: "View", exact: true })).toBeVisible();
 });
+
+
+test("closes an active map tab and reopens the saved map from Catalog", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await waitForMap(page, "/?theme=light");
+  await dropGeoJson(page, "Water mains", fixture);
+  const layer = layerRow(page, "Water mains");
+  await expect(layer.getByRole("button", { name: "Hide layer", exact: true })).toBeVisible();
+  const tabs = page.getByRole("group", { name: "Map view tabs" });
+  await tabs.getByRole("button", { name: "New map view" }).click();
+  const name = tabs.getByRole("textbox", { name: "Map view name" });
+  await name.fill("Inspection detail");
+  await name.press("Enter");
+  const detail = tabs.getByRole("button", { name: "Inspection detail", exact: true });
+  await expect(detail).toHaveAttribute("aria-pressed", "true");
+  await layer.getByRole("button", { name: "Hide layer", exact: true }).click();
+
+  await tabs.getByRole("button", { name: "Close Inspection detail tab" }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(tabs.getByRole("button", { name: "Map", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(layer.getByRole("button", { name: "Hide layer", exact: true })).toBeVisible();
+  await expect(tabs.getByRole("button", { name: "Close Map tab", exact: true })).toHaveCount(0);
+
+  const search = page.getByPlaceholder("Search data sources");
+  await search.fill("inspection");
+  const maps = page.getByRole("group", { name: "Project maps" });
+  await expect(maps.getByRole("button", { name: "Inspection detail", exact: true })).toContainText("Closed");
+  await maps.getByRole("button", { name: "Inspection detail", exact: true }).click();
+  await expect(detail).toHaveAttribute("aria-pressed", "true");
+  await expect(layer.getByRole("button", { name: "Show layer", exact: true })).toBeVisible();
+  await expect(page.locator(".pro-contents-map-root")).toHaveText("Inspection detail");
+
+  await tabs.getByRole("button", { name: "Close Inspection detail tab" }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await maps.getByRole("button", { name: "Delete Inspection detail from project" }).click();
+  await expect(maps.getByRole("button", { name: "Inspection detail", exact: true })).toHaveCount(0);
+});

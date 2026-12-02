@@ -1,5 +1,5 @@
 import { getGeometryEditTargetLayerId, subscribeGeometryEdit } from "@geolibre/plugins/geo-editor-state";
-import { readNamedMapViews } from "@geolibre/core";
+import { openNamedMapIds, readNamedMapViews } from "@geolibre/core";
 import {
   createLayerLibraryEntryId,
   parseLayerLibrary,
@@ -12,7 +12,7 @@ import {
 import type { MapEngine } from "@geolibre/map";
 import { fetchArcGISMapServiceSublayers } from "@geolibre/plugins/arcgis-layer";
 import { Input, ScrollArea } from "@geolibre/ui";
-import { Search } from "lucide-react";
+import { ChevronDown, Map as MapIcon, Search, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchMssqlBrowserTables, forgetMssqlBrowserConnection } from "../../lib/mssql-browser";
@@ -135,6 +135,9 @@ export function BrowserPanel({
   const namedMapMetadata = useAppStore(s => s.metadata);
   const namedMapViews = useMemo(() => readNamedMapViews(namedMapMetadata), [namedMapMetadata]);
   const activateNamedMapView = useAppStore(s => s.activateNamedMapView);
+  const deleteNamedMapView = useAppStore(s => s.deleteNamedMapView);
+  const openMapIds = useMemo(() => new Set(openNamedMapIds(namedMapViews)), [namedMapViews]);
+  const mapsSectionRef = useRef<HTMLButtonElement>(null);
   const canSwitchMap = useAppStore(s => s.deploymentCapabilities.has("project:edit") && !s.collaboration.isActive && !s.collaboration.connecting);
   const geometryEditing = useSyncExternalStore(subscribeGeometryEdit, getGeometryEditTargetLayerId) !== null;
   const primaryMapLabel = useAppStore((s) => s.primaryMapLabel);
@@ -148,6 +151,7 @@ export function BrowserPanel({
   const gridKey = `${mapLayout.rows}x${mapLayout.cols}`;
 
   const [query, setQuery] = useState("");
+  const [mapsExpanded, setMapsExpanded] = useState(true);
   const [catalogScope, setCatalogScope] = useState<"project" | "services" | "favorites">("project");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(DEFAULT_EXPANDED));
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -903,6 +907,10 @@ export function BrowserPanel({
 
   // Databases always has engine-group children with their own ＋ actions;
   // Files likewise keeps its Add-folder action available on an empty list.
+  const queryText = query.trim().toLocaleLowerCase();
+  const catalogMaps = catalogScope === "project"
+    ? namedMapViews.documents.filter((doc) => doc.name.toLocaleLowerCase().includes(queryText))
+    : [];
   const hasContent = filtered.some(
     (section) =>
       section.children?.length ||
@@ -941,11 +949,63 @@ export function BrowserPanel({
           actions out of view. A block wrapper keeps rows at the panel width,
           as LayerPanel does. */}
       <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block! [&_[data-radix-scroll-area-viewport]>div]:w-full! [&_[data-radix-scroll-area-viewport]>div]:min-w-0!">
+        {catalogMaps.length > 0 && (
+          <section className="border-b px-2 py-1 text-xs">
+            <button
+              type="button"
+              ref={mapsSectionRef}
+              className="flex w-full items-center gap-1 py-1 text-start font-medium"
+              aria-expanded={Boolean(queryText) || mapsExpanded}
+              onClick={() => setMapsExpanded((expanded) => !expanded)}
+              disabled={Boolean(queryText)}
+            >
+              <ChevronDown className={`h-3 w-3 ${queryText || mapsExpanded ? "" : "-rotate-90 rtl:rotate-90"}`} aria-hidden="true" />
+              {t("proCatalog.savedMaps", { defaultValue: "Maps" })}
+            </button>
+            {(queryText || mapsExpanded) && <div role="group" aria-label={t("proCatalog.projectMaps", { defaultValue: "Project maps" })} className="space-y-0.5 pb-2 ps-3">
+              {catalogMaps.map((doc) => {
+                const active = doc.id === namedMapViews.activeId;
+                const open = openMapIds.has(doc.id);
+                return (
+                  <div key={doc.id} className="flex min-w-0 items-center gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={doc.name}
+                      disabled={!canSwitchMap || geometryEditing}
+                      onClick={() => activateNamedMapView(doc.id)}
+                      title={open ? doc.name : t("proCatalog.openMap", { defaultValue: "Open {{name}}", name: doc.name })}
+                      className="flex min-w-0 flex-1 items-center gap-1 border border-transparent px-1 py-1 text-start hover:bg-accent aria-pressed:border-primary/40 aria-pressed:bg-accent"
+                    >
+                      <MapIcon className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{doc.name}</span>
+                      {!open && <span className="shrink-0 text-muted-foreground">{t("proCatalog.closedMap", { defaultValue: "Closed" })}</span>}
+                    </button>
+                    {!active && canSwitchMap && !geometryEditing && (
+                      <button
+                        type="button"
+                        className="shrink-0 p-1 text-muted-foreground hover:bg-accent hover:text-destructive"
+                        aria-label={t("proCatalog.deleteMap", { defaultValue: "Delete {{name}} from project", name: doc.name })}
+                        onClick={() => {
+                          if (window.confirm(t("proCatalog.confirmDeleteMap", { defaultValue: "Delete the saved map {{name}} from this project?", name: doc.name }))) {
+                            deleteNamedMapView(doc.id);
+                            requestAnimationFrame(() => mapsSectionRef.current?.focus());
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>}
+          </section>
+        )}
         {catalogScope === "project" && showMapViews && !query.trim() && (
           <details className="border-b px-2 py-1 text-xs" open>
             <summary className="cursor-pointer py-1 font-medium">{t("proCatalog.maps", { defaultValue: "Map Views" })}</summary>
             <div className="space-y-1.5 pb-2 ps-3">
-              {namedMapViews.documents.map(doc => <button type="button" key={doc.id} aria-pressed={doc.id === namedMapViews.activeId} disabled={!canSwitchMap || geometryEditing} onClick={() => activateNamedMapView(doc.id)} className="block w-full truncate border border-transparent px-1 py-1 text-start hover:bg-accent aria-pressed:border-primary/40 aria-pressed:bg-accent">{doc.name}</button>)}
               <label className="flex items-center justify-between gap-2">
                 {t("proCatalog.grid", { defaultValue: "Workspace layout" })}
                 <select className="min-w-0 border bg-background px-1 py-1" value={gridKey} onChange={(event) => { const [rows, cols] = event.target.value.split("x").map(Number); setMapGrid(rows, cols); }}>
@@ -997,11 +1057,11 @@ export function BrowserPanel({
               />
             ))}
           </ul>
-        ) : (
+        ) : catalogMaps.length === 0 ? (
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {query.trim() ? t("browser.noMatches") : t("browser.empty")}
           </p>
-        )}
+        ) : null}
       </ScrollArea>
     </div>
   );

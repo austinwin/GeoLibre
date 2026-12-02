@@ -14,3 +14,7 @@ Acceptance requires human review of the screenshot pair, tests passing, and benc
 ## Desktop ribbon and panes
 
 The core suite also checks that **View → Windows → Contents** and **Command Search → Contents** reopen the pane without resetting its display mode, and that a narrow desktop window keeps the compact toolbar accessible. The ribbon uses one keyboard tab stop, arrow/Home/End movement, and automatic fallback to Map if the selected contextual tab disappears. The desktop title strip groups Quick Access actions and centers Command Search. Reference workflow: [Introducing ArcGIS Pro](https://pro.arcgis.com/en/pro-app/3.6/get-started/introducing-arcgis-pro.htm).
+
+## Named map tabs and Catalog
+
+Named map tabs are separate from project documents: close an active or inactive tab without deleting its map, and reopen it in **Catalog → Maps**. Closed maps are searchable and retain their own camera and display settings. Deleting an inactive map is a separate confirmed Catalog action. The project saves the open tab order; old projects open all saved maps. GeoLibre keeps the last map tab open, and its named maps still share layer membership. This does not yet implement ArcGIS Pro-style layout view tabs or independent map layer membership.
