@@ -72,6 +72,7 @@ export function ProLabelingControls() {
             <label>{t("proLabel.size", { defaultValue: "Size (px)" })}<input className="w-full border bg-background" type="number" min={1} max={96} value={c.size} onChange={(event) => { if (Number.isFinite(event.target.valueAsNumber)) updateClass(c.id, { size: Math.max(1, Math.min(96, event.target.valueAsNumber)) }); }} /></label>
             <label>{t("proLabel.color", { defaultValue: "Color" })}<input type="color" value={/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#111827"} onChange={(event) => updateClass(c.id, { color: event.target.value })} /></label>
           </div>
+          {c.enabled && c.weightField && !fields.includes(c.weightField) && <p role="status" className="text-amber-700">{t("proLabel.missingWeightField",{defaultValue:"Weight field is missing; choose an existing attribute."})}</p>}
           {duplicateClass(c,index) && <p role="status" className="text-amber-700">{t("proLabel.shadowed",{defaultValue:"An earlier class has the same predicate; this class cannot win."})}</p>}
           {c.enabled && (!fields.includes(c.matchField) || !fields.includes(c.labelField)) && <p role="status" className="text-amber-700">{t("proLabel.missingField",{defaultValue:"Choose existing match and label fields."})}</p>}
         </fieldset>)}
@@ -97,7 +98,7 @@ export function ProLabelingControls() {
         <div className="pro-labeling-caption">{t("proLabel.conflicts", { defaultValue: "Conflict Detection" })}</div>
       </div>
       <div className="pro-labeling-group">
-        <label>{t("proLabel.layerWeight",{defaultValue:"Layer priority"})}<input type="number" min={-1000} max={1000} value={labels.layerWeight??""} placeholder="Auto" onChange={event=>write({layerWeight:event.target.value===""?undefined:Math.max(-1000,Math.min(1000,event.target.valueAsNumber))})}/></label>
+        <label>{t("proLabel.layerWeight",{defaultValue:"Layer priority"})}<input type="number" min={-1000} max={1000} value={labels.layerWeight??""} placeholder="Auto" onChange={event=>{if(event.target.value==="")write({layerWeight:undefined});else if(Number.isFinite(event.target.valueAsNumber))write({layerWeight:Math.max(-1000,Math.min(1000,event.target.valueAsNumber))});}}/></label>
         <label>{t("proLabel.obstacle",{defaultValue:"Point obstacle radius (px)"})}<input type="number" min={0} max={128} value={labels.obstacleRadiusPx??0} disabled={!geometry.hasPoint||geometry.hasLine||geometry.hasPolygon} onChange={event=>{if(Number.isFinite(event.target.valueAsNumber))write({obstacleRadiusPx:Math.max(0,Math.min(128,event.target.valueAsNumber))})}}/></label>
         <div className="pro-labeling-caption">{t("proLabel.weights",{defaultValue:"Placement Weights"})}</div>
       </div>
