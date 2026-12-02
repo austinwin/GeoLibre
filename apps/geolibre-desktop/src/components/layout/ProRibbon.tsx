@@ -14,7 +14,7 @@ type RibbonTab = { label: string; contextual?: boolean; groups: readonly RibbonG
 const primaryCommands = new Set([
   "pro.explore", "plugin.maplibre-gl-basemap-control", "add.vector",
   "pro.select-attributes", "pro.geoprocessing", "pro.symbology",
-  "pro.attribute-table", "pro.label-toggle", "project.print-layout",
+  "pro.attribute-table", "pro.label-toggle", "project.print-layout", "layout.open-workspace", "layout.frame", "layout.page", "layout.export",
   "plugin.maplibre-gl-geo-editor", "project.share", "pro.catalog",
   "control.measure", "project.new", "project.save", "pro.contents", "pro.create-features", "pro.modify-features", "pro.attributes",
 ]);
@@ -40,7 +40,7 @@ const tabs: readonly RibbonTab[] = [
     groups: [
       { label: "Data", ids: ["add.vector", "add.raster", "add.geoparquet", "add.flatgeobuf", "add.pmtiles", "add.stac"] },
       { label: "Scene", ids: ["add.lidar", "add.3d-tiles", "add.netcdf", "add.zarr"] },
-      { label: "Layout", ids: ["project.print-layout", "add.comment"] },
+      { label: "Layout", ids: ["layout.open-workspace", "project.print-layout", "add.comment"] },
     ],
   },
   {
@@ -90,6 +90,11 @@ const tabs: readonly RibbonTab[] = [
       { label: "Collaboration", ids: ["project.collaborate", "add.comment", "view.comments"] },
     ],
   },
+  { label: "Layout", contextual: true, groups: [
+    { label: "Page", ids: ["layout.page", "layout.frame", "layout.elements"] },
+    { label: "Arrange", ids: ["layout.arrange", "layout.refresh"] },
+    { label: "Output", ids: ["layout.export", "layout.return-map"] },
+  ] },
   { label: "Feature Layer", contextual: true, groups: [
     { label: "Drawing", ids: ["pro.symbology", "pro.label-toggle"] },
     { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection", "pro.zoom-selection"] },
@@ -109,6 +114,7 @@ interface ProRibbonProps {
   title: ReactNode;
   menusVisible: boolean;
   projectMenu?: ReactNode;
+  layoutContext?: boolean;
   onToggleMenus: () => void;
 }
 
@@ -116,24 +122,28 @@ interface ProRibbonProps {
  * Unavailable commands are omitted; disabled commands retain their reason.
  * The original menu bar remains available for commands not promoted here.
  */
-export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMenus, projectMenu }: ProRibbonProps) {
+export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMenus, projectMenu, layoutContext = false }: ProRibbonProps) {
   const { t } = useTranslation();
   const ribbonId = useId();
-  const [active, setActive] = useState<string | null>(null);
+  const [mapTab, setMapTab] = useState<string | null>(null);
+  const [layoutTab, setLayoutTab] = useState<string | null>(null);
+  const active = layoutContext ? layoutTab : mapTab;
+  const setActive = layoutContext ? setLayoutTab : setMapTab;
   const [collapsed, setCollapsed] = useState(false);
   const commandById = new Map(commands.map((command) => [command.id, command]));
-  const tabOrder = ["Project", "Map", "Insert", "Analysis", "View", "Edit", "Imagery", "Share", "Help", "Feature Layer", "Labeling", "Data"];
+  const tabOrder = ["Project", "Map", "Layout", "Insert", "Analysis", "View", "Edit", "Imagery", "Share", "Help", "Feature Layer", "Labeling", "Data"];
   const orderedTabs = [...tabs].sort((a, b) => tabOrder.indexOf(a.label) - tabOrder.indexOf(b.label));
   const visibleTabs = orderedTabs.filter((tab) =>
     !(projectMenu && tab.label === "Project") &&
-    (!tab.contextual || (tab.label === "Feature Layer" ? commandById.has("pro.symbology") : tab.label === "Labeling" ? commandById.has("pro.label-toggle") : commandById.has("pro.attribute-table"))) &&
+    (layoutContext ? ["Layout", "Project", "View", "Help"].includes(tab.label) : tab.label !== "Layout") &&
+    (!tab.contextual || (tab.label === "Layout" ? layoutContext : tab.label === "Feature Layer" ? commandById.has("pro.symbology") : tab.label === "Labeling" ? commandById.has("pro.label-toggle") : commandById.has("pro.attribute-table"))) &&
     tab.groups.some((group) => group.ids.some((id) => commandById.has(id))),
   );
   const activeTab = visibleTabs.find((tab) => tab.label === active);
   // A contextual tab belongs to the current selection; do not reactivate it
   // unexpectedly when a later layer exposes the same contextual commands.
   if (active !== null && !activeTab) setActive(null);
-  const selected = activeTab ?? visibleTabs.find((tab) => tab.label === "Map") ?? visibleTabs[0];
+  const selected = activeTab ?? visibleTabs.find((tab) => tab.label === (layoutContext ? "Layout" : "Map")) ?? visibleTabs[0];
   const tabId = (label: string) => `${ribbonId}-${label.replaceAll(" ", "-")}`;
   const groupPanelId = `${ribbonId}-commands`;
   const CollapseIcon = collapsed ? ChevronDown : ChevronUp;

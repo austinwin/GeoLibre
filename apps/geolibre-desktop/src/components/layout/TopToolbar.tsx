@@ -1,3 +1,5 @@
+import type { Command } from "../../lib/commands";
+import type { LayoutWorkspaceAction, LayoutWorkspaceActionHandler } from "./print-layout/workspace-actions";
 import { useAppStore } from "@geolibre/core";
 import { rendererCapabilities, type MapEngine } from "@geolibre/map";
 import {
@@ -11,7 +13,7 @@ import {
 } from "@geolibre/plugins/plugin-ids";
 import { openPlanetaryComputerPanel } from "@geolibre/plugins/maplibre-planetary-computer";
 import { Button, cn } from "@geolibre/ui";
-import { Map, Moon, Sun } from "lucide-react";
+import { Box, FileText, LayoutTemplate, Map, Moon, Printer, RefreshCw, Sun } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { openRightPanel, registerRightPanel } from "@geolibre/plugins/right-panel-registry";
@@ -88,6 +90,12 @@ interface TopToolbarProps {
   onOpenStylePanel?: () => void;
   onOpenContents?: () => void;
   layoutWorkspaceActive?: boolean;
+  layoutWorkspaceVisible?: boolean;
+  layoutWorkspaceBusy?: boolean;
+  onOpenLayoutWorkspace?: () => void;
+  onShowMapWorkspace?: () => void;
+  onLayoutWorkspaceAction?: LayoutWorkspaceActionHandler;
+  workspaceDocumentCommands?: readonly Command[];
   geoprocessingHost?: HTMLDivElement;
   onOpenProjectHistory: () => void;
   onToggleThemeMode: () => void;
@@ -121,6 +129,12 @@ export function TopToolbar({
   onOpenStylePanel,
   onOpenContents,
   layoutWorkspaceActive = false,
+  layoutWorkspaceVisible = false,
+  layoutWorkspaceBusy = false,
+  onOpenLayoutWorkspace,
+  onShowMapWorkspace,
+  onLayoutWorkspaceAction,
+  workspaceDocumentCommands = [],
   geoprocessingHost,
   onOpenProjectHistory,
   onToggleThemeMode,
@@ -279,6 +293,30 @@ export function TopToolbar({
   const narrowViewport = useIsMobileViewport();
   const useProfessionalRibbon = !viewer && !compact && showLabels && !mobileShell && !narrowViewport;
   const proCommands = useProRibbonCommands(mapControllerRef, useProfessionalRibbon, onOpenStylePanel, onOpenContents);
+  if (useProfessionalRibbon && onOpenLayoutWorkspace && !layoutWorkspaceActive) {
+    proCommands.push({
+      id: "layout.open-workspace", title: t("proLayout.openWorkspace", { defaultValue: "Open layout workspace" }),
+      group: "Layout", keywords: "print page compose map export", icon: LayoutTemplate, run: onOpenLayoutWorkspace,
+    });
+  }
+  if (layoutWorkspaceVisible && onLayoutWorkspaceAction) {
+    const disabledReason = layoutWorkspaceBusy
+      ? t("proLayout.workspaceBusy", { defaultValue: "Finish the current layout operation first." })
+      : undefined;
+    const add = (id: string, title: string, icon: typeof Box, action: LayoutWorkspaceAction, keywords: string[]) => {
+      proCommands.push({ id, title, group: "Layout", icon, keywords: keywords.join(" "), disabledReason, run: () => onLayoutWorkspaceAction(action) });
+    };
+    add("layout.page", t("proLayout.pageSetup", { defaultValue: "Page setup" }), FileText, { type: "focus", section: "page" }, ["paper", "size", "orientation", "margin"]);
+    add("layout.frame", t("proLayout.primaryFrame", { defaultValue: "Map frame" }), Map, { type: "focus", section: "frame" }, ["source map", "extent", "scale"]);
+    add("layout.elements", t("proLayout.pageFurnishings", { defaultValue: "Page elements" }), Box, { type: "focus", section: "elements" }, ["legend", "scale bar", "north arrow"]);
+    add("layout.arrange", t("proLayout.workspaceArrange", { defaultValue: "Arrange elements" }), LayoutTemplate, { type: "arrange" }, ["move", "resize", "position"]);
+    add("layout.refresh", t("proLayout.workspaceRefresh", { defaultValue: "Refresh layout preview" }), RefreshCw, { type: "refresh" }, ["recapture", "update map"]);
+    add("layout.export", t("proLayout.workspaceExport", { defaultValue: "Layout exports" }), Printer, { type: "focus", section: "export" }, ["print", "PDF", "SVG", "PNG"]);
+    if (onShowMapWorkspace) proCommands.push({
+      id: "layout.return-map", title: t("proLayout.returnToMap", { defaultValue: "Return to map" }),
+      group: "Layout", icon: Map, disabledReason, run: onShowMapWorkspace,
+    });
+  }
   const processingPaneAllowed = Boolean(geoprocessingHost) && useProfessionalRibbon && isMenuVisible(uiProfile, "processing") && deploymentCapabilities.has("processing:run");
   if (processingPaneAllowed) {
     proCommands.push({
@@ -308,6 +346,12 @@ export function TopToolbar({
       (mobileShell && activeMobileTab === "more"),
     openNetworkTool: consent.openNetworkTool,
   });
+
+  const workspaceCommands = [...paletteCommands.commands, ...proCommands, ...workspaceDocumentCommands].filter((command) => (
+    !layoutWorkspaceVisible ||
+    command.id.startsWith("layout.") || command.id.startsWith("workspace.document.") || command.id.startsWith("help.") ||
+    ["project.new", "project.open-file", "project.open-url", "project.save", "project.save-as", "pro.contents", "pro.catalog", "view.theme"].includes(command.id)
+  ));
 
   const toolbarButtonSize = compact ? "icon" : "sm";
   const toolbarButtonClass = compact ? "h-8 w-8 shrink-0" : "shrink-0";
@@ -383,7 +427,8 @@ export function TopToolbar({
       loadEditorFeaturesLayerId={loadEditorFeaturesLayerId}
       setLoadEditorFeaturesOpen={setLoadEditorFeaturesOpen}
       allowedCommands={allowedCommands}
-      paletteCommands={{ ...paletteCommands, commands: [...paletteCommands.commands, ...proCommands] }}
+      paletteCommands={{ ...paletteCommands, commands: workspaceCommands, toolCommands: layoutWorkspaceVisible ? [] : paletteCommands.toolCommands }}
+      layoutSearchContext={layoutWorkspaceVisible}
       onProjectCreated={handleNewProjectCreated}
       suppressPrintLayout={layoutWorkspaceActive}
     />
@@ -444,7 +489,8 @@ export function TopToolbar({
     <>
       {useProfessionalRibbon ? (
         <ProRibbon
-          commands={[...paletteCommands.commands, ...proCommands]}
+          commands={workspaceCommands}
+          layoutContext={layoutWorkspaceVisible}
           title={showProjectInfo ? `${projectName.trim() || appTitle} — ${appTitle}` : appTitle}
           projectMenu={projectMenu}
           menusVisible={legacyMenusVisible}

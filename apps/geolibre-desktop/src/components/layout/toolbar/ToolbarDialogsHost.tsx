@@ -61,6 +61,7 @@ export interface ToolbarDialogsHostProps {
   paletteCommands: ReturnType<typeof usePaletteCommands>;
   onProjectCreated: () => void;
   suppressPrintLayout?: boolean;
+  layoutSearchContext?: boolean;
 }
 
 /**
@@ -87,6 +88,7 @@ export function ToolbarDialogsHost({
   paletteCommands,
   onProjectCreated,
   suppressPrintLayout = false,
+  layoutSearchContext = false,
 }: ToolbarDialogsHostProps) {
   const paletteSearch = usePaletteSearch(mapControllerRef);
   return (
@@ -254,7 +256,7 @@ export function ToolbarDialogsHost({
             open={dialogs.commandPaletteOpen}
             commands={paletteCommands.commands}
             searchOnlyCommands={paletteCommands.toolCommands}
-            search={paletteSearch}
+            search={layoutSearchContext ? undefined : paletteSearch}
             onOpenChange={dialogs.setCommandPaletteOpen}
           />
         </MountWhenOpened>

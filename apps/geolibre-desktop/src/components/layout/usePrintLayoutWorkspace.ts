@@ -1,13 +1,26 @@
-import { useCallback, useMemo, useState } from "react";
-import { projectMapLayers, readNamedPrintLayouts, scrubPrintLayoutForLayers, useAppStore } from "@geolibre/core";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { LayoutTemplate, Map } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import type { Command } from "../../lib/commands";
+import type { LayoutWorkspaceActionHandler } from "./print-layout/workspace-actions";
+import { canChangeNamedMaps, NAMED_MAP_VIEWS_KEY, openNamedMapIds, projectMapLayers, readNamedMapViews, readNamedPrintLayouts, scrubPrintLayoutForLayers, useAppStore } from "@geolibre/core";
 
 /** Session tabs are separate from the layouts saved with the project. */
 export function usePrintLayoutWorkspace(generation: number, enabled: boolean) {
+  const { t } = useTranslation();
   const metadata = useAppStore((state) => state.metadata);
   const collection = useMemo(() => readNamedPrintLayouts(metadata), [metadata]);
+  const mapMetadata = metadata[NAMED_MAP_VIEWS_KEY];
+  const maps = useMemo(() => readNamedMapViews({ [NAMED_MAP_VIEWS_KEY]: mapMetadata }), [mapMetadata]);
+  const canChangeMaps = useAppStore(canChangeNamedMaps);
   const [session, setSession] = useState({ generation, ids: [] as string[], selected: null as string | null, revision: 0 });
   const [editorVisible, setEditorVisible] = useState(true);
   const [busy, setBusy] = useState(false);
+  const handler = useRef<LayoutWorkspaceActionHandler | null>(null);
+  const registerActions = useCallback((next: LayoutWorkspaceActionHandler) => {
+    handler.current = next;
+    return () => { if (handler.current === next) handler.current = null; };
+  }, []);
   if (session.generation !== generation) {
     setSession({ generation, ids: [], selected: null, revision: 0 });
     setEditorVisible(true);
@@ -68,5 +81,37 @@ export function usePrintLayoutWorkspace(generation: number, enabled: boolean) {
     }));
   }, []);
 
-  return { active, visible, tabs, busy, selected: session.selected, revision: session.revision, open, showMap, close, setEditorVisible, setBusy, onEditorLayoutChanged };
+  const onAction: LayoutWorkspaceActionHandler = (action) => {
+    if (visible && !busy) handler.current?.(action);
+  };
+  const documentCommands: Command[] = [];
+  if (enabled) {
+    const openMaps = new Set(openNamedMapIds(maps));
+    const disabledReason = busy ? t("proLayout.workspaceBusy", { defaultValue: "Finish the current layout operation first." }) : undefined;
+    for (const map of maps.documents) {
+      documentCommands.push({
+        id: `workspace.document.map.${map.id}`,
+        title: t("proLayout.openMapDocument", { defaultValue: "Open map: {{name}}", name: map.name }),
+        detail: openMaps.has(map.id) ? t("proLayout.documentOpen", { defaultValue: "Open" }) : t("proLayout.documentClosed", { defaultValue: "Closed" }),
+        group: "Project maps", icon: Map, keywords: `${map.name} catalog map view`,
+        disabledReason: disabledReason ?? (!canChangeMaps ? t("proLayout.finishMapEdits", { defaultValue: "Save or cancel your edits before switching maps." }) : undefined),
+        run: () => {
+          if (busy || !canChangeNamedMaps(useAppStore.getState())) return;
+          showMap();
+          useAppStore.getState().activateNamedMapView(map.id);
+        },
+      });
+    }
+    for (const document of collection.documents) {
+      documentCommands.push({
+        id: `workspace.document.layout.${document.id}`,
+        title: t("proLayout.openLayoutDocument", { defaultValue: "Open layout: {{name}}", name: document.name }),
+        detail: session.ids.includes(document.id) ? t("proLayout.documentOpen", { defaultValue: "Open" }) : t("proLayout.documentClosed", { defaultValue: "Closed" }),
+        group: "Project layouts", icon: LayoutTemplate, keywords: `${document.name} catalog layout print`,
+        disabledReason, run: () => open(document.id),
+      });
+    }
+  }
+  const name = tabs.find((tab) => tab.id === session.selected)?.name;
+  return { active, visible, tabs, busy, name, documentCommands, registerActions, onAction, selected: session.selected, revision: session.revision, open, showMap, close, setEditorVisible, setBusy, onEditorLayoutChanged };
 }

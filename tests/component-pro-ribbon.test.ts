@@ -151,3 +151,26 @@ it("only offers Contents when the shell can open it", () => {
     assert.equal(opens, 1);
   } finally { hook.unmount(); }
 });
+
+it("uses a separate ribbon context for layouts and remembers the map tab", () => {
+  let commandsRun = 0;
+  const commands: Command[] = [
+    { id: "view.zoom-in", title: "Zoom In", group: "Navigate", run: () => {} },
+    { id: "pro.contents", title: "Contents", group: "Windows", run: () => {} },
+    { id: "pro.symbology", title: "Symbology", group: "Feature Layer", run: () => {} },
+    { id: "layout.page", title: "Page setup", group: "Layout", run: () => { commandsRun++; } },
+  ];
+  const props = { commands, title: "Test", menusVisible: false, onToggleMenus: () => {}, onSearch: () => {} };
+  const view = render(createElement(ProRibbon, props));
+  try {
+    fireEvent.click(screen.getByRole("tab", { name: "View", exact: true }));
+    assert.equal(screen.queryByRole("tab", { name: "Layout", exact: true }), null);
+    view.rerender(createElement(ProRibbon, { ...props, layoutContext: true }));
+    assert.equal(screen.getByRole("tab", { name: "Layout", exact: true }).getAttribute("aria-selected"), "true");
+    assert.equal(screen.queryByRole("tab", { name: "Feature Layer", exact: true }), null);
+    fireEvent.click(screen.getByRole("button", { name: "Page setup", exact: true }));
+    assert.equal(commandsRun, 1);
+    view.rerender(createElement(ProRibbon, props));
+    assert.equal(screen.getByRole("tab", { name: "View", exact: true }).getAttribute("aria-selected"), "true");
+  } finally { view.unmount(); }
+});

@@ -1,3 +1,4 @@
+import { LayoutContentsPanel } from "./print-layout/LayoutContentsPanel";
 import { createPortal } from "react-dom";
 import { ProEditingPane } from "../panels/ProEditingPane";
 import { isProEditingPanel } from "./pro-editing-panels";
@@ -362,6 +363,7 @@ export function DesktopShell({
     layoutOptions.toolbarLabels && !geometryEditLayerId &&
     !layoutCollaborationActive && deploymentCapabilities.has("project:edit");
   const layoutWorkspace = usePrintLayoutWorkspace(projectGeneration, layoutWorkspaceEnabled);
+  const [layoutContentsCollapsed, setLayoutContentsCollapsed] = useState(false);
   const [contentsOpenRequest, setContentsOpenRequest] = useState(0);
   const openContents = useCallback(() => setContentsOpenRequest((request) => request + 1), []);
   const [stylePanelOpenRequest, setStylePanelOpenRequest] = useState(0);
@@ -521,6 +523,12 @@ export function DesktopShell({
             mapControllerRef={mapControllerRef}
             mapReadyGeneration={mapReadyGeneration}
             layoutWorkspaceActive={layoutWorkspace.active}
+            layoutWorkspaceVisible={layoutWorkspace.visible}
+            layoutWorkspaceBusy={layoutWorkspace.busy}
+            onOpenLayoutWorkspace={layoutWorkspaceEnabled ? () => layoutWorkspace.open() : undefined}
+            onShowMapWorkspace={layoutWorkspace.showMap}
+            onLayoutWorkspaceAction={layoutWorkspace.onAction}
+            workspaceDocumentCommands={layoutWorkspace.documentCommands}
             geoprocessingHost={!layoutOptions.panelsHidden && layoutOptions.stylePanelVisible ? geoprocessingContentEl : undefined}
             showLabels={layoutOptions.toolbarLabels}
             showProjectInfo={layoutOptions.showProjectInfo}
@@ -528,7 +536,7 @@ export function DesktopShell({
             collaboration={collaboration}
             projectFiles={projectFiles}
             onOpenStylePanel={layoutOptions.stylePanelVisible ? openStylePanel : undefined}
-            onOpenContents={!layoutOptions.panelsHidden && layoutOptions.layerPanelVisible && !storymapPresenting ? openContents : undefined}
+            onOpenContents={!layoutOptions.panelsHidden && layoutOptions.layerPanelVisible && !storymapPresenting ? () => { if (layoutWorkspace.visible) setLayoutContentsCollapsed(false); openContents(); } : undefined}
             onOpenDiagnostics={() => setDiagnosticsOpen(true)}
             onOpenProjectHistory={() => {
               projectHistory.clearRestoreError();
@@ -629,7 +637,8 @@ export function DesktopShell({
                   // autoCollapse trigger (the notebook collapses Style, not Layers).
                   forceBuiltinCollapsed={storymapPresenting}
                   renderBuiltin={({ collapsed, onCollapsedChange }) => (
-                    <LayerPanel
+                    <>
+                    <div className={layoutWorkspace.visible ? "hidden" : "contents"}><LayerPanel
                       refresh={layerRefresh}
                       themeMode={themeMode}
                       mapControllerRef={mapControllerRef}
@@ -649,7 +658,12 @@ export function DesktopShell({
                       collapsed={collapsed}
                       onCollapsedChange={onCollapsedChange}
                       hideOwnRail
-                    />
+                    /></div>
+                    {layoutWorkspace.visible && <LayoutContentsPanel name={layoutWorkspace.name}
+                      onAction={layoutWorkspace.onAction} busy={layoutWorkspace.busy}
+                      collapsed={collapsed} onCollapsedChange={onCollapsedChange}
+                      onResizeStart={startLayerPanelResize} hideOwnRail />}
+                    </>
                   )}
                 />
               </SectionErrorBoundary>
@@ -661,7 +675,8 @@ export function DesktopShell({
                     mapReadyGeneration={mapReadyGeneration}
                   />
                 ) : (
-                  <LayerPanel
+                  <>
+                  <div className={layoutWorkspace.visible ? "hidden" : "contents"}><LayerPanel
                     refresh={layerRefresh}
                     themeMode={themeMode}
                     mapControllerRef={mapControllerRef}
@@ -682,7 +697,12 @@ export function DesktopShell({
                       layoutOptions.panelsCollapsed ||
                       autoCollapsedPanel === "layers"
                     }
-                  />
+                  /></div>
+                  {layoutWorkspace.visible && <LayoutContentsPanel name={layoutWorkspace.name}
+                    onAction={layoutWorkspace.onAction} busy={layoutWorkspace.busy}
+                    collapsed={layoutContentsCollapsed} onCollapsedChange={setLayoutContentsCollapsed}
+                    onResizeStart={startLayerPanelResize} />}
+                  </>
                 )}
               </SectionErrorBoundary>
             ) : null}
@@ -976,7 +996,8 @@ export function DesktopShell({
                   onOpenChange={layoutWorkspace.setEditorVisible}
                   mapControllerRef={mapControllerRef}
                   onWorkspaceBusyChange={layoutWorkspace.setBusy}
-                  onWorkspaceLayoutChanged={layoutWorkspace.onEditorLayoutChanged} />
+                  onWorkspaceLayoutChanged={layoutWorkspace.onEditorLayoutChanged}
+                  registerWorkspaceActions={layoutWorkspace.registerActions} />
               </SectionErrorBoundary>
             )}
           </main>

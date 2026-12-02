@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createDefaultPrintLayout, MAX_NAMED_PRINT_LAYOUTS, projectMapLayers, readNamedPrintLayouts, scrubPrintLayoutForLayers, useAppStore, useLayersWhen, type NamedPrintLayouts, type PrintLayoutConfig } from "@geolibre/core";
 import { rendererCapabilities, type MapEngine } from "@geolibre/map";
+import type { LayoutWorkspaceActionHandler } from "./print-layout/workspace-actions";
 import { useLinkedMapFrame } from "./print-layout/useLinkedMapFrame";
 import {
   Button,
@@ -66,6 +67,7 @@ interface PrintLayoutDialogProps {
   workspace?: boolean;
   onWorkspaceBusyChange?: (busy: boolean) => void;
   onWorkspaceLayoutChanged?: (id: string | null) => void;
+  registerWorkspaceActions?: (handler: LayoutWorkspaceActionHandler) => () => void;
 }
 
 /**
@@ -85,8 +87,10 @@ export function PrintLayoutDialog({
   workspace = false,
   onWorkspaceBusyChange,
   onWorkspaceLayoutChanged,
+  registerWorkspaceActions,
 }: PrintLayoutDialogProps) {
   const { t } = useTranslation();
+  const workspaceRef = useRef<HTMLElement>(null);
   // Layers are only read while the dialog is open; it stays mounted closed (to
   // keep the layout being composed) without re-rendering on layer edits.
   const liveLayers = useLayersWhen(open);
@@ -320,6 +324,33 @@ export function PrintLayoutDialog({
     onWorkspaceBusyChange?.(layoutLocked);
     return () => onWorkspaceBusyChange?.(false);
   }, [layoutLocked, onWorkspaceBusyChange]);
+  useEffect(() => {
+    if (!open || !registerWorkspaceActions) return;
+    return registerWorkspaceActions((action) => {
+      if (layoutLocked) return;
+      switch (action.type) {
+        case "focus": {
+          requestAnimationFrame(() => {
+            const section = workspaceRef.current?.querySelector<HTMLElement>(`[data-layout-section="${action.section}"]`);
+            section?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            section?.focus({ preventScroll: true });
+          });
+          break;
+        }
+        case "visibility":
+          if (canEditLayouts) dispatch({ type: "setLayout", patch: { [action.key]: !layout[action.key] } });
+          break;
+        case "arrange":
+          if (canEditLayouts) dispatch({ type: "setUi", patch: { arranging: !state.arranging } });
+          break;
+        case "refresh":
+          if (!canCapture) break;
+          if (atlasActive) void goToAtlasPage(clampedAtlasIndex);
+          else void recapture();
+          break;
+      }
+    });
+  }, [atlasActive, canCapture, canEditLayouts, clampedAtlasIndex, goToAtlasPage, layout, layoutLocked, open, recapture, registerWorkspaceActions, state.arranging]);
   const saveCurrent = (): NamedPrintLayouts => ({
     ...namedLayouts,
     documents: namedLayouts.documents.map((doc) => doc.id === namedLayouts.activeId ? { ...doc, layout } : doc),
@@ -415,11 +446,16 @@ export function PrintLayoutDialog({
                 <Button size="sm" variant="outline" className="h-7" disabled={layoutLocked || !activeLayout} onClick={deleteLayout}>{t("proLayout.delete", { defaultValue: "Delete" })}</Button>
               </div>
             </section>}
-            <TitleEditor {...editorProps} projectName={projectName} />
+            <div tabIndex={-1} data-layout-section="title" className="rounded-sm focus:outline focus:outline-primary">
+              <TitleEditor {...editorProps} projectName={projectName} />
+            </div>
 
             <Separator />
 
-            <PageEditor {...editorProps} pageBackgroundDraft={state.pageBackgroundDraft} />
+            <div tabIndex={-1} data-layout-section="page" className="rounded-sm focus:outline focus:outline-primary">
+              <PageEditor {...editorProps} pageBackgroundDraft={state.pageBackgroundDraft} />
+            </div>
+            <div tabIndex={-1} data-layout-section="frame" className="space-y-2 rounded-sm focus:outline focus:outline-primary">
             {(canEditLayouts || linked) && (frame.maps.documents.length > 0 || linked) && (
               <section className="space-y-2 rounded-sm border p-2 text-xs" aria-label={t("proLayout.frameSource", { defaultValue: "Map frame source" })}>
                 <label className="flex flex-col gap-1 font-medium">{t("proLayout.sourceMap", { defaultValue: "Source map" })}
@@ -470,6 +506,7 @@ export function PrintLayoutDialog({
               onClearExtent={handleClearExtent}
               onSetMode={setMode}
             />}
+            </div>
 
             <Separator />
 
@@ -485,7 +522,9 @@ export function PrintLayoutDialog({
 
             <Separator />
 
-            <ElementToggles {...editorProps} />
+            <div tabIndex={-1} data-layout-section="elements" className="rounded-sm focus:outline focus:outline-primary">
+              <ElementToggles {...editorProps} />
+            </div>
             {layout.showCustomLegend && (
               <CustomLegendEditor
                 {...editorProps}
@@ -589,6 +628,7 @@ export function PrintLayoutDialog({
           </div>
         </div>
 
+        <div tabIndex={-1} data-layout-section="export" className="shrink-0 rounded-sm focus:outline focus:outline-primary">
         <ExportActions
           insetReady={insetState.ready}
           insetNeedsLocation={insetState.unavailable}
@@ -599,11 +639,12 @@ export function PrintLayoutDialog({
           atlas={atlas}
           actions={actions}
         />
+        </div>
     </>
   );
   if (workspace) {
     return open ? (
-      <section className="absolute inset-0 z-[11000] flex min-h-0 flex-col gap-3 overflow-hidden bg-background p-3"
+      <section ref={workspaceRef} className="absolute inset-0 z-[11000] flex min-h-0 flex-col gap-3 overflow-hidden bg-background p-3"
         aria-label={t("proLayout.workspace", { defaultValue: "Layout workspace" })}>
         <h2 className="shrink-0 text-sm font-semibold">{activeLayout?.name ?? t("printLayout.title")}</h2>
         {editors}

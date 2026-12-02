@@ -363,3 +363,73 @@ test.describe("independent layout frames", () => {
     expect(readFileSync((await svg.path())!, "utf8")).toContain("data:image/png;base64,");
   });
 });
+
+test("uses a layout-specific Contents and ribbon and finds closed documents from Command Search", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+    route.fulfill({
+      json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e8edf2" } }] },
+      headers: { "access-control-allow-origin": "*" },
+    }),
+  );
+  await waitForMap(page);
+  await dropGeoJson(page, "Permit features", fixture);
+  await expect(layerRow(page, "Permit features")).toBeVisible();
+  const ribbon = page.getByRole("region", { name: "Workspace ribbon" });
+  const mapTabs = page.getByRole("group", { name: "Map view tabs" });
+  await mapTabs.getByRole("button", { name: "New map view" }).click();
+  const mapName = mapTabs.getByRole("textbox", { name: "Map view name" });
+  await mapName.fill("Parcel review");
+  await mapName.press("Enter");
+  await mapTabs.getByRole("button", { name: "Close Parcel review tab" }).click();
+  await expect(layerRow(page, "Permit features")).toBeVisible();
+
+  const search = async (query: string, command: string) => {
+    await ribbon.getByRole("button", { name: "Find tools" }).click();
+    const palette = page.getByRole("dialog");
+    await palette.getByRole("combobox").fill(query);
+    await palette.getByRole("option", { name: new RegExp(`^${command}`) }).click();
+  };
+
+  await ribbon.getByRole("tab", { name: "View", exact: true }).click();
+  await search("open layout workspace", "Open layout workspace");
+  await expect(ribbon.getByRole("tab", { name: "Layout", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(ribbon.getByRole("tab", { name: "Feature Layer", exact: true })).toHaveCount(0);
+  const contents = page.getByRole("complementary", { name: "Layout Contents", exact: true });
+  await expect(contents).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Layers", exact: true })).toHaveCount(0);
+  await contents.getByText("Follow active map", { exact: true }).click();
+  await expect(contents.getByRole("list", { name: "Layers in map frame" }).getByText("Permit features")).toBeVisible();
+
+  const editor = page.getByRole("region", { name: "Layout workspace" });
+  await ribbon.getByRole("button", { name: "Page setup", exact: true }).click();
+  await expect(editor.locator('[data-layout-section="page"]')).toBeFocused();
+  await contents.getByRole("button", { name: "Map frame", exact: true }).click();
+  await expect(editor.locator('[data-layout-section="frame"]')).toBeFocused();
+
+  const documents = editor.getByRole("region", { name: "Layout documents" });
+  await documents.getByRole("textbox", { name: "Layout name" }).fill("Permit sheet");
+  await documents.getByRole("button", { name: "New", exact: true }).click();
+  const legend = contents.getByRole("checkbox", { name: "Legend", exact: true });
+  await expect(legend).toBeChecked();
+  await legend.uncheck();
+  await expect(editor.locator("#el-legend")).not.toBeChecked();
+  await contents.getByRole("button", { name: "Collapse Layout Contents" }).click();
+  await expect(contents).toHaveCount(0);
+  await ribbon.getByRole("tab", { name: "View", exact: true }).click();
+  await ribbon.getByRole("button", { name: "Contents", exact: true }).click();
+  await expect(contents).toBeVisible();
+  await expect(legend).not.toBeChecked();
+
+  const layoutTabs = page.getByRole("group", { name: "Open layout tabs" });
+  await layoutTabs.getByRole("button", { name: "Close Permit sheet layout tab" }).click();
+  await expect(ribbon.getByRole("tab", { name: "View", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(layerRow(page, "Permit features")).toBeVisible();
+  await search("permit sheet", "Open layout: Permit sheet");
+  await expect(editor.getByRole("heading", { name: "Permit sheet" })).toBeVisible();
+  await expect(legend).not.toBeChecked();
+  await search("parcel review", "Open map: Parcel review");
+  await expect(editor).toHaveCount(0);
+  await expect(mapTabs.getByRole("button", { name: "Parcel review", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
