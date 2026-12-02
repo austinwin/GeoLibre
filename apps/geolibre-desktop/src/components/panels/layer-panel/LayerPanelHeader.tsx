@@ -30,7 +30,6 @@ import {
 import { createAppAPI, usePluginRegistry } from "../../../hooks/usePlugins";
 import { useTouchUi } from "../../../hooks/useTouchUi";
 import { PLANET_SWITCHER_LABEL_KEYS } from "../../../lib/planet-labels";
-import { useCompactLayerList } from "./useCompactLayerList";
 
 type PluginRegistry = ReturnType<typeof usePluginRegistry>;
 
@@ -47,6 +46,8 @@ interface LayerPanelHeaderProps {
   /** Id of the layer in a geometry-edit session, which disables Identify. */
   geometryEditLayerId: string | null;
   identifyLayerId: string | null;
+  compactLayerList: boolean;
+  onSetCompactLayerList: (compact: boolean) => void;
   onCollapse: () => void;
 }
 
@@ -62,11 +63,12 @@ export function LayerPanelHeader({
   onToggleAllLayers,
   geometryEditLayerId,
   identifyLayerId,
+  compactLayerList,
+  onSetCompactLayerList,
   onCollapse,
 }: LayerPanelHeaderProps) {
   const { t } = useTranslation();
   const setIdentifyLayer = useAppStore((s) => s.setIdentifyLayer);
-  const [compactLayerList, setCompactLayerList] = useCompactLayerList();
   const { touchUi } = useTouchUi();
 
   if (touchUi) {
@@ -143,7 +145,7 @@ export function LayerPanelHeader({
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 checked={compactLayerList}
-                onCheckedChange={(checked) => setCompactLayerList(Boolean(checked))}
+                onCheckedChange={(checked) => onSetCompactLayerList(Boolean(checked))}
               >
                 {t("layers.compactView")}
               </DropdownMenuCheckboxItem>
@@ -253,7 +255,7 @@ export function LayerPanelHeader({
           title={t("layers.compactViewHint")}
           aria-label={t("layers.compactView")}
           aria-pressed={compactLayerList}
-          onClick={() => setCompactLayerList(!compactLayerList)}
+          onClick={() => onSetCompactLayerList(!compactLayerList)}
         >
           <ListCollapse className={cn("h-4 w-4", compactLayerList && "text-primary")} />
         </Button>

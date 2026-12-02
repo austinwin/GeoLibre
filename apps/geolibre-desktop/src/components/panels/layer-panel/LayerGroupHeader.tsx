@@ -32,11 +32,11 @@ import {
 import { openAddData } from "../../layout/add-data/open-add-data";
 import type { ADD_DATA_DIALOG_SOURCES } from "./layer-panel-utils";
 import { LayerOpacitySlider } from "./LayerOpacitySlider";
-import { useCompactLayerList } from "./useCompactLayerList";
 import type { LayerRename } from "./useLayerRename";
 
 interface LayerGroupHeaderProps {
   group: LayerGroup;
+  compactLayerList: boolean;
   /** Search reveals matches without changing the saved collapse state. */
   forceExpanded?: boolean;
   /** Nesting depth of the group, in rem of inline-start indent. */
@@ -63,6 +63,7 @@ interface LayerGroupHeaderProps {
 /** A group (folder) header row in the layer list, with its actions menu. */
 export function LayerGroupHeader({
   group,
+  compactLayerList,
   forceExpanded = false,
   depth,
   isDropTarget,
@@ -88,7 +89,6 @@ export function LayerGroupHeader({
     commitGroupRename,
     cancelGroupRename,
   } = rename;
-  const [compactLayerList] = useCompactLayerList();
   const collapsed = group.collapsed && !forceExpanded;
   return (
     <div

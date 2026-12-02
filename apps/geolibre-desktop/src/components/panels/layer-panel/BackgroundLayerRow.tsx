@@ -15,11 +15,11 @@ import { Eye, EyeOff, GripVertical, Layers, MoreHorizontal, Palette } from "luci
 import type { ThemeMode } from "../../../hooks/useThemeMode";
 import { BACKGROUND_SELECTION_ID } from "./layer-panel-utils";
 import { LayerOpacitySlider } from "./LayerOpacitySlider";
-import { useCompactLayerList } from "./useCompactLayerList";
 
 interface BackgroundLayerRowProps {
   /** Whether the background card is the panel's current selection. */
   selected: boolean;
+  compactLayerList: boolean;
   basemapVisible: boolean;
   /** Whether the Blank basemap is active, which offers the appearance dialog. */
   blankBackgroundActive: boolean;
@@ -30,6 +30,7 @@ interface BackgroundLayerRowProps {
 /** The fixed Background card at the bottom of the layer list (the basemap). */
 export function BackgroundLayerRow({
   selected,
+  compactLayerList,
   basemapVisible,
   blankBackgroundActive,
   onOpenBasemapPicker,
@@ -40,7 +41,6 @@ export function BackgroundLayerRow({
   const basemapOpacity = useAppStore((s) => s.basemapOpacity);
   const setBasemapVisible = useAppStore((s) => s.setBasemapVisible);
   const setBasemapOpacity = useAppStore((s) => s.setBasemapOpacity);
-  const [compactLayerList] = useCompactLayerList();
   const showDetails = !compactLayerList || selected;
   return (
     <div

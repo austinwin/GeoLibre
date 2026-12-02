@@ -68,10 +68,10 @@ import { useTouchUi } from "../../../hooks/useTouchUi";
 import { LayerActionsMenuItems, type LayerActionsMenuShared } from "./LayerActionsMenu";
 import { LayerActionsTouchSheet } from "./LayerActionsTouchSheet";
 import { LayerOpacitySlider } from "./LayerOpacitySlider";
-import { useCompactLayerList } from "./useCompactLayerList";
 
 interface LayerRowProps {
   layer: GeoLibreLayer;
+  compactLayerList: boolean;
   /** The row's index in panel (top-to-bottom) order. */
   displayIndex: number;
   /** The group the layer belongs to, if any. */
@@ -121,6 +121,7 @@ interface LayerRowProps {
 /** One layer card in the layer list: visibility, name, badges, opacity and actions. */
 export function LayerRow({
   layer,
+  compactLayerList,
   displayIndex,
   group,
   groupById,
@@ -157,6 +158,7 @@ export function LayerRow({
   const { i18n, t } = useTranslation();
   const { touchUi } = useTouchUi();
   const [touchActionsOpen, setTouchActionsOpen] = useState(false);
+  const [desktopActionsOpen, setDesktopActionsOpen] = useState(false);
   const [legendExpanded, setLegendExpanded] = useState(false);
   const legend = useMemo(() => legendExpanded ? legendSwatchesForLayer(layer) : [], [layer, legendExpanded]);
   const legendMaxSize = legend.reduce((max, swatch) => Math.max(max, swatch.size ?? 0), 0);
@@ -300,7 +302,6 @@ export function LayerRow({
   const isRefreshing = refreshStatus?.type === "refreshing";
   // Compact rows keep only the header line; the selected row (and any row
   // mid-rename or mid-edit) still shows its slider and actions.
-  const [compactLayerList] = useCompactLayerList();
   const showDetails = !compactLayerList || selected || editing || geometryEditActive;
   return (
     <div
@@ -452,8 +453,18 @@ export function LayerRow({
               e.stopPropagation();
               if (layerEditable) beginRename(layer);
             }}
-            // F2 is the keyboard counterpart of the double-click rename.
+            onContextMenu={(e) => {
+              if (touchUi) return;
+              e.preventDefault();
+              setDesktopActionsOpen(true);
+            }}
             onKeyDown={(e) => {
+              if (!touchUi && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+                e.preventDefault();
+                e.stopPropagation();
+                setDesktopActionsOpen(true);
+                return;
+              }
               if (e.key !== "F2" || !layerEditable) return;
               e.preventDefault();
               beginRename(layer);
@@ -549,6 +560,82 @@ export function LayerRow({
         <span className="shrink-0 text-[10px] uppercase text-muted-foreground">
           {layerTypeLabel(layer, t)}
         </span>
+        {/* Keep actions available even when a compact row is not selected. */}
+        {touchUi ? (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              data-testid="layer-row-touch-actions"
+              className={`h-10 w-10 shrink-0 ${
+                refreshConfig.enabled ? "border border-primary text-primary" : ""
+              }`}
+              title={t("layers.layerActions")}
+              aria-label={t("layers.layerActions")}
+              onClick={(e: ReactMouseEvent) => {
+                e.stopPropagation();
+                setTouchActionsOpen(true);
+              }}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+            <LayerActionsTouchSheet
+              open={touchActionsOpen}
+              onOpenChange={setTouchActionsOpen}
+              shared={menu}
+              layer={layer}
+              layerCaps={layerCaps}
+              layerRendered={layerRendered}
+              canIdentify={canIdentify}
+              identifyActive={identifyActive}
+              identifyOwnsClicks={identifyOwnsClicks}
+              identifyLabel={identifyLabel}
+              geometryEditActive={geometryEditActive}
+              geometryEditElsewhere={geometryEditElsewhere}
+              isLayerLocked={isLayerLocked}
+              isRefreshing={isRefreshing}
+              layerEditable={layerEditable}
+              readOnlyHint={readOnlyHint}
+              onOpenMetadata={onOpenMetadata}
+              onRequestRemove={onRequestRemove}
+            />
+          </>
+        ) : (
+          <DropdownMenu open={desktopActionsOpen} onOpenChange={setDesktopActionsOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`h-6 w-6 shrink-0 ${
+                  refreshConfig.enabled ? "border border-primary text-primary" : ""
+                }`}
+                title={t("layers.layerActions")}
+                aria-label={t("layers.layerActions")}
+                onClick={(e: ReactMouseEvent) => e.stopPropagation()}
+              >
+                <MoreHorizontal className="h-3.5 w-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              onClick={(e: ReactMouseEvent) => e.stopPropagation()}
+            >
+              <LayerActionsMenuItems
+                shared={menu}
+                layer={layer}
+                layerCaps={layerCaps}
+                layerRendered={layerRendered}
+                identifyOwnsClicks={identifyOwnsClicks}
+                geometryEditActive={geometryEditActive}
+                geometryEditElsewhere={geometryEditElsewhere}
+                isLayerLocked={isLayerLocked}
+                layerEditable={layerEditable}
+                refreshConfig={refreshConfig}
+                isRefreshing={isRefreshing}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
       {legendExpanded && legend.length > 0 && (
         <ul className="ms-8 mt-1 space-y-1 border-s ps-2 text-xs" aria-label={t("proRibbon.layerSymbols", { defaultValue: "Layer symbols" })}>
@@ -726,81 +813,6 @@ export function LayerRow({
             >
               <Palette className="h-3.5 w-3.5" />
             </Button>
-          )}
-          {touchUi ? (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                data-testid="layer-row-touch-actions"
-                className={`h-10 w-10 ${
-                  refreshConfig.enabled ? "border border-primary text-primary" : ""
-                }`}
-                title={t("layers.layerActions")}
-                aria-label={t("layers.layerActions")}
-                onClick={(e: ReactMouseEvent) => {
-                  e.stopPropagation();
-                  setTouchActionsOpen(true);
-                }}
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-              <LayerActionsTouchSheet
-                open={touchActionsOpen}
-                onOpenChange={setTouchActionsOpen}
-                shared={menu}
-                layer={layer}
-                layerCaps={layerCaps}
-                layerRendered={layerRendered}
-                canIdentify={canIdentify}
-                identifyActive={identifyActive}
-                identifyOwnsClicks={identifyOwnsClicks}
-                identifyLabel={identifyLabel}
-                geometryEditActive={geometryEditActive}
-                geometryEditElsewhere={geometryEditElsewhere}
-                isLayerLocked={isLayerLocked}
-                isRefreshing={isRefreshing}
-                layerEditable={layerEditable}
-                readOnlyHint={readOnlyHint}
-                onOpenMetadata={onOpenMetadata}
-                onRequestRemove={onRequestRemove}
-              />
-            </>
-          ) : (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={`h-7 w-7 ${
-                    refreshConfig.enabled ? "border border-primary text-primary" : ""
-                  }`}
-                  title={t("layers.layerActions")}
-                  aria-label={t("layers.layerActions")}
-                  onClick={(e: ReactMouseEvent) => e.stopPropagation()}
-                >
-                  <MoreHorizontal className="h-3.5 w-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                onClick={(e: ReactMouseEvent) => e.stopPropagation()}
-              >
-                <LayerActionsMenuItems
-                  shared={menu}
-                  layer={layer}
-                  layerCaps={layerCaps}
-                  layerRendered={layerRendered}
-                  identifyOwnsClicks={identifyOwnsClicks}
-                  geometryEditActive={geometryEditActive}
-                  geometryEditElsewhere={geometryEditElsewhere}
-                  isLayerLocked={isLayerLocked}
-                  layerEditable={layerEditable}
-                  refreshConfig={refreshConfig}
-                  isRefreshing={isRefreshing}
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
           )}
           <Button
             variant="ghost"

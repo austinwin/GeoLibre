@@ -70,6 +70,7 @@ import { LayerHoverControls } from "./layer-panel/LayerHoverControls";
 import { LayerMetadataDialog, useLayerMetadataDialog } from "./layer-panel/LayerMetadataDialog";
 import { LayerPanelHeader } from "./layer-panel/LayerPanelHeader";
 import { LayerRow } from "./layer-panel/LayerRow";
+import { useCompactLayerList } from "./layer-panel/useCompactLayerList";
 import {
   RefreshSettingsDialog,
   useRefreshSettingsDialog,
@@ -181,9 +182,7 @@ export function LayerPanel({
       }) && isPluginVisible(uiProfile, BASEMAP_CONTROL_PLUGIN_ID),
   });
 
-  const compactLayerList = useDesktopSettingsStore(
-    (s) => s.desktopSettings.layout.compactLayerList,
-  );
+  const [compactLayerList, setCompactLayerList] = useCompactLayerList();
   // Same visibility rules the Add Data menu applies (profile, Mac App Store,
   // and the mobile-only database rule); the user agent is stable for the
   // session, so evaluate it once.
@@ -530,6 +529,7 @@ export function LayerPanel({
     return (
       <LayerGroupHeader
         group={group}
+        compactLayerList={compactLayerList}
         forceExpanded={filtering}
         depth={groupDepth(group)}
         isDropTarget={!filtering && drag.dropTargetGroupId === group.id}
@@ -632,6 +632,8 @@ export function LayerPanel({
           onToggleAllLayers={toggleAllLayers}
           geometryEditLayerId={geometryEditLayerId}
           identifyLayerId={identifyLayerId}
+          compactLayerList={compactLayerList}
+          onSetCompactLayerList={setCompactLayerList}
           onCollapse={() => setIsCollapsed(true)}
         />
         <div className="pro-contents-search flex items-center gap-1 px-2 py-1">
@@ -699,6 +701,7 @@ export function LayerPanel({
                 {(filtering ? matchingLayerIds.has(layer.id) : !groupCollapsed && !groupAncestorCollapsed) && (
                   <LayerRow
                     layer={layer}
+                    compactLayerList={compactLayerList}
                     displayIndex={displayIndex}
                     group={group}
                     groupById={groupById}
@@ -742,6 +745,7 @@ export function LayerPanel({
             <Fragment key={group.id}>{renderGroupHeader(group)}</Fragment>
           ))}
           {!filtering && <BackgroundLayerRow
+            compactLayerList={compactLayerList}
             selected={backgroundSelected}
             basemapVisible={basemapVisible}
             blankBackgroundActive={blankBackgroundActive}

@@ -243,7 +243,8 @@ export interface DesktopLayoutSettings {
    * row alone. Keeps a project with hundreds of layers (e.g. a KMZ of
    * placemarks) scannable, like the Places tree in Google Earth (#3045).
    */
-  compactLayerList: boolean;
+  /** Unset follows the active desktop or touch layout default. */
+  compactLayerList?: boolean;
   layerPanelVisible: boolean;
   showProjectInfo: boolean;
   stylePanelVisible: boolean;
@@ -321,7 +322,7 @@ export const DEFAULT_DESKTOP_LAYOUT_SETTINGS: DesktopLayoutSettings = {
   browserPanelVisible: true,
   bottomPanelsUnderMap: true,
   commentsPanelVisible: true,
-  compactLayerList: false,
+  compactLayerList: undefined,
   layerPanelVisible: true,
   showProjectInfo: true,
   stylePanelVisible: true,

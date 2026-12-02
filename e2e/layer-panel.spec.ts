@@ -33,6 +33,7 @@ test("reorders layers and removes one through the confirm dialog", async ({ page
   expect(initial).toHaveLength(2);
   const [top, bottom] = initial;
 
+  await layerRow(page, bottom).getByRole("button", { name: bottom, exact: true }).click();
   await layerRow(page, bottom).locator('button[aria-label="Move up"]').click();
 
   await expect
@@ -40,6 +41,7 @@ test("reorders layers and removes one through the confirm dialog", async ({ page
     .toEqual([bottom, top]);
 
   // Remove one layer through the confirm dialog; the other must survive.
+  await layerRow(page, "aaa").getByRole("button", { name: "aaa", exact: true }).click();
   await layerRow(page, "aaa").locator('button[aria-label="Remove layer"]').click();
   const dialog = page.getByRole("dialog", { name: "Remove layer?" });
   await expect(dialog).toBeVisible();
@@ -165,6 +167,8 @@ test("a long field name keeps the Quick filters controls inside the Style panel"
 test("opens the selected layer in the Style panel from its card", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 720 });
   await waitForMap(page);
+  // These shortcut tests exercise the opt-in full-card view.
+  await page.getByRole("button", { name: "Compact view", exact: true }).click();
   await dropGeoJson(page, "first", FIXTURE_TEXT);
   await expect(layerRow(page, "first")).toBeVisible();
   await dropGeoJson(page, "second", FIXTURE_TEXT);
@@ -184,6 +188,8 @@ test("opens the selected layer in the Style panel from its card", async ({ page 
 test("opens the Style panel from the layer card by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 720 });
   await waitForMap(page);
+  // These shortcut tests exercise the opt-in full-card view.
+  await page.getByRole("button", { name: "Compact view", exact: true }).click();
   await dropGeoJson(page, "first", FIXTURE_TEXT);
   await expect(layerRow(page, "first")).toBeVisible();
   await dropGeoJson(page, "second", FIXTURE_TEXT);
@@ -204,4 +210,41 @@ test("opens the Style panel from the layer card by keyboard", async ({ page }) =
   await styleButton("second").focus();
   await page.keyboard.press("Space");
   await expect(stylePanel.getByText("Style - second", { exact: true })).toBeVisible();
+});
+
+
+test("compact Contents keeps actions on unselected layers and supports a full-card override", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await waitForMap(page);
+  const compact = page.getByRole("button", { name: "Compact view", exact: true });
+  await expect(compact).toHaveAttribute("aria-pressed", "true");
+  await dropGeoJson(page, "Mains", FIXTURE_TEXT);
+  await dropGeoJson(page, "Valves", FIXTURE_TEXT);
+  const row = layerRow(page, "Mains");
+  const name = row.getByRole("button", { name: "Mains", exact: true });
+  await layerRow(page, "Valves").getByRole("button", { name: "Valves", exact: true }).click();
+  await expect(name).toHaveAttribute("aria-pressed", "false");
+  await expect(row.getByRole("slider")).toHaveCount(0);
+
+  const menu = page.getByRole("menu", { name: "Layer actions" });
+  await row.getByRole("button", { name: "Layer actions" }).click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  await name.click({ button: "right" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  await name.press("Shift+F10");
+  await expect(menu.getByRole("menuitem", { name: "Open attribute table" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveAttribute("aria-pressed", "false");
+
+  await compact.click();
+  await expect(compact).toHaveAttribute("aria-pressed", "false");
+  await expect(row.getByRole("slider")).toBeVisible();
+  await waitForMap(page);
+  await expect(compact).toHaveAttribute("aria-pressed", "false");
 });

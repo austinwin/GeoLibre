@@ -19,6 +19,7 @@ import {
   type DesktopLayoutSettings,
   type TouchUiMode,
 } from "../../../hooks/useDesktopSettings";
+import { useDefaultCompactLayerList } from "../../panels/layer-panel/useCompactLayerList";
 import { showsAdvancedNotices } from "../../../lib/ui-profile";
 import { useSettingsDraft } from "./SettingsDraftContext";
 
@@ -32,6 +33,7 @@ export function LayoutSection() {
   const { t } = useTranslation();
   const { draftDesktopSettings, setDraftDesktopSettings, setError } = useSettingsDraft();
   const desktopSettings = useDesktopSettingsStore((s) => s.desktopSettings);
+  const defaultCompactLayerList = useDefaultCompactLayerList(draftDesktopSettings.layout.toolbarLabels);
 
   const updateDraftLayoutSettings = (patch: Partial<DesktopLayoutSettings>) => {
     setDraftDesktopSettings((current) => ({
@@ -154,7 +156,7 @@ export function LayoutSection() {
           <input
             className="h-4 w-4"
             type="checkbox"
-            checked={draftDesktopSettings.layout.compactLayerList}
+            checked={draftDesktopSettings.layout.compactLayerList ?? defaultCompactLayerList}
             onChange={(event) =>
               updateDraftLayoutSettings({
                 compactLayerList: event.target.checked,
