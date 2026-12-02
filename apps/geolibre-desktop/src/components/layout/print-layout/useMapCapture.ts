@@ -16,6 +16,8 @@ import type { PrintLayoutAction } from "./state";
 
 interface UseMapCaptureArgs {
   open: boolean;
+  /** Change this when the layout switches between different render surfaces. */
+  captureKey?: string;
   mapControllerRef: React.RefObject<MapEngine | null>;
   captureMode: PrintLayoutConfig["captureMode"];
   extentBbox: PrintExtent | null;
@@ -37,6 +39,7 @@ interface UseMapCaptureArgs {
  */
 export function useMapCapture({
   open,
+  captureKey,
   mapControllerRef,
   captureMode,
   extentBbox,
@@ -47,6 +50,7 @@ export function useMapCapture({
 }: UseMapCaptureArgs) {
   const copiedTimeoutRef = useRef<number | null>(null);
   const wasOpenRef = useRef(false);
+  const priorKey = useRef(captureKey);
   // Set while the dialog is hidden to let the user draw on the map, so the
   // close handler does not tear down the in-progress extent box.
   const drawingRef = useRef(false);
@@ -134,7 +138,7 @@ export function useMapCapture({
   // composing.
   useEffect(() => {
     const map = mapControllerRef.current?.getMap();
-    if (open && !wasOpenRef.current) {
+    if (open && (!wasOpenRef.current || priorKey.current !== captureKey)) {
       // Clear the error, any out-of-range scale notice and the clipboard
       // "Copied" flag from a prior session: the dialog is hidden (not
       // unmounted) on close, so they would otherwise persist into the next
@@ -162,7 +166,8 @@ export function useMapCapture({
       if (styleMap) clearAtlasFeatureMask(styleMap);
     }
     wasOpenRef.current = open;
-  }, [open, recapture, mapControllerRef, extentBbox, showEnginePreview, dispatch, atlasActiveRef]);
+    priorKey.current = captureKey;
+  }, [open, captureKey, recapture, mapControllerRef, extentBbox, showEnginePreview, dispatch, atlasActiveRef]);
 
   // Clean up if the dialog unmounts: abort an in-progress draw (so its window
   // listeners are torn down and it does not setState on an unmounted component)

@@ -268,3 +268,98 @@ test("keeps layer membership independent through import, Catalog reuse, and proj
   await expect(layerRow(page, "Overview mains")).toBeVisible();
   await expect(layerRow(page, "Inspection valves")).toHaveCount(0);
 });
+
+test.describe("independent layout frames", () => {
+  // Keep the fixture basemap route in charge after reload, not the installed PWA's cache.
+  test.use({ serviceWorkers: "block" });
+  test("links a layout frame to a closed map and saves its own extent", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, "showSaveFilePicker");
+      Reflect.deleteProperty(window, "showOpenFilePicker");
+    });
+    await page.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+      route.fulfill({
+        json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e8edf2" } }] },
+        headers: { "access-control-allow-origin": "*" },
+      }),
+    );
+    await waitForMap(page);
+    await bindMapLibreMap(page);
+    await dropGeoJson(page, "Overview streets", fixture);
+    await expect(layerRow(page, "Overview streets")).toBeVisible();
+    const mapTabs = page.getByRole("group", { name: "Map view tabs" });
+    await mapTabs.getByRole("button", { name: "New map view" }).click();
+    {
+      const name = mapTabs.getByRole("textbox", { name: "Map view name" });
+      await name.fill("Valve inspection");
+      await name.press("Enter");
+    }
+    await dropGeoJson(page, "Inspection valves", fixture);
+    await expect(layerRow(page, "Inspection valves")).toBeVisible();
+    await mapTabs.getByRole("button", { name: "Close Valve inspection tab" }).click();
+    await expect(layerRow(page, "Overview streets")).toBeVisible();
+    const readPrimary = () => page.evaluate(() => {
+      const map = window.__geolibreTestMap!;
+      return { center: [map.getCenter().lng, map.getCenter().lat], zoom: map.getZoom() };
+    });
+    const primaryView = await readPrimary();
+    const layoutTabs = page.getByRole("group", { name: "Open layout tabs" });
+    await layoutTabs.getByRole("button", { name: "Open print layout workspace" }).click();
+    const editor = page.getByRole("region", { name: "Layout workspace" });
+    const docs = editor.getByRole("region", { name: "Layout documents" });
+    await docs.getByRole("textbox", { name: "Layout name" }).fill("Valve sheet");
+    await docs.getByRole("button", { name: "New", exact: true }).click();
+    await editor.getByRole("combobox", { name: "Source map" }).selectOption({ label: "Valve inspection" });
+    await editor.getByText("Frame layers", { exact: true }).click();
+    await expect(editor.getByRole("listitem").filter({ hasText: "Inspection valves" })).toBeVisible();
+    await expect(editor.getByRole("listitem").filter({ hasText: "Overview streets" })).toHaveCount(0);
+    await expect(editor.getByRole("button", { name: "Export SVG", exact: true })).toBeEnabled({ timeout: 20_000 });
+
+    await editor.getByRole("button", { name: "Edit frame extent" }).click();
+    const canvas = editor.getByTestId("layout-linked-map").locator(".maplibregl-canvas");
+    await expect(canvas).toBeVisible();
+    const bounds = await canvas.boundingBox();
+    expect(bounds).not.toBeNull();
+    const x = bounds!.x + 180, y = bounds!.y + 150;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 160, y + 50, { steps: 8 });
+    await page.mouse.up();
+    await editor.getByRole("button", { name: "Save frame extent" }).click();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Project", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Save", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+    const download = await downloadPromise;
+    const buffer = readFileSync((await download.path())!);
+    const project = JSON.parse(buffer.toString());
+    const record = project.metadata["geolibre.mapViews"].documents.find((doc: { name: string }) => doc.name === "Valve inspection");
+    expect(project.printLayout.linkedMapFrame.mapId).toBe(record.id);
+    const linkedCenter = project.printLayout.linkedMapFrame.view.center as [number, number];
+    expect(Math.hypot(linkedCenter[0] - record.view.center[0], linkedCenter[1] - record.view.center[1])).toBeGreaterThan(0.001);
+    const currentView = await readPrimary();
+    expect(currentView.center[0]).toBeCloseTo(primaryView.center[0], 7);
+    expect(currentView.center[1]).toBeCloseTo(primaryView.center[1], 7);
+    expect(currentView.zoom).toBeCloseTo(primaryView.zoom, 7);
+    expect(project.metadata["geolibre.mapViews"].openIds).not.toContain(record.id);
+
+    await waitForMap(page);
+    const chooserPromise = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Project", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Open from" }).click();
+    await page.getByRole("menuitem", { name: "File…" }).click();
+    await (await chooserPromise).setFiles({ name: "linked-layout.geolibre.json", mimeType: "application/json", buffer });
+    await expect(mapTabs.getByRole("button", { name: "Map", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await layoutTabs.getByRole("button", { name: "Open print layout workspace" }).click();
+    await expect(editor.getByRole("combobox", { name: "Source map" })).toHaveValue(record.id);
+    const exportSvg = editor.getByRole("button", { name: "Export SVG", exact: true });
+    await expect(exportSvg).toBeEnabled({ timeout: 20_000 });
+    const svgPromise = page.waitForEvent("download");
+    await exportSvg.click();
+    const svg = await svgPromise;
+    expect(readFileSync((await svg.path())!, "utf8")).toContain("data:image/png;base64,");
+  });
+});

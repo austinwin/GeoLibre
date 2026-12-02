@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createDefaultPrintLayout, MAX_NAMED_PRINT_LAYOUTS, readNamedPrintLayouts, scrubPrintLayoutForLayers, useAppStore, useLayersWhen, type NamedPrintLayouts, type PrintLayoutConfig } from "@geolibre/core";
-import type { MapEngine } from "@geolibre/map";
+import { createDefaultPrintLayout, MAX_NAMED_PRINT_LAYOUTS, projectMapLayers, readNamedPrintLayouts, scrubPrintLayoutForLayers, useAppStore, useLayersWhen, type NamedPrintLayouts, type PrintLayoutConfig } from "@geolibre/core";
+import { rendererCapabilities, type MapEngine } from "@geolibre/map";
+import { useLinkedMapFrame } from "./print-layout/useLinkedMapFrame";
 import {
   Button,
   Input,
@@ -80,7 +81,7 @@ interface PrintLayoutDialogProps {
 export function PrintLayoutDialog({
   open,
   onOpenChange,
-  mapControllerRef,
+  mapControllerRef: liveMapControllerRef,
   workspace = false,
   onWorkspaceBusyChange,
   onWorkspaceLayoutChanged,
@@ -88,7 +89,7 @@ export function PrintLayoutDialog({
   const { t } = useTranslation();
   // Layers are only read while the dialog is open; it stays mounted closed (to
   // keep the layout being composed) without re-rendering on layer edits.
-  const layers = useLayersWhen(open);
+  const liveLayers = useLayersWhen(open);
   const projectName = useAppStore((s) => s.projectName);
   const legendConfig = useAppStore((s) => s.legend);
   const setLegendConfig = useAppStore((s) => s.setLegend);
@@ -116,14 +117,22 @@ export function PrintLayoutDialog({
     createPrintLayoutState(useAppStore.getState().printLayout),
   );
   const { layout, captured, mapFit, atlasBusy, exporting } = state;
-  const { captureMode, extentBbox } = layout;
+  const [editingFrame, setEditingFrame] = useState(false);
+  const linked = layout.linkedMapFrame;
+  const frame = useLinkedMapFrame(linked, open);
+  const mapControllerRef = linked ? frame.engineRef : liveMapControllerRef;
+  const layers = linked ? frame.sourceLayers ?? [] : liveLayers;
+  const captureMode = linked ? "viewport" : layout.captureMode;
+  const extentBbox = linked ? null : layout.extentBbox;
+  const canCapture = open && !editingFrame && (!linked || frame.ready);
 
   // Atlas / map series: one page per coverage-layer feature (GH #1291).
   const renderer = useAppStore((s) => s.primaryRenderer);
   // Atlas drives the live camera of a flat map (print-atlas-camera): a Style
   // Spec map's own (a MapLibre or Mapbox globe included), or the engine's on
   // a flat ArcGIS view; the ArcGIS SceneView and the Cesium globe have none.
-  const mapCapabilities = useMapCapabilities(mapControllerRef);
+  const liveCapabilities = useMapCapabilities(liveMapControllerRef);
+  const mapCapabilities = linked ? rendererCapabilities("maplibre", "mercator") : liveCapabilities;
   const projection = useAppStore((s) => s.preferences.map.projection);
   const atlasRendererSupported =
     mapCapabilities.flatProjection && (mapCapabilities.styleSpec || projection !== "globe");
@@ -143,7 +152,8 @@ export function PrintLayoutDialog({
     t,
   );
   const capture = useMapCapture({
-    open,
+    open: canCapture,
+    captureKey: linked ? `${namedLayouts.activeId ?? ""}:${frame.renderKey ?? ""}` : "live",
     mapControllerRef,
     captureMode,
     extentBbox,
@@ -246,7 +256,7 @@ export function PrintLayoutDialog({
     dispatch,
   });
   useAtlasAutoDrive({
-    open,
+    open: canCapture,
     layout,
     atlasEnabled,
     atlas,
@@ -259,7 +269,7 @@ export function PrintLayoutDialog({
   // A drawn extent fixes the ground area, so zooming would not reach the
   // requested denominator (it changes the crop size inversely); only allow
   // manual scale entry in viewport mode.
-  const scaleEditable = Boolean(captured) && captureMode !== "extent";
+  const scaleEditable = Boolean(captured) && captureMode !== "extent" && !linked;
   const { applyScale, scaleFocusedRef } = useScaleControl({
     mapControllerRef,
     captureMode,
@@ -305,7 +315,7 @@ export function PrintLayoutDialog({
   });
 
   const { dialogSize, controlsWidth } = state;
-  const layoutLocked = atlasBusy || exporting || state.drawingExtent;
+  const layoutLocked = atlasBusy || exporting || state.drawingExtent || editingFrame;
   useEffect(() => {
     onWorkspaceBusyChange?.(layoutLocked);
     return () => onWorkspaceBusyChange?.(false);
@@ -315,13 +325,13 @@ export function PrintLayoutDialog({
     documents: namedLayouts.documents.map((doc) => doc.id === namedLayouts.activeId ? { ...doc, layout } : doc),
   });
   const switchLayout = (collection: NamedPrintLayouts, next: PrintLayoutConfig) => {
-    const cleaned = scrubPrintLayoutForLayers(next, new Set(useAppStore.getState().layers.map((layer) => layer.id)));
+    const cleaned = scrubPrintLayoutForLayers(next, new Set(projectMapLayers(useAppStore.getState()).map((layer) => layer.id)));
     const documents = collection.documents.map((doc) => doc.id === collection.activeId ? { ...doc, layout: cleaned } : doc);
     setNamedPrintLayouts({ ...collection, documents }, cleaned);
     onWorkspaceLayoutChanged?.(collection.activeId);
     dispatch({ type: "replaceLayout", layout: cleaned });
     setLayoutName("");
-    void recapture(cleaned.captureMode === "extent" ? cleaned.extentBbox : null);
+    if (!linked && !cleaned.linkedMapFrame) void recapture(cleaned.captureMode === "extent" ? cleaned.extentBbox : null);
   };
   const createLayout = (duplicate: boolean) => {
     const collection = saveCurrent();
@@ -345,6 +355,25 @@ export function PrintLayoutDialog({
     const documents = namedLayouts.documents.filter((doc) => doc.id !== activeLayout.id);
     const next = documents[0];
     switchLayout({ documents, activeId: next?.id ?? null }, next?.layout ?? createDefaultPrintLayout());
+  };
+  const bindSource = (id: string) => {
+    const source = frame.maps.documents.find((doc) => doc.id === id);
+    const view = source && (source.id === frame.maps.activeId
+      ? liveMapControllerRef.current?.readView() ?? useAppStore.getState().mapView : source.view);
+    const next = source && view ? { mapId: source.id, view } : undefined;
+    if (JSON.stringify(linked) === JSON.stringify(next)) {
+      if (canCapture) void recapture();
+      return;
+    }
+    dispatch({ type: "replaceLayout", layout: { ...layout, linkedMapFrame: next } });
+  };
+  const finishFrameEdit = (save: boolean) => {
+    const engine = frame.engineRef.current;
+    setEditingFrame(false);
+    if (!engine || !linked) return;
+    if (save) {
+      dispatch({ type: "replaceLayout", layout: { ...layout, linkedMapFrame: { ...linked, view: engine.readView() } } });
+    } else engine.applyView(linked.view);
   };
   const editorProps = { layout, dispatch };
   const editors = (
@@ -391,6 +420,35 @@ export function PrintLayoutDialog({
             <Separator />
 
             <PageEditor {...editorProps} pageBackgroundDraft={state.pageBackgroundDraft} />
+            {(canEditLayouts || linked) && (frame.maps.documents.length > 0 || linked) && (
+              <section className="space-y-2 rounded-sm border p-2 text-xs" aria-label={t("proLayout.frameSource", { defaultValue: "Map frame source" })}>
+                <label className="flex flex-col gap-1 font-medium">{t("proLayout.sourceMap", { defaultValue: "Source map" })}
+                  <select className="h-7 w-full border bg-background px-1 font-normal" disabled={layoutLocked || !canEditLayouts}
+                    value={linked?.mapId ?? ""} onChange={(event) => bindSource(event.currentTarget.value)}>
+                    <option value="">{t("proLayout.activeMap", { defaultValue: "Follow active map" })}</option>
+                    {linked && !frame.sourceDoc && <option value={linked.mapId}>{t("proLayout.unavailableSource", { defaultValue: "Missing source map" })}</option>}
+                    {frame.maps.documents.map((doc) => <option key={doc.id} value={doc.id}>{doc.name}</option>)}
+                  </select>
+                </label>
+                {linked && frame.sourceDoc && <div className="flex flex-wrap gap-1">
+                  <Button size="sm" variant="outline" className="h-7" disabled={!canEditLayouts || layoutLocked || atlasActive || !frame.ready}
+                    onClick={() => setEditingFrame(true)}>{t("proLayout.editFrame", { defaultValue: "Edit frame extent" })}</Button>
+                  <Button size="sm" variant="outline" className="h-7" disabled={!canEditLayouts || layoutLocked || atlasActive}
+                    onClick={() => bindSource(linked.mapId)}>{t("proLayout.resetFrame", { defaultValue: "Use source map view" })}</Button>
+                </div>}
+                {linked && (!frame.sourceDoc || frame.failed)
+                  ? <p role="alert" className="text-destructive">{t("proLayout.frameUnavailable", { defaultValue: "This frame cannot be rendered. Choose another source map." })}</p>
+                  : linked && <p className="text-muted-foreground">{t("proLayout.frameHint", { defaultValue: "The frame keeps its own extent. Plugin-owned overlays aren’t included." })}</p>}
+                {linked && frame.sourceDoc && (
+                  <details className="border-t pt-1">
+                    <summary className="cursor-pointer">{t("proLayout.frameContents", { defaultValue: "Frame layers" })}</summary>
+                    <ul className="space-y-0.5 ps-3">{frame.sourceLayers?.slice().reverse().map((layer) =>
+                      <li key={layer.id} className={layer.visible ? undefined : "text-muted-foreground"}>{layer.name}</li>,
+                    )}</ul>
+                  </details>
+                )}
+              </section>
+            )}
             <MapFrameEditor {...editorProps} mapBackgroundDraft={state.mapBackgroundDraft} />
             {isMmPage && (
               <MapScaleEditor
@@ -403,7 +461,7 @@ export function PrintLayoutDialog({
                 applyScale={applyScale}
               />
             )}
-            <PrintExtentEditor
+            {!linked && <PrintExtentEditor
               captureMode={captureMode}
               extentBbox={extentBbox}
               drawingExtent={state.drawingExtent}
@@ -411,7 +469,7 @@ export function PrintLayoutDialog({
               onDrawExtent={handleDrawExtent}
               onClearExtent={handleClearExtent}
               onSetMode={setMode}
-            />
+            />}
 
             <Separator />
 
@@ -495,6 +553,8 @@ export function PrintLayoutDialog({
             <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border transition-colors group-hover:bg-primary" />
           </div>
 
+          <div className="relative min-h-0 min-w-0">
+            <div className="h-full min-h-0" inert={editingFrame || undefined}>
           <PreviewPane
             atlas={atlas}
             atlasBusy={atlasBusy}
@@ -504,7 +564,7 @@ export function PrintLayoutDialog({
             previewBoxRef={previewBoxRef}
             onRecapture={() => {
               if (atlasActive) void goToAtlasPage(clampedAtlasIndex);
-              else recapture();
+              else if (canCapture) recapture();
             }}
             onGoToAtlasPage={goToAtlasPage}
             arranging={state.arranging}
@@ -512,13 +572,28 @@ export function PrintLayoutDialog({
             layout={layout}
             dispatch={dispatch}
           />
+            </div>
+            {linked && frame.sourceDoc && (
+              <div className={editingFrame ? "absolute inset-0 z-10 flex flex-col overflow-hidden border bg-background" : "pointer-events-none absolute inset-0 overflow-hidden opacity-0"}
+                aria-hidden={!editingFrame || undefined} inert={!editingFrame || undefined}>
+                {editingFrame && <div className="flex flex-wrap items-center gap-2 border-b p-2 text-xs">
+                  <span className="flex-1 font-medium">{t("proLayout.adjustFrame", { defaultValue: "Pan or zoom to set the frame extent" })}</span>
+                  <Button size="sm" onClick={() => finishFrameEdit(true)}>{t("proLayout.saveFrame", { defaultValue: "Save frame extent" })}</Button>
+                  <Button size="sm" variant="outline" onClick={() => finishFrameEdit(false)}>{t("common.cancel")}</Button>
+                </div>}
+                <div className="min-h-0 overflow-auto">
+                  <div ref={frame.containerRef} style={frame.size} data-testid="layout-linked-map" />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         <ExportActions
           insetReady={insetState.ready}
           insetNeedsLocation={insetState.unavailable}
           ui={state}
-          hasCapture={Boolean(captured)}
+          hasCapture={Boolean(captured) && canCapture}
           georeferenced={canGeoPdf}
           atlasEnabled={atlasEnabled}
           atlas={atlas}

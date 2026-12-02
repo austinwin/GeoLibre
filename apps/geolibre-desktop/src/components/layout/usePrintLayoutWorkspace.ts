@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { readNamedPrintLayouts, scrubPrintLayoutForLayers, useAppStore } from "@geolibre/core";
+import { projectMapLayers, readNamedPrintLayouts, scrubPrintLayoutForLayers, useAppStore } from "@geolibre/core";
 
 /** Session tabs are separate from the layouts saved with the project. */
 export function usePrintLayoutWorkspace(generation: number, enabled: boolean) {
@@ -29,7 +29,7 @@ export function usePrintLayoutWorkspace(generation: number, enabled: boolean) {
     if (id && id !== current.activeId) {
       const target = current.documents.find((document) => document.id === id);
       if (!target) return;
-      const layerIds = new Set(state.layers.map((layer) => layer.id));
+      const layerIds = new Set(projectMapLayers(state).map((layer) => layer.id));
       // The root holds the freshest edits. Capture them before activating the
       // target; scrub references to layers that have since been deleted.
       const layout = scrubPrintLayoutForLayers(target.layout, layerIds);

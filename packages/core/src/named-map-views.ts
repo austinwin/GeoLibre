@@ -1,6 +1,6 @@
 import { normalizeBlankBackgroundColor, normalizeMapViewState } from "./project";
 import { normalizeMapCrs } from "./map-crs";
-import { DEFAULT_LAYER_STYLE, type GeoLibreLayer, type LayerStyle, type MapViewState } from "./types";
+import { DEFAULT_LAYER_STYLE, type GeoLibreLayer, type LayerGroup, type LayerStyle, type MapViewState } from "./types";
 
 /** Named camera/visibility workspaces share source layers and their data.
  * The root project fields remain authoritative for the active workspace.
@@ -168,4 +168,20 @@ export function keepLayersUsedByOtherMaps(state: {
     .flatMap((doc) => doc.layerIds ?? []));
   const retained = state.layers.filter((layer) => removedIds.has(layer.id) && referenced.has(layer.id));
   return retained.length ? projectMapLayers({ layers: retained, inactiveMapLayers: state.inactiveMapLayers }) : state.inactiveMapLayers;
+}
+
+/** Resolve a saved map for a read-only consumer without activating its tab,
+ * changing selection, touching undo history, or copying source features. */
+export function resolveNamedMapLayers(
+  state: { layers: GeoLibreLayer[]; inactiveMapLayers?: GeoLibreLayer[]; layerGroups: LayerGroup[] },
+  collection: NamedMapViews,
+  id: string,
+): { layers: GeoLibreLayer[]; layerGroups: LayerGroup[] } | undefined {
+  const document = collection.documents.find((doc) => doc.id === id);
+  if (!document) return undefined;
+  if (id === collection.activeId) return { layers: state.layers, layerGroups: state.layerGroups };
+  return {
+    layers: applyNamedPresentation(partitionMapLayers(projectMapLayers(state), document.layerIds).layers, document),
+    layerGroups: applyNamedVisibility(state.layerGroups, document.groupVisibility),
+  };
 }

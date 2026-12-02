@@ -22,6 +22,22 @@
  */
 
 import { removedLayerIdSet } from "./layer-ref-scrub";
+import { normalizeMapViewState } from "./project";
+import type { MapViewState } from "./types";
+
+export interface LinkedPrintMapFrame {
+  mapId: string;
+  /** Camera independent of the source map's open document view. */
+  view: MapViewState;
+}
+
+function linkedPrintMapFrame(raw: unknown): LinkedPrintMapFrame | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const frame = raw as Record<string, unknown>;
+  if (typeof frame.mapId !== "string" || !frame.mapId.trim() || frame.mapId.length > 128 ||
+      !frame.view || typeof frame.view !== "object" || Array.isArray(frame.view)) return undefined;
+  return { mapId: frame.mapId, view: normalizeMapViewState(frame.view) };
+}
 
 /** A page corner an overlay block can be pinned to. */
 export type PrintLayoutCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -213,6 +229,7 @@ export interface PrintLayoutConfig {
   elementOffsets: Partial<Record<PrintLayoutMovableElement, PrintLayoutElementOffset>>;
 
   // What the page captures
+  linkedMapFrame?: LinkedPrintMapFrame;
   captureMode: "viewport" | "extent";
   /** Drawn print extent as `[west, south, east, north]`; null when unset. */
   extentBbox: [number, number, number, number] | null;
@@ -513,6 +530,7 @@ export function normalizePrintLayoutConfig(value: unknown): PrintLayoutConfig | 
   const raw = value as Record<string, unknown>;
   const d = DEFAULT_PRINT_LAYOUT;
   const gridInterval = num(raw.gridInterval, d.gridInterval, 0, 10_000_000);
+  const linkedFrame = linkedPrintMapFrame(raw.linkedMapFrame);
   return {
     title: str(raw.title, d.title),
     subtitle: str(raw.subtitle, d.subtitle),
@@ -627,6 +645,7 @@ export function normalizePrintLayoutConfig(value: unknown): PrintLayoutConfig | 
     mapFrameBox: frameBox(raw.mapFrameBox),
     elementOffsets: elementOffsets(raw.elementOffsets),
 
+    ...(linkedFrame ? { linkedMapFrame: linkedFrame } : {}),
     captureMode: oneOf(raw.captureMode, ["viewport", "extent"] as const, d.captureMode),
     extentBbox: extent(raw.extentBbox),
 
@@ -661,6 +680,7 @@ export function isDefaultPrintLayout(config: PrintLayoutConfig): boolean {
  */
 export function printLayoutConfigsEqual(a: PrintLayoutConfig, b: PrintLayoutConfig): boolean {
   if (a === b) return true;
+  if (stableJson(a.linkedMapFrame) !== stableJson(b.linkedMapFrame)) return false;
   for (const key of Object.keys(DEFAULT_PRINT_LAYOUT) as (keyof PrintLayoutConfig)[]) {
     const left = a[key];
     const right = b[key];
