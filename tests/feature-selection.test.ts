@@ -22,6 +22,7 @@ import {
   selectionModeFromModifiers,
   suspendedCameraHandlers,
 } from "../packages/map/src/feature-selection";
+import { geojsonLayer } from "./helpers/layer-fixtures";
 import { NULL_GEOMETRY } from "./helpers/null-geometry";
 
 const point = (
@@ -268,7 +269,9 @@ describe("applyMatchedSelection", () => {
 
 describe("openLayerAttributeTable", () => {
   const seed = (selectedLayerId: string | null, ids: string[]) => {
+    useAppStore.getState().newProject({ name: "Table documents" });
     useAppStore.setState((s) => ({
+      layers: [geojsonLayer({ id: "L1" }), geojsonLayer({ id: "L2" })],
       selectedLayerId,
       selectedFeatureIds: ids,
       selectedFeatureId: ids.at(-1) ?? null,
@@ -285,18 +288,20 @@ describe("openLayerAttributeTable", () => {
     const state = useAppStore.getState();
     assert.equal(state.ui.attributeTableOpen, true);
     assert.equal(state.selectedLayerId, "L1");
+    assert.equal(state.attributeTableLayerId, "L1");
     assert.deepEqual(state.selectedFeatureIds, ["a", "b", "c"]);
     assert.equal(state.selectedFeatureId, "c");
   });
 
-  it("activates another layer and drops the old layer's per-layer ids", () => {
+  it("opens another layer’s table without replacing the existing map selection", () => {
     seed("L1", ["a"]);
     openLayerAttributeTable("L2");
     const state = useAppStore.getState();
     assert.equal(state.ui.attributeTableOpen, true);
-    assert.equal(state.selectedLayerId, "L2");
-    assert.deepEqual(state.selectedFeatureIds, []);
-    assert.equal(state.selectedFeatureId, null);
+    assert.equal(state.attributeTableLayerId, "L2");
+    assert.equal(state.selectedLayerId, "L1");
+    assert.deepEqual(state.selectedFeatureIds, ["a"]);
+    assert.equal(state.selectedFeatureId, "a");
   });
 });
 

@@ -49,6 +49,7 @@ export {
   type GpsStatusFix,
   IDENTIFY_ALL_LAYERS_ID,
   type IdentifyState,
+  attributeTableSelection,
   identifyAllIncludes,
   identifyStateWithoutLayers,
   resolveIdentifyTarget,

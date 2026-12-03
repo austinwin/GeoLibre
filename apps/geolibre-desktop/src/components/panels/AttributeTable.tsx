@@ -1,4 +1,4 @@
-import { openLayerAttributeTable, zoomToSelection } from "../../lib/selection-actions";
+import { openLayerAttributeTable, zoomToTableSelection } from "../../lib/selection-actions";
 import { copyContextText } from "../../lib/map-context-helpers";
 import { formatAttributeValue } from "../../lib/vector-export";
 import { AttributeFieldHeader } from "./attribute-table/AttributeFieldHeader";
@@ -21,6 +21,7 @@ import {
 import { AttributeBulkEditDialog, ColumnFilterBar } from "./AttributeBulkEditDialog";
 import { useTranslation } from "react-i18next";
 import {
+  attributeTableSelection,
   editorTrackingFieldNames,
   ensureEditorTrackingFields,
   isDuckDBQueryLayer,
@@ -220,43 +221,38 @@ export function AttributeTable({
   // rightmost, so the move-left/right actions and their guards swap.
   const isRtl = document.documentElement.dir === "rtl";
   const tableSectionRef = useRef<HTMLElement>(null);
+  const tableTabsRef = useRef<HTMLDivElement>(null);
   const tableResizeGuideRef = useRef<HTMLDivElement>(null);
   // The Radix ScrollArea viewport, used as the virtualizer's scroll container.
   const scrollViewportRef = useRef<HTMLDivElement>(null);
-  const selectedLayerId = useAppStore((s) => s.selectedLayerId);
+  const selectedLayerId = useAppStore((s) => s.attributeTableLayerId ?? s.selectedLayerId);
+  const mapLayerId = useAppStore((s) => s.selectedLayerId);
   const attributeFilter = useAppStore((s) => s.attributeFilter);
   const setAttributeFilter = useAppStore((s) => s.setAttributeFilter);
-  const selectedFeatureId = useAppStore((s) => s.selectedFeatureId);
-  const selectedFeatureIds = useAppStore((s) => s.selectedFeatureIds);
-  const selectFeature = useAppStore((s) => s.selectFeature);
-  const selectFeatures = useAppStore((s) => s.selectFeatures);
+  const selectedFeatureId = useAppStore((s) => attributeTableSelection(s, s.attributeTableLayerId ?? s.selectedLayerId).anchor);
+  const selectedFeatureIds = useAppStore((s) => attributeTableSelection(s, s.attributeTableLayerId ?? s.selectedLayerId).ids);
+  const selectFeatures = (ids: string[], anchor?: string | null) => {
+    if (selectedLayerId === null) return;
+    const state = useAppStore.getState();
+    if (mobileShell && state.selectedLayerId !== selectedLayerId) state.selectLayer(selectedLayerId);
+    state.selectAttributeTableFeatures(selectedLayerId, ids, anchor);
+  };
+  const selectFeature = (id: string | null) => selectFeatures(id === null ? [] : [id], id);
   const [cardViewOverride, setCardViewOverride] = useState<boolean | null>(null);
   const useCardView = mobileShell && (cardViewOverride ?? true);
   const attributeTableOpen = useAppStore((s) => s.ui.attributeTableOpen);
   const setAttributeTableOpen = useAppStore((s) => s.setAttributeTableOpen);
-  const projectGeneration = useAppStore(s => s.projectGeneration);
-  const [tableTabs, setTableTabs] = useState<{ generation: number; ids: string[] }>({ generation: projectGeneration, ids: [] });
-  // Retain only IDs. One virtualized editor is reused, so switching tabs cannot
-  // mount multiple expensive grids or duplicate a writeback session.
-  useEffect(() => {
-    if (!attributeTableOpen || mobileShell || !selectedLayerId) return;
-    const selected = useAppStore.getState().layers.find(l => l.id === selectedLayerId);
-    if (!selected || !canOpenLayerAttributeTable(selected)) return;
-    setTableTabs(current => {
-      const ids = current.generation === projectGeneration ? current.ids : [];
-      return ids.includes(selectedLayerId) ? current : { generation: projectGeneration, ids: [...ids, selectedLayerId].slice(-32) };
-    });
-  }, [attributeTableOpen, mobileShell, selectedLayerId, projectGeneration]);
-  const openTableTabs = tableTabs.generation === projectGeneration ? tableTabs.ids : [];
+  const projectGeneration = useAppStore((s) => s.projectGeneration);
+  const openTableTabs = useAppStore((s) => s.attributeTableLayerIds);
+  const closeTable = useAppStore((s) => s.closeAttributeTableLayer);
   const closeTableTab = (id: string) => {
-    const ids = openTableTabs.filter(tabId => tabId !== id && useAppStore.getState().layers.some(l => l.id === tabId));
-    setTableTabs({generation: projectGeneration, ids});
-    if (id === selectedLayerId) {
-      setFieldsDocument(null);
-      const next = ids.at(-1);
-      if (next) openLayerAttributeTable(next);
-      else setAttributeTableOpen(false);
-    }
+    closeTable(id);
+    if (id !== selectedLayerId) return;
+    setFieldsDocument(null);
+    requestAnimationFrame(() => {
+      const activeTab = tableTabsRef.current?.querySelector<HTMLButtonElement>('[data-table-tab][aria-pressed="true"]');
+      if (activeTab?.isConnected && (!document.activeElement || document.activeElement === document.body)) activeTab.focus();
+    });
   };
   const setDashboardOpen = useAppStore((s) => s.setDashboardOpen);
   const updateLayer = useAppStore((s) => s.updateLayer);
@@ -1342,16 +1338,37 @@ export function AttributeTable({
         ref={tableResizeGuideRef}
         className="pointer-events-none fixed left-0 right-0 z-50 hidden h-px bg-primary shadow-[0_0_0_1px_hsl(var(--primary)/0.25)]"
       />
-      {!mobileShell && openTableTabs.length > 0 && <div className="pro-attribute-tabs flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30 px-1" role="group" aria-label={t("proTable.tabs", { defaultValue: "Open attribute tables" })}>
+      {!mobileShell && openTableTabs.length > 0 && <div ref={tableTabsRef} className="pro-attribute-tabs flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30 px-1" role="group"
+        aria-label={t("proTable.tabs", { defaultValue: "Open attribute tables" })}
+        onKeyDown={(event) => {
+          if (event.altKey || event.shiftKey || event.ctrlKey || event.metaKey) return;
+          const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-table-tab]"));
+          const index = tabs.findIndex((tab) => tab === event.target);
+          if (index < 0) return;
+          let next: number;
+          switch (event.key) {
+            case "Home": next = 0; break;
+            case "End": next = tabs.length - 1; break;
+            case "ArrowLeft": next = (index + (isRtl ? 1 : -1) + tabs.length) % tabs.length; break;
+            case "ArrowRight": next = (index + (isRtl ? -1 : 1) + tabs.length) % tabs.length; break;
+            default: return;
+          }
+          event.preventDefault();
+          tabs[next].focus();
+        }}>
         {openTableTabs.map(id => {
           const tabLayer = useAppStore.getState().layers.find(l => l.id === id);
           if (!tabLayer || !canOpenLayerAttributeTable(tabLayer)) return null;
           const active = id === selectedLayerId;
           return <div key={id} data-pro-document-tab="" data-active={active} className={`flex shrink-0 items-center border-b-2 ${active ? "border-b-primary bg-card" : "border-transparent hover:bg-accent"}`}>
-            <button type="button" aria-pressed={active} className="flex h-7 max-w-48 items-center gap-1 px-2 text-xs" onClick={() => openLayerAttributeTable(id)}><TableProperties className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{tabLayer.name}</span></button>
+            <button type="button" data-table-tab="" title={tabLayer.name} aria-pressed={active} className="flex h-7 max-w-48 items-center gap-1 px-2 text-xs" onClick={() => openLayerAttributeTable(id)}><TableProperties className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{tabLayer.name}</span></button>
             <button type="button" className="px-1 hover:bg-accent" aria-label={t("proTable.closeTab", { defaultValue: "Close {{name}} table", name: tabLayer.name })} onClick={() => closeTableTab(id)}><X className="h-3 w-3" /></button>
           </div>;
         })}
+        {selectedLayerId !== mapLayerId && <span className="pro-table-context ms-auto flex shrink-0 items-center px-2 text-[10px] text-muted-foreground"
+          title={t("proTable.independentViewHint", { defaultValue: "This table stays open when you select another layer in Contents" })}>
+          {t("proTable.independentView", { defaultValue: "Independent view" })}
+        </span>}
       </div>}
       {showFields && layer ? <>
         <div className="pro-table-toolbar flex shrink-0 items-center justify-between gap-2 border-b px-2 py-1">
@@ -1527,7 +1544,7 @@ export function AttributeTable({
             </Button>
             <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!layer?.geojson || selectedIdSet.size === 0}
               title={t("proTable.zoomSelection", { defaultValue: "Zoom To Selection" })} aria-label={t("proTable.zoomSelection", { defaultValue: "Zoom To Selection" })}
-              onClick={() => zoomToSelection(mapControllerRef.current)}><Crosshair className="size-4" /></Button>
+              onClick={() => { if (layer) zoomToTableSelection(mapControllerRef.current, layer.id); }}><Crosshair className="size-4" /></Button>
           </>}
           {!isEditing && <>
             <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!hasAttributeSource || filtered.length === 0}
@@ -1542,6 +1559,18 @@ export function AttributeTable({
             disabled={selectedIdSet.size === 0} onClick={() => { setHighlightedRecords([]); selectFeature(null); }}>
             <MousePointerSquareDashed className="size-4" />
           </Button>
+          {desktopRecords && selectedLayerId !== mapLayerId && <Button variant="ghost" size="icon" className="h-7 w-7"
+            disabled={!layer?.geojson || selectedIdSet.size === 0}
+            title={t("proTable.showSelectionOnMap", { defaultValue: "Show table selection on map" })}
+            aria-label={t("proTable.showSelectionOnMap", { defaultValue: "Show table selection on map" })}
+            onClick={() => {
+              if (!layer) return;
+              const ids = attributeRows.filter((row) => selectedIdSet.has(row.featureId)).map((row) => row.featureId);
+              if (!ids.length) return;
+              const state = useAppStore.getState();
+              state.selectLayer(layer.id);
+              state.selectFeatures(ids, selectedFeatureId);
+            }}><MousePointerSquareDashed className="size-4 text-primary" /></Button>}
           {desktopRecords && <Button variant="ghost" size="icon" className="h-7 w-7" disabled={selectedIdSet.size === 0}
             title={t("proTable.copySelection", { defaultValue: "Copy Selection" })} aria-label={t("proTable.copySelection", { defaultValue: "Copy Selection" })}
             onClick={() => copyRows(sortAttributeRows(attributeRows.filter(row => selectedIdSet.has(row.featureId)), sortSpecs))}><Copy className="size-4" /></Button>}

@@ -5583,3 +5583,21 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
     background-color: #f7f9fc;
   }
 }
+
+@media (min-width: 768px) {
+  [data-pro-workspace="true"] .pro-attribute-tabs {
+    min-height: 28px;
+    padding-inline-start: 4px;
+    gap: 2px;
+  }
+  [data-pro-workspace="true"] .pro-attribute-tabs button[data-table-tab] {
+    min-height: 26px;
+  }
+  [data-pro-workspace="true"] .pro-attribute-tabs .pro-table-context {
+    position: sticky;
+    inset-inline-end: 0;
+    border-inline-start: 1px solid var(--pro-rule);
+    background: var(--pro-chrome);
+    font-size: 11px;
+  }
+}

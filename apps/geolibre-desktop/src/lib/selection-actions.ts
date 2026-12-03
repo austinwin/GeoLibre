@@ -1,4 +1,5 @@
 import {
+  attributeTableSelection,
   featureSelectionId,
   invertSelection,
   useAppStore,
@@ -66,13 +67,24 @@ export function activateLayerPreservingSelection(layerId: string): void {
 }
 
 /**
- * Make a layer active and open its attribute table, keeping a selection made
- * on that layer (see {@link activateLayerPreservingSelection}).
+ * Open or activate the layer's table document without switching Contents
+ * selection or the map's current feature selection.
  *
  * @param layerId - The layer whose attribute table to open.
  */
 export function openLayerAttributeTable(layerId: string): void {
   useAppStore.getState().activateAttributeTableLayer(layerId);
+}
+
+/** Fit the map to an open table's selection, not to the Contents selection. */
+export function zoomToTableSelection(controller: MapEngine | null, layerId: string): void {
+  const state = useAppStore.getState();
+  const layer = state.layers.find((candidate) => candidate.id === layerId);
+  const { ids } = attributeTableSelection(state, layerId);
+  if (!layer?.geojson || !ids.length) return;
+  const wanted = new Set(ids);
+  const validIds = layer.geojson.features.map(featureSelectionId).filter((id) => wanted.has(id));
+  if (validIds.length) controller?.highlightFeature(layer, validIds, { fit: true });
 }
 
 /**

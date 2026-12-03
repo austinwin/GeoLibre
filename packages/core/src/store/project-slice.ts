@@ -247,10 +247,14 @@ export const createProjectSlice: SliceCreator<ProjectSlice> = (set, get) => ({
       cameraAltitude: null,
       attributeFilter: "",
       attributeTableSessions: {},
+      attributeTableLayerId: null,
+      attributeTableLayerIds: [],
       // Don't carry an active story presentation into a different project.
       ui: {
         ...s.ui,
         attributeTableDrafts: {},
+        attributeTableEditLayerId: null,
+        attributeTableOpen: false,
         storymapPresenting: false,
         storymapReturnToEditor: false,
         storymapLayerOpacity: {},
@@ -335,6 +339,8 @@ export const createProjectSlice: SliceCreator<ProjectSlice> = (set, get) => ({
       selectedFeatureIds: [],
       attributeFilter: "",
       attributeTableSessions: {},
+      attributeTableLayerId: null,
+      attributeTableLayerIds: [],
       comparePin: null,
       featureSelectionActive: false,
       // A project that saved an Identify target (issue #2688) opens with it
@@ -359,6 +365,8 @@ export const createProjectSlice: SliceCreator<ProjectSlice> = (set, get) => ({
       ui: {
         ...s.ui,
         attributeTableDrafts: {},
+        attributeTableEditLayerId: null,
+        attributeTableOpen: false,
         storymapPresenting: presentStory,
         // A bundled story auto-presents for viewing, so exiting it should
         // not pop open the editor (#918).

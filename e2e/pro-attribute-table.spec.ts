@@ -116,3 +116,65 @@ test("reviews field types, changes table visibility, and returns to the same rec
   await back.click();
   await expect(panel.getByRole("button", { name: "pressure", exact: true })).toBeVisible();
 });
+
+test("keeps table documents independent from Contents and scopes selection tools to the open table", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await waitForMap(page, "/?theme=light");
+  const upload = (layerName: string, names: string[], lat: number) => dropGeoJson(page, layerName, JSON.stringify({
+    type: "FeatureCollection",
+    features: names.map((name, index) => ({
+      type: "Feature", id: String(index + 1),
+      geometry: { type: "Point", coordinates: [-95.39 + index * 0.01, lat] },
+      properties: { name },
+    })),
+  }));
+  const open = async (name: string) => {
+    await layerRow(page, name).getByRole("button", { name: "Layer actions", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Open attribute table", exact: true }).click();
+  };
+  const layerButton = (name: string) => layerRow(page, name).getByRole("button", { name, exact: true });
+  const panel = page.getByRole("region", { name: "Attribute table", exact: true });
+  const search = panel.getByRole("textbox", { name: "Search attributes", exact: true });
+  const statuses = panel.getByTestId("attribute-table-status");
+  await upload("Water mains", ["M-101", "M-102"], 29.76);
+  await open("Water mains");
+  await search.fill("M-101");
+  await upload("Valves", ["V-201", "V-202"], 29.77);
+  await layerButton("Valves").click();
+  await expect(layerButton("Valves")).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("cell", { name: "M-101", exact: true })).toBeVisible();
+  const openTabs = panel.getByRole("group", { name: "Open attribute tables" });
+  await expect(openTabs.getByRole("button", { name: "Valves", exact: true })).toHaveCount(0);
+  await open("Valves");
+  await search.fill("V-201");
+  const valveTab = openTabs.getByRole("button", { name: "Valves", exact: true });
+  const mainsTab = openTabs.getByRole("button", { name: "Water mains", exact: true });
+  await valveTab.press("Home");
+  await expect(mainsTab).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(search).toHaveValue("M-101");
+  await expect(openTabs.getByText("Independent view", { exact: true })).toBeVisible();
+  await expect(layerButton("Valves")).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Record 1", exact: true }).click();
+  await expect(statuses).toContainText("1 of 2 selected");
+  await expect(layerButton("Valves")).toHaveAttribute("aria-pressed", "true");
+
+  const ribbon = page.getByRole("region", { name: "Workspace ribbon" });
+  await ribbon.getByRole("tab", { name: "Table", exact: true }).click();
+  const clear = ribbon.getByRole("button", { name: "Clear Table Selection", exact: true });
+  await clear.click();
+  await expect(statuses).toContainText("0 of 2 selected");
+  await panel.getByRole("button", { name: "Record 1", exact: true }).click();
+  const screenshotPath = process.env.GEOLIBRE_INDEPENDENT_TABLES_SCREENSHOT;
+  if (screenshotPath) {
+    await expect(page.getByText(/^Added .+ to the Layers panel/)).toBeHidden();
+    const screenshot = await page.screenshot({ path: screenshotPath, animations: "disabled" });
+    await testInfo.attach("independent-table-workspace", { body: screenshot, contentType: "image/png" });
+  }
+  await panel.getByRole("button", { name: "Show table selection on map", exact: true }).click();
+  await expect(layerButton("Water mains")).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Close Water mains table", exact: true }).click();
+  await expect(valveTab).toHaveAttribute("aria-pressed", "true");
+  await expect(search).toHaveValue("V-201");
+  await expect(layerButton("Water mains")).toHaveAttribute("aria-pressed", "true");
+});

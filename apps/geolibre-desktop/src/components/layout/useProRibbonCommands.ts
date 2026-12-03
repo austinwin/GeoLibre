@@ -1,5 +1,6 @@
 import { PRO_CREATE_PANEL, PRO_MODIFY_PANEL, PRO_ATTRIBUTES_PANEL } from "./pro-editing-panels";
 import {
+  attributeTableSelection,
   DEFAULT_LAYER_STYLE,
   pluginOwnsPaint,
   styleValue,
@@ -22,7 +23,7 @@ import { useDesktopSettingsStore } from "../../hooks/useDesktopSettings";
 import { BROWSER_PANEL_ID } from "../../hooks/useRegisterBrowserPanel";
 import type { Command } from "../../lib/commands";
 import { editMenuItemCapability } from "../../lib/deployment-gates";
-import { clearFeatureSelection, openLayerAttributeTable, zoomToSelection } from "../../lib/selection-actions";
+import { clearFeatureSelection, openLayerAttributeTable, zoomToSelection, zoomToTableSelection } from "../../lib/selection-actions";
 import { canOpenLayerAttributeTable } from "../../lib/attribute-table-source";
 import { getAttributePropertyNames } from "../../lib/expression-inputs";
 import { isMenuItemVisible, isMenuVisible } from "../../lib/ui-profile";
@@ -50,6 +51,8 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
   const activeLayer = useAppStore((s) => s.layers.find((layer) => layer.id === s.selectedLayerId));
   const renderer = useAppStore((s) => s.primaryRenderer);
   const tableOpen = useAppStore((s) => s.ui.attributeTableOpen);
+  const tableLayer = useAppStore((s) => s.layers.find((layer) => layer.id === (s.attributeTableLayerId ?? s.selectedLayerId)));
+  const tableHasSelection = useAppStore((s) => attributeTableSelection(s, s.attributeTableLayerId ?? s.selectedLayerId).ids.length > 0);
   if (!enabled) return [];
   const result: Command[] = [
     { id: "pro.catalog", title: t("proRibbon.catalog", { defaultValue: "Catalog" }), group: "Windows", icon: FolderOpen, run: () => { openRightPanel(BROWSER_PANEL_ID); } },
@@ -73,8 +76,15 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
   add("edit.selectByLocation", { id: "pro.select-location", title: t("proRibbon.selectLocation", { defaultValue: "Select By Location" }), group: "Selection", icon: Locate, run: () => setSelectByLocationOpen(true) }, twoSelectable);
   add("edit.clearSelection", { id: "pro.clear-selection", title: t("proRibbon.clear", { defaultValue: "Clear" }), group: "Selection", icon: X, run: clearFeatureSelection }, selection);
   add("edit.zoomToSelection", { id: "pro.zoom-selection", title: t("toolbar.item.zoomToSelection"), group: "Selection", icon: SquareDashed, run: () => zoomToSelection(mapControllerRef.current) }, selection);
+  if (tableOpen && tableLayer && canOpenLayerAttributeTable(tableLayer)) {
+    const id = tableLayer.id;
+    const group = "Table";
+    result.push({ id: "pro.close-table", title: t("attributeTable.close"), group, icon: X, run: () => useAppStore.getState().setAttributeTableOpen(false) });
+    add("edit.selectByExpression", { id: "pro.table-select-attributes", title: t("proRibbon.selectAttributes", { defaultValue: "Select By Attributes" }), group, icon: SquareFunction, run: () => setSelectByExpressionOpen(true, id) }, Boolean(tableLayer.geojson?.features?.length));
+    add("edit.clearSelection", { id: "pro.table-clear-selection", title: t("proTable.clearTableSelection", { defaultValue: "Clear Table Selection" }), group, icon: X, run: () => useAppStore.getState().selectAttributeTableFeatures(id, [], null) }, tableHasSelection);
+    add("edit.zoomToSelection", { id: "pro.table-zoom-selection", title: t("toolbar.item.zoomToSelection"), group, icon: SquareDashed, run: () => zoomToTableSelection(mapControllerRef.current, id) }, tableHasSelection && Boolean(tableLayer.geojson));
+  }
   if (activeLayer && canOpenLayerAttributeTable(activeLayer)) {
-    if (tableOpen) result.push({ id: "pro.close-table", title: t("attributeTable.close"), group: "Table", icon: X, run: () => useAppStore.getState().setAttributeTableOpen(false) });
     result.push({ id: "pro.attribute-table", title: t("layers.openAttributeTable"), group: "Data", icon: TableProperties, run: () => openLayerAttributeTable(activeLayer.id) });
   }
   // Start with the GeoJSON renderer path whose label style is directly controlled

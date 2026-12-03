@@ -6,7 +6,7 @@
  */
 import type { ComparePin } from "../compare";
 import { featureSelectionId } from "../selection";
-import type { SliceCreator } from "./types";
+import type { AppState, SliceCreator } from "./types";
 
 /**
  * Latest live device-GPS fix published by the GPS Tracking tool (issue #1316),
@@ -175,8 +175,12 @@ export interface SessionSlice {
   gpsStatus: GpsStatusFix | null;
   attributeFilter: string;
   /** Session-only table state keyed by source layer; never serialized. */
-  attributeTableSessions: Record<string, {ids:string[];anchor:string|null;filter:string}>;
+  attributeTableSessions: Record<string, TableSession>;
+  attributeTableLayerId: string | null;
+  attributeTableLayerIds: string[];
   activateAttributeTableLayer: (id: string) => void;
+  closeAttributeTableLayer: (id: string) => void;
+  selectAttributeTableFeatures: (layerId: string, ids: string[], anchor?: string | null) => void;
 
   setPointerCoords: (coords: [number, number] | null) => void;
   setPointerElevation: (elevation: number | null) => void;
@@ -196,7 +200,69 @@ export interface SessionSlice {
   setAttributeFilter: (filter: string) => void;
 }
 
-export const createSessionSlice: SliceCreator<SessionSlice> = (set) => ({
+interface TableSession {
+  ids: string[];
+  anchor: string | null;
+  filter: string;
+}
+
+const NO_RECORD_IDS: string[] = [];
+export function attributeTableSelection(state: AppState, layerId: string | null) {
+  if (layerId !== null && layerId === state.selectedLayerId) {
+    return { ids: state.selectedFeatureIds, anchor: state.selectedFeatureId };
+  }
+  const session = layerId && Object.hasOwn(state.attributeTableSessions, layerId)
+    ? state.attributeTableSessions[layerId] : undefined;
+  return { ids: session?.ids ?? NO_RECORD_IDS, anchor: session?.anchor ?? null };
+}
+
+function sessionWithSelection(state: AppState, layerId: string, ids: string[], anchor: string | null) {
+  return {
+    ...state.attributeTableSessions,
+    [layerId]: {
+      ids,
+      anchor,
+      filter: state.attributeTableLayerId === layerId ? state.attributeFilter
+        : (Object.hasOwn(state.attributeTableSessions, layerId) ? state.attributeTableSessions[layerId].filter : ""),
+    },
+  };
+}
+
+function activateTable(state: AppState, id: string) {
+  const previous = state.attributeTableLayerId;
+  const sessions = previous === null ? state.attributeTableSessions
+    : sessionWithSelection(state, previous, ...selectionArguments(state, previous));
+  return {
+    attributeTableLayerId: id,
+    attributeTableLayerIds: state.attributeTableLayerIds.includes(id)
+      ? state.attributeTableLayerIds : [...state.attributeTableLayerIds, id].slice(-32),
+    attributeTableSessions: sessions,
+    attributeFilter: previous === id ? state.attributeFilter : Object.hasOwn(sessions, id) ? sessions[id].filter : "",
+    ui: { ...state.ui, attributeTableOpen: true },
+  };
+}
+
+function selectionArguments(state: AppState, layerId: string): [string[], string | null] {
+  const { ids, anchor } = attributeTableSelection(state, layerId);
+  return [ids, anchor];
+}
+
+/** Drop table views scoped to layers that no longer belong to this map. */
+export function attributeTablesWithoutLayers(state: AppState, removedIds: ReadonlySet<string>) {
+  const sessions = Object.fromEntries(Object.entries(state.attributeTableSessions).filter(([id]) => !removedIds.has(id)));
+  const ids = state.attributeTableLayerIds.filter((id) => !removedIds.has(id));
+  const oldActive = state.attributeTableLayerId;
+  const activeWasRemoved = oldActive !== null && removedIds.has(oldActive);
+  const next = activeWasRemoved ? ids.at(-1) ?? null : oldActive;
+  return {
+    attributeTableLayerIds: ids,
+    attributeTableLayerId: next,
+    attributeTableSessions: sessions,
+    attributeFilter: activeWasRemoved ? (next && Object.hasOwn(sessions, next) ? sessions[next].filter : "") : state.attributeFilter,
+  };
+}
+
+export const createSessionSlice: SliceCreator<SessionSlice> = (set, get) => ({
   hoverTooltipsEnabled: true,
   setHoverTooltipsEnabled: (enabled) => set({ hoverTooltipsEnabled: enabled }),
   comparePin: null,
@@ -214,6 +280,8 @@ export const createSessionSlice: SliceCreator<SessionSlice> = (set) => ({
   gpsStatus: null,
   attributeFilter: "",
   attributeTableSessions: {},
+  attributeTableLayerId: null,
+  attributeTableLayerIds: [],
 
   setPointerCoords: (coords) =>
     set(coords ? { pointerCoords: coords } : { pointerCoords: null, pointerElevation: null }),
@@ -221,46 +289,70 @@ export const createSessionSlice: SliceCreator<SessionSlice> = (set) => ({
   setCameraAltitude: (altitude) => set({ cameraAltitude: altitude }),
   setGpsStatus: (fix) => set({ gpsStatus: fix }),
 
-  selectLayer: (id) =>
-    set({
-      selectedLayerId: id,
-      selectedFeatureId: null,
-      selectedFeatureIds: [],
-    }),
-  activateAttributeTableLayer: (id) => set(s => {
-    if (!s.layers.some(l => l.id === id)) return s;
-    if (s.selectedLayerId === id) return {ui:{...s.ui,attributeTableOpen:true}};
-    const source = s.layers.find(l => l.id === s.selectedLayerId);
-    const stableIds = new Set(source?.geojson?.features.flatMap((f, index) => f.id == null ? [] : [featureSelectionId(f,index)]) ?? []);
-    const sessions = {...s.attributeTableSessions, ...(s.selectedLayerId && s.ui.attributeTableOpen ? {
-      [s.selectedLayerId]: {ids:s.selectedFeatureIds.filter(id=>stableIds.has(id)),anchor:s.selectedFeatureId,filter:s.attributeFilter},
-    } : {})};
-    const previous = Object.hasOwn(sessions,id) ? sessions[id] : undefined;
-    // Restore only IDs that still exist for loaded GeoJSON sources. Remote
-    // rows may have been refreshed, so do not restore stale remote selection.
-    const target = s.layers.find(l => l.id === id);
-    const wanted = new Set(previous?.ids ?? []);
-    const ids = target?.geojson && wanted.size ? target.geojson.features.flatMap((f,index) => { const key = featureSelectionId(f,index); return f.id != null && wanted.has(key) ? [key] : []; }) : [];
+  selectLayer: (id) => set((state) => {
+    const previous = state.selectedLayerId;
+    const save = previous !== null && previous !== id && state.attributeTableLayerIds.includes(previous);
+    const sessions = save
+      ? sessionWithSelection(state, previous, state.selectedFeatureIds, state.selectedFeatureId)
+      : state.attributeTableSessions;
+    // Only open table documents keep selections from an earlier Contents
+    // visit; normal layer selection still clears unrelated feature ids.
+    const saved = previous !== id && id !== null && state.attributeTableLayerIds.includes(id)
+      && Object.hasOwn(sessions, id) ? sessions[id] : undefined;
+    const layer = saved?.ids.length ? state.layers.find((candidate) => candidate.id === id) : undefined;
+    const wanted = new Set(saved?.ids);
+    const ids = layer?.geojson?.features.flatMap((feature, index) => {
+      const key = featureSelectionId(feature, index);
+      return feature.id != null && wanted.has(key) ? [key] : [];
+    }) ?? [];
     return {
-      selectedLayerId:id,selectedFeatureIds:ids,
-      selectedFeatureId:previous?.anchor != null && ids.includes(previous.anchor) ? previous.anchor : ids.at(-1) ?? null,
-      attributeFilter:previous?.filter ?? "",
-      attributeTableSessions:sessions,ui:{...s.ui,attributeTableOpen:true},
+      selectedLayerId: id,
+      selectedFeatureIds: ids,
+      selectedFeatureId: saved?.anchor != null && ids.includes(saved.anchor) ? saved.anchor : ids.at(-1) ?? null,
+      attributeTableSessions: sessions,
     };
   }),
-  // `""` is a valid feature id; only `null` clears the selection.
-  selectFeature: (id) =>
-    set({ selectedFeatureId: id, selectedFeatureIds: id === null ? [] : [id] }),
-  selectFeatures: (ids, anchorId) =>
-    set({
+  activateAttributeTableLayer: (id) => set((state) =>
+    state.layers.some((layer) => layer.id === id) ? activateTable(state, id) : state,
+  ),
+  closeAttributeTableLayer: (id) => set((state) => {
+    if (!state.attributeTableLayerIds.includes(id)) return state;
+    const previousIndex = state.attributeTableLayerIds.indexOf(id);
+    const ids = state.attributeTableLayerIds.filter((candidate) => candidate !== id);
+    if (state.attributeTableLayerId !== id) return { attributeTableLayerIds: ids };
+    const next = ids[Math.min(previousIndex, ids.length - 1)];
+    if (next) return { ...activateTable(state, next), attributeTableLayerIds: ids };
+    return {
+      attributeTableLayerId: null,
+      attributeTableLayerIds: [],
+      attributeTableSessions: sessionWithSelection(state, id, ...selectionArguments(state, id)),
+      attributeFilter: "",
+      ui: { ...state.ui, attributeTableOpen: false },
+    };
+  }),
+  selectAttributeTableFeatures: (layerId, ids, requestedAnchor) => set((state) => {
+    if (!state.layers.some((layer) => layer.id === layerId)) return state;
+    const anchor = requestedAnchor != null && ids.includes(requestedAnchor) ? requestedAnchor : ids.at(-1) ?? null;
+    if (state.selectedLayerId === layerId) return {
       selectedFeatureIds: ids,
-      // Enforce the documented invariant for every caller: the anchor is
-      // always a member of the set (or null when empty). A supplied anchor
-      // that isn't in `ids` falls back to the last id rather than pointing
-      // the map fit / calculator sample at an unselected feature.
-      selectedFeatureId:
-        anchorId != null && ids.includes(anchorId) ? anchorId : (ids.at(-1) ?? null),
-    }),
+      selectedFeatureId: anchor,
+      attributeTableSessions: sessionWithSelection(state, layerId, ids, anchor),
+    };
+    return { attributeTableSessions: sessionWithSelection(state, layerId, ids, anchor) };
+  }),
+  // `""` is a valid feature id; only `null` clears the selection.
+  selectFeature: (id) => get().selectFeatures(id === null ? [] : [id], id),
+  selectFeatures: (ids, requestedAnchor) => set((state) => {
+    // The anchor is always in the set (or null when empty).
+    const anchor = requestedAnchor != null && ids.includes(requestedAnchor) ? requestedAnchor : ids.at(-1) ?? null;
+    const id = state.selectedLayerId;
+    return {
+      selectedFeatureIds: ids,
+      selectedFeatureId: anchor,
+      ...(id !== null && state.attributeTableLayerIds.includes(id)
+        ? { attributeTableSessions: sessionWithSelection(state, id, ids, anchor) } : {}),
+    };
+  }),
   setIdentifyLayer: (id) => set({ identifyLayerId: id, identifyLayerIds: null }),
   setIdentifyState: ({ identifyLayerId, identifyLayerIds }) =>
     set({ identifyLayerId, identifyLayerIds }),

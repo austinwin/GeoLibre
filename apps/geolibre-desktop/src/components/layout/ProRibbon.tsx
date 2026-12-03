@@ -104,7 +104,7 @@ const tabs: readonly RibbonTab[] = [
     { label: "Layer", ids: ["pro.label-toggle", "pro.symbology"] },
   ] },
   { label: "Table", contextual: true, groups: [
-    { label: "Selection", ids: ["pro.select-attributes", "pro.zoom-selection", "pro.clear-selection"] },
+    { label: "Selection", ids: ["pro.table-select-attributes", "pro.table-zoom-selection", "pro.table-clear-selection"] },
     { label: "View", ids: ["pro.close-table"] },
   ] },
   { label: "Data", contextual: true, groups: [
@@ -269,6 +269,11 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                     const large = big.length ? big : items.length <= 3 ? items : [];
                     const compact = big.length ? small : items.length <= 3 ? [] : items;
                     const renderCommand = (command: Command, large: boolean) => {
+                      const label = command.id === "pro.table-clear-selection"
+                        ? t("proRibbon.clearSelectionShort", { defaultValue: "Clear selection" })
+                        : command.id === "pro.close-table"
+                          ? t("proRibbon.closeTableShort", { defaultValue: "Close table" })
+                          : command.title;
                       const alternatives = large && command.id === "add.vector"
                         ? ["add.raster", "add.geoparquet", "add.flatgeobuf", "add.pmtiles", "add.stac"]
                           .filter((id) => !group.ids.includes(id))
@@ -279,11 +284,11 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                         : [];
                       const action = (
                         <button key={command.id} type="button" disabled={Boolean(command.disabledReason)}
-                          data-ribbon-size={large ? "large" : "small"}
+                          data-ribbon-size={large ? "large" : "small"} aria-label={label !== command.title ? command.title : undefined}
                           title={command.disabledReason ?? command.detail ?? command.title} onClick={command.run}
                           className={`pro-ribbon-command flex shrink-0 items-center border border-transparent text-[11px] leading-tight text-foreground hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${large ? "h-[72px] w-[64px] flex-col justify-start gap-1 px-1 py-1.5 text-center" : "h-[23px] max-w-[144px] justify-start gap-1 px-1 text-start"}`}>
                           <ProGisIcon command={command} large={large} />
-                          <span className={large ? "line-clamp-2" : "truncate"}>{command.title}</span>
+                          <span className={large ? "line-clamp-2" : "truncate"}>{label}</span>
                         </button>
                       );
                       if (!alternatives.length) return action;

@@ -29,7 +29,7 @@ import {
 } from "../imported-document-paths";
 import { withRasterSourceDefaults } from "../raster-source-defaults";
 import { scrubPrintLayoutForRemovedLayers } from "../print-layout-config";
-import { comparePinWithoutLayers, identifyStateWithoutLayers } from "./session-slice";
+import { attributeTablesWithoutLayers, comparePinWithoutLayers, identifyStateWithoutLayers } from "./session-slice";
 import {
   DEFAULT_LAYER_STYLE,
   shouldUseTiledRendering,
@@ -311,6 +311,8 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
       return {
         layers: normalizeGroupContiguity(layers),
         selectedLayerId: layer.id,
+        selectedFeatureId: null,
+        selectedFeatureIds: [],
         isDirty: true,
       };
     }),
@@ -320,6 +322,7 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
       if (!s.layers.some((item) => item.id === id)) return s;
       const inactiveMapLayers = keepLayersUsedByOtherMaps(s, new Set([id]));
       const retained = inactiveMapLayers !== s.inactiveMapLayers;
+      const tablePatch = attributeTablesWithoutLayers(s, new Set([id]));
       return {
         // Re-derive any layer whose joins consumed the removed layer: with
         // the source gone the join resolves to nothing, so its previously
@@ -345,12 +348,14 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
             : s.selectedLayerId,
         selectedFeatureId: s.selectedLayerId === id ? null : s.selectedFeatureId,
         selectedFeatureIds: s.selectedLayerId === id ? [] : s.selectedFeatureIds,
-        attributeTableSessions: Object.fromEntries(Object.entries(s.attributeTableSessions).filter(([key]) => key !== id)),
+        ...tablePatch,
         ...identifyStateWithoutLayers(s, new Set([id])),
         comparePin: comparePinWithoutLayers(s, new Set([id])),
         ui: {
           ...s.ui,
           attributeTableDrafts: scrubAttributeTableDrafts(s.ui.attributeTableDrafts, id),
+          attributeTableOpen: s.attributeTableLayerId === id && !tablePatch.attributeTableLayerId ? false : s.ui.attributeTableOpen,
+          attributeTableEditLayerId: s.ui.attributeTableEditLayerId === id ? null : s.ui.attributeTableEditLayerId,
           selectByExpressionLayerId:
             s.ui.selectByExpressionLayerId === id ? null : s.ui.selectByExpressionLayerId,
           selectByLocationLayerId:

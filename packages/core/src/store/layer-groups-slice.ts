@@ -18,7 +18,7 @@ import {
   scrubWidgetsForRemovedLayers,
 } from "../layer-ref-scrub";
 import { scrubPrintLayoutForRemovedLayers } from "../print-layout-config";
-import { comparePinWithoutLayers, identifyStateWithoutLayers } from "./session-slice";
+import { attributeTablesWithoutLayers, comparePinWithoutLayers, identifyStateWithoutLayers } from "./session-slice";
 import type { LayerGroup } from "../types";
 import {
   cascadeJoinRefreshForRemoved,
@@ -138,11 +138,13 @@ export const createLayerGroupsSlice: SliceCreator<LayerGroupsSlice> = (set, get)
       if (removeChildren && removedIds.size > 0) {
         layers = cascadeJoinRefreshForRemoved(layers, discardedIds);
       }
+      const tablePatch = removeChildren ? attributeTablesWithoutLayers(s, removedIds) : null;
       const selectionRemoved =
         removeChildren && s.selectedLayerId !== null && removedIds.has(s.selectedLayerId);
       return {
         layers,
         inactiveMapLayers,
+        ...tablePatch,
         layerGroups: s.layerGroups
           .filter((g) => !groupIds.has(g.id))
           .map((g) => (g.parentId === id ? { ...g, parentId: removedGroup.parentId } : g)),
@@ -172,6 +174,10 @@ export const createLayerGroupsSlice: SliceCreator<LayerGroupsSlice> = (set, get)
         ui: removeChildren
           ? {
               ...s.ui,
+              attributeTableOpen: s.attributeTableLayerId && removedIds.has(s.attributeTableLayerId) && !tablePatch?.attributeTableLayerId
+                ? false : s.ui.attributeTableOpen,
+              attributeTableEditLayerId: s.ui.attributeTableEditLayerId && removedIds.has(s.ui.attributeTableEditLayerId)
+                ? null : s.ui.attributeTableEditLayerId,
               attributeTableDrafts: scrubAttributeTableDrafts(
                 s.ui.attributeTableDrafts,
                 removedIds,

@@ -10,6 +10,7 @@
  * rather than importing it, so the slices (whose `newProject`/`loadProject`
  * call {@link clearHistory}) can depend on this module without a cycle.
  */
+import { attributeTablesWithoutLayers } from "./session-slice";
 import { shallow } from "zustand/shallow";
 import type { StoreApi } from "zustand";
 import type { TemporalState, ZundoOptions } from "zundo";
@@ -302,13 +303,25 @@ function finishHistoryStep(previousBasemapStyleUrl: string): void {
   // clears it, as removing the layer would, so redo cannot revive it.
   const comparePinPatch =
     s.comparePin && !layerIds.has(s.comparePin.layerId) ? { comparePin: null } : {};
+  const danglingTables = new Set([
+    ...s.attributeTableLayerIds, ...Object.keys(s.attributeTableSessions),
+  ].filter((id) => !layerIds.has(id)));
+  const tablePatch = danglingTables.size ? attributeTablesWithoutLayers(s, danglingTables) : null;
+  const closeTable = tablePatch && s.attributeTableLayerId !== null && tablePatch.attributeTableLayerId === null;
+  const pendingEdit = s.ui.attributeTableEditLayerId;
+  const clearPendingEdit = pendingEdit !== null && !layerIds.has(pendingEdit);
   const referencePatch = {
+    ...tablePatch,
     ...comparePinPatch,
     ...(secondaryMapViews !== s.secondaryMapViews ? { secondaryMapViews } : {}),
     ...(printLayout !== s.printLayout ? { printLayout } : {}),
-    ...(attributeTableDrafts !== s.ui.attributeTableDrafts
-      ? { ui: { ...s.ui, attributeTableDrafts } }
-      : {}),
+    ...(attributeTableDrafts !== s.ui.attributeTableDrafts || closeTable || clearPendingEdit
+      ? { ui: {
+        ...s.ui,
+        attributeTableDrafts,
+        attributeTableOpen: closeTable ? false : s.ui.attributeTableOpen,
+        attributeTableEditLayerId: clearPendingEdit ? null : pendingEdit,
+      } } : {}),
   };
   const selectedLayer =
     s.selectedLayerId !== null

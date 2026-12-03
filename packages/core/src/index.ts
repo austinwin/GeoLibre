@@ -105,6 +105,7 @@ export {
   DEFAULT_COLLABORATION_STATE,
   IDENTIFY_ALL_LAYERS_ID,
   type IdentifyState,
+  attributeTableSelection,
   identifyAllIncludes,
   identifyStateWithoutLayers,
   resolveIdentifyTarget,

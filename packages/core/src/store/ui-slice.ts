@@ -293,7 +293,7 @@ export interface UiSlice {
   setStyleManagerOpen: (open: boolean) => void;
 }
 
-export const createUiSlice: SliceCreator<UiSlice> = (set) => ({
+export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   ui: {
     processingOpen: false,
     processingInitialTool: null,
@@ -375,7 +375,15 @@ export const createUiSlice: SliceCreator<UiSlice> = (set) => ({
   setPythonConsoleOpen: (open) => set((s) => ({ ui: { ...s.ui, pythonConsoleOpen: open } })),
   setNotebookOpen: (open) => set((s) => ({ ui: { ...s.ui, notebookOpen: open } })),
   setAssistantOpen: (open) => set((s) => ({ ui: { ...s.ui, assistantOpen: open } })),
-  setAttributeTableOpen: (open) => set((s) => ({ ui: { ...s.ui, attributeTableOpen: open } })),
+  setAttributeTableOpen: (open) => {
+    const state = get();
+    const id = state.attributeTableLayerId ?? state.selectedLayerId;
+    if (open && id !== null && state.layers.some((layer) => layer.id === id)) {
+      state.activateAttributeTableLayer(id);
+    } else {
+      set((s) => ({ ui: { ...s.ui, attributeTableOpen: open } }));
+    }
+  },
   setAttributeTableDrafts: (layerId, drafts, sourceFeatures) =>
     set((s) => {
       const layer = s.layers.find((candidate) => candidate.id === layerId);
@@ -418,14 +426,16 @@ export const createUiSlice: SliceCreator<UiSlice> = (set) => ({
       }
       return { ui: { ...s.ui, attributeTableDrafts } };
     }),
-  requestAttributeTableEdit: (layerId) =>
+  requestAttributeTableEdit: (layerId) => {
+    if (layerId !== null) get().activateAttributeTableLayer(layerId);
     set((s) => ({
       ui: {
         ...s.ui,
         attributeTableEditLayerId: layerId,
         attributeTableOpen: layerId === null ? s.ui.attributeTableOpen : true,
       },
-    })),
+    }));
+  },
   setRasterAttributeTableOpen: (open) =>
     set((s) => ({ ui: { ...s.ui, rasterAttributeTableOpen: open } })),
   setDashboardOpen: (open) => set((s) => ({ ui: { ...s.ui, dashboardOpen: open } })),

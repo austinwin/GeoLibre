@@ -425,9 +425,11 @@ describe("attribute drafts survive navigation (#3509)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit attribute values" }));
     editName("First draft");
     act(() => useAppStore.getState().selectLayer("other"));
+    assert.equal((screen.getByRole("textbox", { name: "Edit name for feature 1" }) as HTMLInputElement).value, "First draft");
+    act(() => useAppStore.getState().activateAttributeTableLayer("other"));
     fireEvent.click(screen.getByRole("button", { name: "Edit attribute values" }));
     editName("Second draft");
-    act(() => useAppStore.getState().selectLayer("cities"));
+    act(() => useAppStore.getState().activateAttributeTableLayer("cities"));
     assert.equal(
       (screen.getByRole("textbox", { name: "Edit name for feature 1" }) as HTMLInputElement).value,
       "First draft",
@@ -443,7 +445,7 @@ describe("attribute drafts survive navigation (#3509)", () => {
         ?.name,
       "Oslo",
     );
-    act(() => useAppStore.getState().selectLayer("other"));
+    act(() => useAppStore.getState().activateAttributeTableLayer("other"));
     assert.equal(
       (screen.getByRole("textbox", { name: "Edit name for feature 1" }) as HTMLInputElement).value,
       "Second draft",
@@ -858,35 +860,61 @@ it("rejects renaming a Sketches field to existing or new internal names", () => 
   }
 });
 
-it("retains open table tabs while switching active layers, and closes one without deleting its layer", () => {
+it("keeps a table open when Contents selection changes and closes only the requested tab", () => {
   const view = renderTable();
   try {
     act(() => {
-      useAppStore.setState({layers:[...useAppStore.getState().layers,geojsonLayer({id:"valves",name:"Valves",geojson:cities})]});
-      useAppStore.getState().selectLayer("valves");
+      const state = useAppStore.getState();
+      useAppStore.setState({ layers: [...state.layers, geojsonLayer({ id: "valves", name: "Valves", geojson: cities })] });
+      state.selectLayer("valves");
     });
-    const tabs = screen.getByRole("group",{name:"Open attribute tables"});
-    fireEvent.click(within(tabs).getByRole("button",{name:"Cities",exact:true}));
-    assert.equal(useAppStore.getState().selectedLayerId,"cities");
-    fireEvent.click(within(tabs).getByRole("button",{name:"Close Valves table"}));
-    assert.equal(within(tabs).queryByRole("button",{name:"Valves",exact:true}),null);
-    assert.ok(useAppStore.getState().layers.some(layer=>layer.id==="valves"));
+    const tabs = screen.getByRole("group", { name: "Open attribute tables" });
+    assert.equal(within(tabs).queryByRole("button", { name: "Valves", exact: true }), null);
+    assert.equal(within(tabs).getByRole("button", { name: "Cities", exact: true }).getAttribute("aria-pressed"), "true");
+    act(() => useAppStore.getState().activateAttributeTableLayer("valves"));
+    fireEvent.click(within(tabs).getByRole("button", { name: "Cities", exact: true }));
+    assert.equal(useAppStore.getState().selectedLayerId, "valves");
+    assert.equal(useAppStore.getState().attributeTableLayerId, "cities");
+    fireEvent.click(within(tabs).getByRole("button", { name: "Close Valves table" }));
+    assert.equal(within(tabs).queryByRole("button", { name: "Valves", exact: true }), null);
+    assert.ok(useAppStore.getState().layers.some((layer) => layer.id === "valves"));
   } finally { view.unmount(); }
 });
 
-it("restores selection and search on explicit table document switches", () => {
-  const view=renderTable();
+it("restores search across table tabs and keeps inactive-table selections out of the current map layer", () => {
+  const view = renderTable();
   try {
-    act(()=>{
-      const state=useAppStore.getState();
-      useAppStore.setState({layers:[...state.layers,geojsonLayer({id:"valves",name:"Valves",geojson:cities})]});
-      state.selectFeatures(["1"],"1");
+    act(() => {
+      const state = useAppStore.getState();
+      useAppStore.setState({ layers: [...state.layers, geojsonLayer({ id: "valves", name: "Valves", geojson: cities })] });
+      state.selectFeatures(["1"], "1");
       state.setAttributeFilter("Oslo");
       state.activateAttributeTableLayer("valves");
+      state.selectAttributeTableFeatures("valves", ["2"], "2");
       state.setAttributeFilter("Bergen");
       state.activateAttributeTableLayer("cities");
     });
-    assert.deepEqual(useAppStore.getState().selectedFeatureIds,["1"]);
-    assert.equal(useAppStore.getState().attributeFilter,"Oslo");
-  } finally {view.unmount();}
+    const state = useAppStore.getState();
+    assert.deepEqual(state.selectedFeatureIds, ["1"]);
+    assert.deepEqual(state.attributeTableSessions.valves?.ids, ["2"]);
+    assert.equal(state.attributeFilter, "Oslo");
+  } finally { view.unmount(); }
+});
+
+it("falls back to a surviving table when its active source is removed, then closes the empty dock", () => {
+  const view = renderTable();
+  try {
+    act(() => {
+      const state = useAppStore.getState();
+      useAppStore.setState({ layers: [...state.layers, geojsonLayer({ id: "valves", name: "Valves", geojson: cities })] });
+      state.setAttributeFilter("Oslo");
+      state.activateAttributeTableLayer("valves");
+      state.removeLayer("valves");
+    });
+    assert.equal(useAppStore.getState().attributeTableLayerId, "cities");
+    assert.equal(useAppStore.getState().attributeFilter, "Oslo");
+    act(() => useAppStore.getState().removeLayer("cities"));
+    assert.equal(useAppStore.getState().ui.attributeTableOpen, false);
+    assert.deepEqual(useAppStore.getState().attributeTableLayerIds, []);
+  } finally { view.unmount(); }
 });

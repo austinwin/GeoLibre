@@ -110,6 +110,7 @@ describe("app store undo history after the slice split", () => {
       "basemapVisible",
       "blankBackgroundColor",
       "comments",
+      "inactiveMapLayers",
       "layerGroups",
       "layers",
       "legend",
@@ -144,6 +145,28 @@ describe("app store undo history after the slice split", () => {
       false,
     );
     assert.deepEqual(Object.keys(store().ui.attributeTableDrafts), [layerId]);
+  });
+
+  it("closes a table whose layer an undo step removes, without restoring it on redo", () => {
+    store().activateAttributeTableLayer(layerId);
+    store().setAttributeFilter("original");
+    const added = store().addGeoJsonLayer("Second table", emptyFC);
+    store().activateAttributeTableLayer(added);
+    undo();
+    assert.deepEqual(store().attributeTableLayerIds, [layerId]);
+    assert.equal(store().attributeTableLayerId, layerId);
+    assert.equal(store().attributeFilter, "original");
+    redo();
+    assert.deepEqual(store().attributeTableLayerIds, [layerId]);
+  });
+
+  it("closes a table when its parent group and contents are removed", () => {
+    const group = store().addLayerGroup("Table group", [layerId]);
+    store().activateAttributeTableLayer(layerId);
+    store().removeLayerGroup(group, { removeChildren: true });
+    assert.equal(store().ui.attributeTableOpen, false);
+    assert.equal(store().attributeTableLayerId, null);
+    assert.deepEqual(store().attributeTableLayerIds, []);
   });
 
   it("opens the attribute table for an edit request and clears only the request", () => {
