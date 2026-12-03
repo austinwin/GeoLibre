@@ -9,7 +9,7 @@ import {
 } from "@geolibre/core";
 import { Button, ColorField, ColorRampSelect, Label, Select } from "@geolibre/ui";
 import { Plus, Sparkles, SquareFunction, Trash2, X } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import type { StyleSuggestion } from "../../../lib/style-suggestions";
 import {
@@ -65,6 +65,7 @@ export function VectorSymbologySection({
   const { t } = useTranslation();
   const setLayerStyle = useAppStore((s) => s.setLayerStyle);
   const { style } = layer;
+  const [histogramLayerId, setHistogramLayerId] = useState<string | null>(null);
   const canApplyGallery = useAppStore(s => s.deploymentCapabilities.has("project:edit") && !s.collaboration.isActive && !s.collaboration.connecting);
   const {
     draftVectorStyleMode,
@@ -344,9 +345,39 @@ export function VectorSymbologySection({
           { field: suggestion.property },
         );
 
+  const isGraduated = draftVectorStyleMode === "graduated";
+  const showHistogram = isGraduated && histogramLayerId === layer.id;
+  const histogramValues = useMemo(() => {
+    if (!showHistogram || draftVectorPropertyValues) return draftVectorPropertyValues;
+    // The remote attribute sampler is not used for in-memory vector layers.
+    // Walk a bounded, evenly spaced sample rather than collecting an entire
+    // large GeoJSON feature collection on the UI thread.
+    const features = layer.geojson?.features;
+    if (!features?.length) return undefined;
+    const stride = Math.max(1, Math.ceil(features.length / 20_000));
+    const values: unknown[] = [];
+    for (let i = 0; i < features.length; i += stride) {
+      values.push(features[i].properties?.[draftVectorStyleProperty]);
+    }
+    return values;
+  }, [showHistogram, draftVectorPropertyValues, layer.geojson, draftVectorStyleProperty]);
   return (
-    <div className="space-y-3">
-      {visibleSuggestions.length > 0 && (
+    <section className="space-y-3" aria-label={t("proSymbology.primary", { defaultValue: "Primary symbology" })}>
+      <div className="space-y-1.5 border-b pb-2">
+        <Label htmlFor="vectorStyleMode">{t("proSymbology.primary", { defaultValue: "Primary symbology" })}</Label>
+        <Select id="vectorStyleMode" value={draftVectorStyleMode}
+          onChange={(event) => {
+            setHistogramLayerId(null);
+            updateDraftVectorStyleMode(event.target.value as VectorStyleMode);
+          }}>
+          <option value="single">{t("proSymbology.singleSymbol", { defaultValue: "Single Symbol" })}</option>
+          <option value="categorized">{t("proSymbology.uniqueValues", { defaultValue: "Unique Values" })}</option>
+          <option value="graduated">{t("proSymbology.graduatedColors", { defaultValue: "Graduated Colors" })}</option>
+          <option value="rule-based">{t("style.symbology.modeRuleBased")}</option>
+          <option value="expression">{t("style.symbology.modeExpression")}</option>
+        </Select>
+      </div>
+      {!usesAttributeSymbology && visibleSuggestions.length > 0 && (
         <div className="space-y-2 rounded-md border border-dashed bg-muted/40 p-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -377,29 +408,19 @@ export function VectorSymbologySection({
           </div>
         </div>
       )}
-      <div className="space-y-2">
+      {draftVectorStyleMode === "single" && (
         <div className="space-y-1 border-b pb-2">
           <div className="font-medium text-xs">{t("proSymbology.gallery",{defaultValue:"Single symbol gallery"})}</div>
           <div className="grid grid-cols-3 gap-1">
           {([{name:"Water",fill:"#91bde1",stroke:"#306e9f"},{name:"Utilities",fill:"#f0c47f",stroke:"#b87921"},{name:"Land",fill:"#b5d3a2",stroke:"#577d49"},{name:"Boundary",fill:"#f0e9d0",stroke:"#6b7280"},{name:"Alert",fill:"#e8abab",stroke:"#a53535"},{name:"Neutral",fill:"#ccd1d8",stroke:"#475569"}]).map(symbol=><button key={symbol.name} type="button" disabled={!canApplyGallery||draftVectorStyleMode!=="single"} title={symbol.name} onClick={()=>{const state=useAppStore.getState();if(!state.deploymentCapabilities.has("project:edit")||state.collaboration.isActive||state.collaboration.connecting||state.selectedLayerId!==layer.id)return;setLayerStyle(layer.id,{fillColor:symbol.fill,strokeColor:symbol.stroke,strokeWidth:2,circleRadius:5});}} className="flex flex-col items-center gap-1 border p-1 text-[10px] hover:border-primary hover:bg-accent disabled:opacity-40"><svg viewBox="0 0 40 24" className="h-6 w-10" aria-hidden="true"><path d="M2 4 22 2 25 19 5 22z" fill={symbol.fill} stroke={symbol.stroke} strokeWidth="1.5"/><path d="M25 20 31 6 38 13" fill="none" stroke={symbol.stroke} strokeWidth="2"/><circle cx="32" cy="17" r="3" fill={symbol.fill} stroke={symbol.stroke}/></svg>{symbol.name}</button>)}
           </div>
         </div>
-        <Label htmlFor="vectorStyleMode">{t("style.symbology.styleType")}</Label>
-        <Select
-          id="vectorStyleMode"
-          value={draftVectorStyleMode}
-          onChange={(event) => updateDraftVectorStyleMode(event.target.value as VectorStyleMode)}
-        >
-          <option value="single">{t("style.symbology.modeSingle")}</option>
-          <option value="graduated">{t("style.symbology.modeGraduated")}</option>
-          <option value="categorized">{t("style.symbology.modeCategorized")}</option>
-          <option value="rule-based">{t("style.symbology.modeRuleBased")}</option>
-          <option value="expression">{t("style.symbology.modeExpression")}</option>
-        </Select>
-      </div>
+      )}
       {usesAttributeSymbology && (
         <div className="space-y-2">
-          <Label htmlFor="vectorStyleProperty">{t("style.symbology.attribute")}</Label>
+          <Label htmlFor="vectorStyleProperty">{isGraduated
+            ? t("proSymbology.field", { defaultValue: "Field" })
+            : t("proSymbology.fieldOne", { defaultValue: "Field 1" })}</Label>
           <Select
             id="vectorStyleProperty"
             value={draftVectorStyleProperty}
@@ -462,7 +483,7 @@ export function VectorSymbologySection({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="vectorStyleClassificationScheme">{t("style.symbology.scheme")}</Label>
+            <Label htmlFor="vectorStyleClassificationScheme">{t("proSymbology.method", { defaultValue: "Method" })}</Label>
             <Select
               id="vectorStyleClassificationScheme"
               value={draftVectorStyleClassificationScheme}
@@ -479,10 +500,10 @@ export function VectorSymbologySection({
       )}
       {usesAttributeSymbology && (
         <div className="space-y-2">
-          <Label htmlFor="vectorStyleColorRamp">{t("style.symbology.colormap")}</Label>
+          <Label htmlFor="vectorStyleColorRamp">{t("proSymbology.colorScheme", { defaultValue: "Color scheme" })}</Label>
           <ColorRampSelect
             id="vectorStyleColorRamp"
-            aria-label={t("style.symbology.colormap")}
+            aria-label={t("proSymbology.colorScheme", { defaultValue: "Color scheme" })}
             value={draftVectorStyleColorRamp}
             onValueChange={updateDraftVectorStyleColorRamp}
             ramps={VECTOR_COLOR_RAMPS}
@@ -491,12 +512,28 @@ export function VectorSymbologySection({
       )}
       {usesAttributeSymbology && (
         <div className="space-y-2">
+          <div className="flex gap-2 border-b" role="group" aria-label={t("proSymbology.classificationView", { defaultValue: "Classification view" })}>
+            <button type="button" aria-pressed={!showHistogram} onClick={() => setHistogramLayerId(null)}
+              className="border-b-2 border-transparent px-2 py-1.5 text-xs aria-pressed:border-primary aria-pressed:text-primary">
+              {t("style.symbology.classes")}
+            </button>
+            {isGraduated && (
+              <button type="button" aria-pressed={showHistogram} onClick={() => setHistogramLayerId(layer.id)}
+                className="border-b-2 border-transparent px-2 py-1.5 text-xs aria-pressed:border-primary aria-pressed:text-primary">
+                {t("proSymbology.histogram", { defaultValue: "Histogram" })}
+              </button>
+            )}
+          </div>
+          {showHistogram ? <GraduatedHistogram values={histogramValues} stops={draftVectorStyleStops} /> : (
+          <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <Label>
-              {draftVectorStyleMode === "graduated"
-                ? t("style.symbology.stops")
-                : t("style.symbology.categories")}
-            </Label>
+            <Label>{isGraduated ? t("style.symbology.stops") : t("style.symbology.categories")}</Label>
+            {!isGraduated && categorizedValueCount > 0 && (
+              <Button variant="ghost" size="sm" className="ms-auto h-7 px-2 text-xs"
+                onClick={() => updateDraftVectorStyleClassCount(categorizedValueCount, true)}>
+                {t("proSymbology.addAllValues", { defaultValue: "Add all values" })}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -509,12 +546,13 @@ export function VectorSymbologySection({
               <Plus className="h-3.5 w-3.5" />
             </Button>
           </div>
-          {draftVectorStyleMode === "graduated" && (
-            <GraduatedHistogram values={draftVectorPropertyValues} stops={draftVectorStyleStops} />
-          )}
-          <div className="space-y-2">
+          <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_2rem] gap-2 border-b bg-muted/40 px-1 py-1 text-xs font-medium">
+            <span>{t("proSymbology.symbol", { defaultValue: "Symbol" })}</span>
+            <span>{isGraduated ? t("proSymbology.breakValue", { defaultValue: "Break value" }) : t("proSymbology.value", { defaultValue: "Value" })}</span>
+          </div>
+          <div className="space-y-1">
             {draftVectorStyleStops.map((stop, index) => (
-              <div key={index} className="grid grid-cols-[auto_1fr_2rem] items-center gap-2">
+              <div key={index} className="grid grid-cols-[5.25rem_minmax(0,1fr)_2rem] items-center gap-2">
                 <ColorField
                   fill={false}
                   aria-label={t("style.symbology.classColor", {
@@ -556,6 +594,8 @@ export function VectorSymbologySection({
               </div>
             ))}
           </div>
+          </div>
+          )}
         </div>
       )}
       {draftVectorStyleMode === "expression" && (
@@ -621,6 +661,6 @@ export function VectorSymbologySection({
           <p className="text-xs text-muted-foreground">{t("style.symbology.applyHint")}</p>
         )}
       {vectorStyleError && <p className="text-xs text-destructive">{vectorStyleError}</p>}
-    </div>
+    </section>
   );
 }

@@ -379,6 +379,9 @@ export function VectorStylePanel({
             extra right clearance so the overlay scrollbar never covers the
             right edge of a control (e.g. the "Transparent" label). */}
         <div className="space-y-4 p-3 pe-5">
+          {/* Data-driven coloring doesn't apply to the heatmap renderer or the
+              flat-styled 3D Z-value render. */}
+          {pointRenderer === "heatmap" || elevation3dActive ? null : vectorSymbologyControls}
           {beforeIdControl}
           {/* The 3D Z-value render (deck.gl) does not honor the MapLibre
               min/max zoom range, so hide the controls rather than show a
@@ -441,9 +444,6 @@ export function VectorStylePanel({
               </div>
             </div>
           )}
-          {/* Data-driven coloring doesn't apply to the heatmap renderer or the
-              flat-styled 3D Z-value render. */}
-          {pointRenderer === "heatmap" || elevation3dActive ? null : vectorSymbologyControls}
           {elevation3dActive
             ? elevation3dControls
             : !hasExtrusionControls || !extrusionEnabled

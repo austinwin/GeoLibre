@@ -433,3 +433,42 @@ test("uses a layout-specific Contents and ribbon and finds closed documents from
   await expect(editor).toHaveCount(0);
   await expect(mapTabs.getByRole("button", { name: "Parcel review", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("sets primary symbology and switches between classes and histogram without losing edits", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+    route.fulfill({
+      json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e8edf2" } }] },
+      headers: { "access-control-allow-origin": "*" },
+    }),
+  );
+  await waitForMap(page);
+  await dropGeoJson(page, "Water network", fixture);
+  const row = layerRow(page, "Water network");
+  await expect(row).toBeVisible();
+  const ribbon = page.getByRole("region", { name: "Workspace ribbon" });
+  await ribbon.getByRole("tab", { name: "Feature Layer", exact: true }).click();
+  await ribbon.getByRole("button", { name: "Symbology", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Primary symbology" });
+  const method = panel.getByRole("combobox", { name: "Primary symbology" });
+  await method.selectOption({ label: "Unique Values" });
+  await panel.getByRole("combobox", { name: "Field 1", exact: true }).selectOption("category");
+  await panel.getByRole("button", { name: "Add all values", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Remove class", exact: true })).toHaveCount(2);
+  await panel.getByRole("button", { name: "Apply style type" }).click();
+  await expect(panel.getByRole("button", { name: "Apply style type" })).toBeDisabled();
+  await expect(row).toBeVisible();
+
+  await method.selectOption({ label: "Graduated Colors" });
+  await panel.getByRole("combobox", { name: "Field", exact: true }).selectOption("value");
+  const count = await panel.getByRole("button", { name: "Remove class", exact: true }).count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  await panel.getByRole("button", { name: "Histogram", exact: true }).click();
+  await expect(panel.getByTestId("graduated-histogram")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Remove class", exact: true })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Classes", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Remove class", exact: true })).toHaveCount(count);
+  await expect(panel.getByRole("combobox", { name: "Field", exact: true })).toHaveValue("value");
+  await panel.getByRole("button", { name: "Apply style type" }).click();
+  await expect(panel.getByRole("button", { name: "Apply style type" })).toBeDisabled();
+});

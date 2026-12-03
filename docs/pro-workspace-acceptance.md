@@ -26,3 +26,7 @@ On the professional desktop, use **Open print layout workspace** beside the map 
 ## Layout Contents and document navigation
 
 The desktop Contents pane follows the active document. In a layout it shows the map frame's actual source and layers, plus visibility switches for the title, legend, scale bar, north arrow, footer, inset and grid. The Layout ribbon focuses page, frame and element controls, toggles Arrange, refreshes the preview and takes you to export. The original Map Contents remains mounted so returning to a map does not reset its search or display mode. Command Search opens saved maps and layouts by name, including closed tabs. The layout's search context omits background map-editing commands. This still has one linked frame and is not the full ArcGIS Pro multi-frame layout model.
+
+## Primary symbology
+
+**Feature Layer → Symbology** opens the layer styling pane with Primary symbology first. Choose Single Symbol, Unique Values, or Graduated Colors. Unique Values exposes **Add all values**; Graduated Colors separates **Classes** from **Histogram** and preserves the draft when you switch. Both still use the existing classifications, color schemes, validation and Apply action.

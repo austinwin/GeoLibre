@@ -33,7 +33,11 @@ export function GraduatedHistogram({ values, stops, binCount = 20 }: GraduatedHi
   );
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
-  if (!data || data.maxCount === 0) return null;
+  if (!data || data.maxCount === 0) {
+    return <p className="rounded border p-2 text-xs text-muted-foreground">
+      {t("proSymbology.noHistogram", { defaultValue: "No numeric values are available for this field." })}
+    </p>;
+  }
 
   const width = 240;
   const height = 56;
