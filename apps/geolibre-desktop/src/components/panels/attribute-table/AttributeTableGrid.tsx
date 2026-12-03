@@ -9,6 +9,7 @@ import {
   Select,
   Input,
 } from "@geolibre/ui";
+import { AttributeRecordHeader } from "./AttributeRecordHeader";
 import { AttributeCardList } from "./AttributeCardList";
 import {
   type SortKey,
@@ -43,6 +44,13 @@ import type { ArcGISAttributeConstraints } from "@geolibre/plugins/arcgis-layer"
 
 interface AttributeTableGridProps {
   scrollViewportRef: RefObject<HTMLDivElement | null>;
+  desktopRecords: boolean;
+  currentRecordId: string | undefined;
+  highlightedIds: ReadonlySet<string>;
+  reviewingSelection: boolean;
+  toggleRecordSelection: (id: string) => void;
+  toggleRecordHighlight: (id: string) => void;
+  copyRecord: (row: AttributeTableRow) => void;
   hasAttributeSource: boolean;
   loadingVectorGeojson: boolean;
   t: TFunction<"translation", undefined>;
@@ -90,6 +98,13 @@ interface AttributeTableGridProps {
 /** The attribute table's virtualized grid: the header row and the visible feature rows. */
 export function AttributeTableGrid({
   scrollViewportRef,
+  desktopRecords,
+  currentRecordId,
+  highlightedIds,
+  reviewingSelection,
+  toggleRecordSelection,
+  toggleRecordHighlight,
+  copyRecord,
   hasAttributeSource,
   loadingVectorGeojson,
   t,
@@ -191,6 +206,7 @@ export function AttributeTableGrid({
           }
         >
           <colgroup>
+            {desktopRecords && <col style={{ width: 48 }} />}
             {tableColumns.map((col, index) => (
               <col
                 key={col}
@@ -205,8 +221,9 @@ export function AttributeTableGrid({
           </colgroup>
           <TableHeader className="sticky top-0 z-10 bg-card shadow-xs">
             <TableRow>
+              {desktopRecords && <TableHead scope="col" className="pro-record-corner sticky start-0 z-[1] p-0" aria-label={t("proTable.records", { defaultValue: "Records" })} />}
               <TableHead className="h-[30px] bg-card">
-                {sortableHeader("__featureId", "#")}
+                {sortableHeader("__featureId", desktopRecords ? t("proTable.featureId", { defaultValue: "Feature ID" }) : "#")}
               </TableHead>
               {columns.map((col, index) => (
                 <TableHead key={col} className="h-[30px] bg-card">
@@ -216,9 +233,16 @@ export function AttributeTableGrid({
             </TableRow>
           </TableHeader>
           <TableBody>
+            {desktopRecords && sorted.length === 0 && <TableRow>
+              <TableCell colSpan={tableColumns.length + 1} className="p-2 text-xs text-muted-foreground">
+                {reviewingSelection && selectedIdSet.size === 0
+                  ? t("proTable.noSelectedRecords", { defaultValue: "No records selected" })
+                  : t("proTable.noMatchingRecords", { defaultValue: "No records to show" })}
+              </TableCell>
+            </TableRow>}
             {paddingTop > 0 ? (
               <tr aria-hidden="true">
-                <td colSpan={tableColumns.length} style={{ height: paddingTop }} />
+                <td colSpan={tableColumns.length + Number(desktopRecords)} style={{ height: paddingTop }} />
               </tr>
             ) : null}
             {virtualRows.map((virtualRow) => {
@@ -239,19 +263,32 @@ export function AttributeTableGrid({
                   data-stripe={virtualRow.index % 2 === 0 ? "even" : "odd"}
                   ref={rowVirtualizer.measureElement}
                   data-state={selected ? "selected" : undefined}
+                  data-record-highlight={reviewingSelection && highlightedIds.has(featureId) || undefined}
+                  data-record-current={currentRecordId === featureId || undefined}
                   // The shared row's selected tint (bg-muted) nearly
                   // vanishes in the dark theme and behind edit-mode
                   // inputs, so selection here uses the primary color.
-                  className="cursor-pointer select-none data-[state=selected]:bg-primary/20 data-[state=selected]:hover:bg-primary/25 [&[data-state=selected]_input]:border-primary/70"
+                  className={`${desktopRecords ? "" : "cursor-pointer select-none"} data-[state=selected]:bg-primary/20 data-[state=selected]:hover:bg-primary/25 [&[data-state=selected]_input]:border-primary/70`}
                   // Shift-click would otherwise select the page text between
                   // rows; suppress that so range picks stay clean.
                   onMouseDown={(event) => {
-                    if (event.shiftKey) event.preventDefault();
+                    if (!desktopRecords && event.shiftKey) event.preventDefault();
                   }}
                   onClick={(event) => {
-                    handleRowClick(featureId, event);
+                    if (!desktopRecords) handleRowClick(featureId, event);
                   }}
                 >
+                  {desktopRecords && <AttributeRecordHeader
+                    number={virtualRow.index + 1}
+                    current={currentRecordId === featureId}
+                    selected={selected}
+                    reviewingSelection={reviewingSelection}
+                    onSelect={(event) => handleRowClick(featureId, event)}
+                    onToggleSelection={() => toggleRecordSelection(featureId)}
+                    onToggleHighlight={() => toggleRecordHighlight(featureId)}
+                    onZoom={layer?.geojson ? () => mapControllerRef.current?.highlightFeature(layer, [featureId], { fit: true }) : undefined}
+                    onCopy={() => copyRecord(sorted[virtualRow.index])}
+                  />}
                   <TableCell className="py-[3px]">
                     <span className="block max-w-full truncate" title={featureId}>
                       {featureId}
@@ -435,7 +472,7 @@ export function AttributeTableGrid({
             })}
             {paddingBottom > 0 ? (
               <tr aria-hidden="true">
-                <td colSpan={tableColumns.length} style={{ height: paddingBottom }} />
+                <td colSpan={tableColumns.length + Number(desktopRecords)} style={{ height: paddingBottom }} />
               </tr>
             ) : null}
           </TableBody>

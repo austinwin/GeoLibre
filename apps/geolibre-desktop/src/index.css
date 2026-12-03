@@ -5420,3 +5420,40 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
   }
   .pro-contents-context [role^="menuitem"] { min-height: 23px; border-radius: 0; padding-block: 2px; font-size: 12px; }
 }
+
+/* Attribute-table document chrome and the pinned record selector column. */
+@media (min-width: 768px) {
+  [data-pro-table-desktop="true"] .pro-table-toolbar {
+    min-height: 31px;
+    gap: 3px;
+    padding: 2px 5px;
+  }
+  [data-pro-table-desktop="true"] .pro-table-toolbar > button,
+  [data-pro-table-desktop="true"] .pro-table-selection button { height: 25px; }
+  [data-pro-table-desktop="true"] .pro-attribute-tabs { min-height: 25px; padding-inline: 0; gap: 0; }
+  [data-pro-table-desktop="true"] .pro-attribute-tabs > div { border-inline-end: 1px solid hsl(var(--border)); }
+  [data-pro-table-desktop="true"] .pro-attribute-tabs button { height: 25px; }
+  [data-pro-table-desktop="true"] .pro-attribute-grid thead th { height: 30px; }
+  [data-pro-table-desktop="true"] .pro-attribute-grid tbody tr[data-index] > td { padding-block: 1px; line-height: 19px; }
+  [data-pro-table-desktop="true"] .pro-record-header {
+    background: hsl(var(--muted));
+    padding: 0;
+    color: hsl(var(--muted-foreground));
+  }
+  [data-pro-table-desktop="true"] .pro-record-header[data-current="true"] { box-shadow: inset 3px 0 hsl(var(--primary)); }
+  [data-pro-table-desktop="true"] .pro-record-header[data-current="true"] button { color: hsl(var(--foreground)); }
+  [data-pro-table-desktop="true"] .pro-attribute-grid tr[data-record-highlight="true"] > :is(td,th) {
+    background-color: color-mix(in srgb, #f5c640 68%, hsl(var(--background)));
+    color: #221d11;
+  }
+  [data-pro-table-desktop="true"] .pro-attribute-grid tr[data-state="selected"]:not([data-record-highlight]) .pro-record-header {
+    background-color: color-mix(in srgb, hsl(var(--primary)) 26%, hsl(var(--background)));
+  }
+  [data-pro-table-desktop="true"] .pro-table-footer { min-height: 27px; padding: 1px 5px; gap: 6px; }
+}
+
+@media (min-width: 768px) {
+  [data-pro-table-desktop="true"] .pro-attribute-grid thead .pro-contents-overflow { opacity: 0; }
+  [data-pro-table-desktop="true"] .pro-attribute-grid thead th:is(:hover, :focus-within) .pro-contents-overflow,
+  [data-pro-table-desktop="true"] .pro-attribute-grid thead .pro-contents-overflow[data-state="open"] { opacity: 1; }
+}

@@ -102,6 +102,10 @@ const tabs: readonly RibbonTab[] = [
   { label: "Labeling", contextual: true, groups: [
     { label: "Layer", ids: ["pro.label-toggle", "pro.symbology"] },
   ] },
+  { label: "Table", contextual: true, groups: [
+    { label: "Selection", ids: ["pro.select-attributes", "pro.zoom-selection", "pro.clear-selection"] },
+    { label: "View", ids: ["pro.close-table"] },
+  ] },
   { label: "Data", contextual: true, groups: [
     { label: "Table", ids: ["pro.attribute-table"] },
     { label: "Selection", ids: ["pro.select-attributes", "pro.select-location", "pro.clear-selection", "pro.zoom-selection"] },
@@ -131,12 +135,12 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
   const setActive = layoutContext ? setLayoutTab : setMapTab;
   const [collapsed, setCollapsed] = useState(false);
   const commandById = new Map(commands.map((command) => [command.id, command]));
-  const tabOrder = ["Project", "Map", "Layout", "Insert", "Analysis", "View", "Edit", "Imagery", "Share", "Help", "Feature Layer", "Labeling", "Data"];
+  const tabOrder = ["Project", "Map", "Layout", "Insert", "Analysis", "View", "Edit", "Imagery", "Share", "Help", "Feature Layer", "Labeling", "Data", "Table"];
   const orderedTabs = [...tabs].sort((a, b) => tabOrder.indexOf(a.label) - tabOrder.indexOf(b.label));
   const visibleTabs = orderedTabs.filter((tab) =>
     !(projectMenu && tab.label === "Project") &&
     (layoutContext ? ["Layout", "Project", "View", "Help"].includes(tab.label) : tab.label !== "Layout") &&
-    (!tab.contextual || (tab.label === "Layout" ? layoutContext : tab.label === "Feature Layer" ? commandById.has("pro.symbology") : tab.label === "Labeling" ? commandById.has("pro.label-toggle") : commandById.has("pro.attribute-table"))) &&
+    (!tab.contextual || (tab.label === "Layout" ? layoutContext : tab.label === "Feature Layer" ? commandById.has("pro.symbology") : tab.label === "Labeling" ? commandById.has("pro.label-toggle") : tab.label === "Table" ? commandById.has("pro.close-table") : commandById.has("pro.attribute-table"))) &&
     tab.groups.some((group) => group.ids.some((id) => commandById.has(id))),
   );
   const activeTab = visibleTabs.find((tab) => tab.label === active);

@@ -1,0 +1,69 @@
+import { expect, test } from "./test";
+import { dropGeoJson, layerRow, waitForMap } from "./helpers";
+
+test.use({ serviceWorkers: "block" });
+
+test("reviews selection independently and navigates virtual records with the desktop table", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route("https://tiles.openfreemap.org/styles/liberty", route => route.fulfill({
+    json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#eef1f4" } }] },
+    headers: { "access-control-allow-origin": "*" },
+  }));
+  await waitForMap(page, "/?theme=light");
+  const layerName = "Inspection records";
+  await dropGeoJson(page, layerName, JSON.stringify({
+    type: "FeatureCollection",
+    features: Array.from({ length: 80 }, (_, i) => ({
+      type: "Feature", id: String(400 + i),
+      geometry: { type: "Point", coordinates: [-95.38 + i * 0.0002, 29.76] },
+      properties: { name: `Valve ${String(i + 1).padStart(2, "0")}`, pressure: 75 + i },
+    })),
+  }));
+  await layerRow(page, layerName).getByRole("button", { name: layerName, exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Open attribute table", exact: true }).click();
+  const table = page.getByTestId("attribute-table");
+  const status = page.getByTestId("attribute-table-status");
+  const record = (number: number) => table.getByRole("button", { name: `Record ${number}`, exact: true });
+  const ribbon = page.getByRole("region", { name: "Workspace ribbon" });
+  await expect(ribbon.getByRole("tab", { name: "Table", exact: true })).toBeVisible();
+  await expect(status).toContainText("0 of 80 selected");
+  await table.getByRole("cell", { name: "Valve 01", exact: true }).click();
+  await expect(status).toContainText("0 of 80 selected");
+  await record(1).click();
+  await record(4).click({ modifiers: ["Shift"] });
+  await expect(status).toContainText("4 of 80 selected");
+  await record(3).click({ modifiers: ["Shift"] });
+  await expect(status).toContainText("3 of 80 selected");
+  await status.getByRole("button", { name: "Show Selected Records" }).click();
+  await record(2).click();
+  await expect(table.locator('tr[data-record-highlight="true"]')).toContainText("Valve 02");
+  await expect(status).toContainText("3 of 80 selected");
+  if (process.env.GEOLIBRE_TABLE_SCREENSHOT) {
+    await ribbon.getByRole("tab", { name: "Table", exact: true }).click();
+    await page.mouse.move(1200, 350);
+    await page.getByRole("region", { name: "Attribute table", exact: true }).screenshot({ path: process.env.GEOLIBRE_TABLE_SCREENSHOT });
+  }
+  await page.getByRole("button", { name: "Keep Highlighted" }).click();
+  await expect(status).toContainText("1 of 80 selected");
+  await expect(table.getByRole("cell", { name: "Valve 02", exact: true })).toBeVisible();
+
+  await record(1).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Copy Record" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Valve 02");
+  await record(1).press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Unselect", exact: true }).click();
+  await expect(status).toContainText("0 of 80 selected");
+  await expect(status.getByRole("button", { name: "Show Selected Records" })).toHaveAttribute("aria-pressed", "true");
+  await expect(record(1)).toHaveCount(0);
+
+  await status.getByRole("button", { name: "Show All Records" }).click();
+  await status.getByRole("button", { name: "Last record" }).click();
+  await expect(status.getByLabel("Current record number")).toHaveText("80");
+  await expect(record(80)).toBeInViewport();
+  await expect(status).toContainText("0 of 80 selected");
+  await table.getByRole("button", { name: "pressure", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Sort Descending" }).click();
+  await expect(table.locator('tbody tr[data-index="0"]')).toContainText("Valve 80");
+  await expect(status).toContainText("0 of 80 selected");
+});

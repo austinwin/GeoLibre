@@ -1,4 +1,7 @@
-import { openLayerAttributeTable } from "../../lib/selection-actions";
+import { openLayerAttributeTable, zoomToSelection } from "../../lib/selection-actions";
+import { copyContextText } from "../../lib/map-context-helpers";
+import { formatAttributeValue } from "../../lib/vector-export";
+import { AttributeFieldHeader } from "./attribute-table/AttributeFieldHeader";
 import { useTableDocumentState } from "./attribute-table/useTableDocumentState";
 import {
   canOpenLayerAttributeTable,
@@ -84,6 +87,12 @@ import {
   Calculator,
   ChartColumn,
   Columns3,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Crosshair,
   Download,
   EyeOff,
   Filter,
@@ -113,6 +122,7 @@ import {
 import {
   type MouseEvent as ReactMouseEvent,
   type RefObject,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -263,6 +273,13 @@ export function AttributeTable({
   // "all" shows every feature; "selected" restricts the table to the current
   // multi-selection (the Show All / Show Selected dropdown).
   const [featureView, setFeatureView] = useTableDocumentState<"all" | "selected">(tableDocumentKey, "all");
+  const desktopRecords = !mobileShell;
+  const [cursorId, setCursorId] = useTableDocumentState<string | undefined>(tableDocumentKey, undefined);
+  const [highlightedRecords, setHighlightedRecords] = useTableDocumentState<string[]>(tableDocumentKey, []);
+  const changeFeatureView = (view: "all" | "selected") => {
+    setHighlightedRecords([]);
+    setFeatureView(view);
+  };
   const [tableHeight, setTableHeight] = useState(DEFAULT_TABLE_HEIGHT);
   // Collapsed shows only the toolbar header, hiding the table body, while the
   // panel stays open. Distinct from closing the panel entirely (the X button).
@@ -662,12 +679,11 @@ export function AttributeTable({
     if (!attributeTableOpen) setCollapsed(false);
   }, [attributeTableOpen]);
 
-  // "Show Selected Features" over an empty selection is a blank table; fall back
-  // to showing everything once nothing is selected (e.g. after clearing or
-  // switching layers).
+  // Mobile retains its automatic fallback. The desktop record-view buttons
+  // remain in the chosen mode even when the same selection is cleared on the map.
   useEffect(() => {
-    if (selectedFeatureIds.length === 0) setFeatureView("all");
-  }, [selectedFeatureIds.length, tableDocumentKey]);
+    if (!desktopRecords && selectedFeatureIds.length === 0) setFeatureView("all");
+  }, [desktopRecords, selectedFeatureIds.length, setFeatureView]);
 
   // O(1) lookups for the multi-selection while rendering thousands of rows.
   const selectedIdSet = useMemo(() => new Set(selectedFeatureIds), [selectedFeatureIds]);
@@ -787,12 +803,40 @@ export function AttributeTable({
   }, [adaptAnalysisRows, analysisRows, attributeRows, selectedIdSet]);
   const sorted = useMemo(() => sortAttributeRows(filtered, sortSpecs), [filtered, sortSpecs]);
 
-  // Row selection with keyboard modifiers (plain / Ctrl-toggle / Shift-range /
-  // Shift+Ctrl merge). The branching lives in the pure `computeRowSelection`
-  // helper so it can be unit-tested; here we just feed it the current state.
+  const activeHighlights = useMemo(() => new Set(highlightedRecords.filter(id => selectedIdSet.has(id))), [highlightedRecords, selectedIdSet]);
+  const toggleRecordHighlight = (id: string, additive = true) => {
+    if (!selectedIdSet.has(id)) return;
+    setHighlightedRecords((previous) => {
+      const shown = previous.filter(value => selectedIdSet.has(value));
+      if (!additive) return shown.length === 1 && shown[0] === id ? [] : [id];
+      return shown.includes(id) ? shown.filter(value => value !== id) : [...shown, id];
+    });
+  };
+  const toggleRecordSelection = (id: string) => {
+    const next = selectedIdSet.has(id) ? selectedFeatureIds.filter(value => value !== id) : [...selectedFeatureIds, id];
+    setHighlightedRecords((previous) => previous.filter(value => value !== id));
+    setCursorId(id);
+    selectFeatures(next, next.includes(id) ? id : next.at(-1) ?? null);
+  };
+  const copyRows = (rows: readonly AttributeTableRow[]) => {
+    const escape = (value: unknown) => {
+      const formatted = formatAttributeValue(value);
+      return /[\t\r\n"]/.test(formatted) ? '"' + formatted.replaceAll('"', '""') + '"' : formatted;
+    };
+    const cells = rows.map(row => [row.featureId, ...columns.map(column => row.properties[column])].map(escape).join("\t"));
+    void copyContextText(cells.join("\n"));
+  };
   const handleRowClick = (featureId: string, event: ReactMouseEvent<HTMLElement>) => {
     const additive = event.ctrlKey || event.metaKey;
     const range = event.shiftKey;
+    if (desktopRecords) {
+      if (range) event.preventDefault();
+      if (featureView === "selected") {
+        setCursorId(featureId);
+        toggleRecordHighlight(featureId, additive);
+        return;
+      }
+    }
     const { ids, anchor } = computeRowSelection({
       featureId,
       sortedIds: sorted.map((row) => row.featureId),
@@ -809,6 +853,7 @@ export function AttributeTable({
     if (!additive && !range && featureView === "selected") {
       setFeatureView("all");
     }
+    setCursorId(featureId);
     selectFeatures(ids, anchor);
   };
 
@@ -857,11 +902,29 @@ export function AttributeTable({
   // table expands: edit-mode inputs make every row taller (and a collapsed table
   // has no viewport), so a row placed before that change slides out of view.
   const isCardViewActive = useCardView && !isEditing;
+  const cursorIndex = useMemo(() => {
+    const index = sorted.findIndex(row => row.featureId === (cursorId ?? selectedFeatureId));
+    return index < 0 && sorted.length > 0 ? 0 : index;
+  }, [sorted, cursorId, selectedFeatureId]);
+  const currentRecordId = sorted[cursorIndex]?.featureId;
+  const navigateRecord = (index: number) => {
+    const record = sorted[index];
+    if (!record) return;
+    setCursorId(record.featureId);
+    rowVirtualizer.scrollToIndex(index, { align: "auto" });
+  };
+
+
+  useEffect(() => {
+    if (selectedFeatureId !== null) setCursorId(selectedFeatureId);
+  }, [selectedFeatureId, setCursorId]);
 
   useEffect(() => {
     // `""` is a valid feature id; only `null` means no selection.
-    if (!attributeTableOpen || selectedFeatureId === null || isCardViewActive) return;
-    const index = sorted.findIndex((row) => row.featureId === selectedFeatureId);
+    if (!attributeTableOpen || isCardViewActive) return;
+    const id = desktopRecords ? currentRecordId : selectedFeatureId;
+    if (id == null) return;
+    const index = sorted.findIndex((row) => row.featureId === id);
     if (index >= 0) rowVirtualizer.scrollToIndex(index, { align: "auto" });
     // `sorted`/`rowVirtualizer` are rebuilt every render and so are intentionally
     // excluded; the dependencies below are the inputs that actually change which
@@ -869,6 +932,8 @@ export function AttributeTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     selectedFeatureId,
+    currentRecordId,
+    desktopRecords,
     selectedLayerId,
     attributeTableOpen,
     sortSpecs,
@@ -930,7 +995,7 @@ export function AttributeTable({
   const columnWidth = (key: SortKey) =>
     columnWidths[key] ??
     (key === "__featureId" ? DEFAULT_FEATURE_ID_COLUMN_WIDTH : DEFAULT_ATTRIBUTE_COLUMN_WIDTH);
-  const columnsWidth = tableColumns.reduce((width, column) => width + columnWidth(column), 0);
+  const columnsWidth = tableColumns.reduce((width, column) => width + columnWidth(column), desktopRecords ? 48 : 0);
   const tableWidth = `calc(${columnsWidth}px + ${VERTICAL_SCROLLBAR_GUTTER})`;
   const { startColumnResize, startTableResize } = useTableResize({
     columnWidth,
@@ -1107,28 +1172,23 @@ export function AttributeTable({
     updateLayer,
   });
 
-  const sortableHeader = (key: SortKey, label: string, numeric = false) => (
-    <div className="relative flex h-full min-h-7 items-center">
-      <button
-        type="button"
-        className={`flex h-full min-w-0 flex-1 items-center gap-1 pe-3 font-medium ${
-          numeric ? "justify-end text-end" : "text-start"
-        }`}
-        title={t("attributeTable.multiSortHint")}
-        onClick={(event) => toggleSort(key, event.shiftKey)}
-      >
-        <span className="truncate">{label}</span>
-        {renderSortIcon(key)}
-      </button>
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={t("attributeTable.resizeColumn", { name: label })}
-        className="absolute -end-2 top-0 h-full w-3 cursor-col-resize select-none border-e border-transparent hover:border-primary"
-        onMouseDown={(event) => startColumnResize(key, event)}
-      />
-    </div>
+  const columnResizeHandle = (key: SortKey, label: string) => (
+    <div role="separator" aria-orientation="vertical" aria-label={t("attributeTable.resizeColumn", { name: label })}
+      className="absolute -end-2 top-0 z-[2] h-full w-3 cursor-col-resize select-none border-e border-transparent hover:border-primary"
+      onMouseDown={(event) => startColumnResize(key, event)} />
   );
+  const fieldMenu = (key: SortKey, label: string, caption: ReactNode, management?: ReactNode, hint = t("attributeTable.multiSortHint")) => (
+    <AttributeFieldHeader label={label} caption={caption} sortHint={hint}
+      hasSort={sortSpecs.some(spec => spec.key === key)}
+      onSort={(event) => toggleSort(key, event.shiftKey)}
+      onSetSort={(direction) => setSortSpecs([{ key, direction }])}
+      onClearSort={() => setSortSpecs(current => current.filter(spec => spec.key !== key))}
+      resizeHandle={columnResizeHandle(key, label)} management={management} />
+  );
+  const sortableHeader = (key: SortKey, label: string, numeric = false) => fieldMenu(key, label, <>
+    <span className={`min-w-0 truncate ${!desktopRecords && numeric ? "ms-auto" : ""}`}>{label}</span>
+    {renderSortIcon(key)}
+  </>);
 
   const attributeColumnHeader = (col: string, index: number) => {
     if (editingColumn === col) {
@@ -1170,48 +1230,11 @@ export function AttributeTable({
     const numeric = numericColumns.has(col);
     if (!canManageColumns || isEditing) return sortableHeader(col, col, numeric);
 
-    return (
-      <div className="relative flex h-full min-h-7 items-center">
-        <button
-          type="button"
-          className={`flex h-full min-w-0 flex-1 items-center gap-1 pe-1 font-medium ${
-            numeric ? "justify-end text-end" : "text-start"
-          }`}
-          onClick={(event) => toggleSort(col, event.shiftKey)}
-          title={
-            virtualFieldColumns.has(col)
-              ? t("attributeTable.virtualColumnTitle")
-              : t("attributeTable.multiSortHint")
-          }
-        >
-          {/* Virtual (expression-computed) columns get a function glyph and
-              italics so their read-only, derived nature is visible at a
-              glance, as in QGIS. */}
-          {virtualFieldColumns.has(col) && (
-            <SquareFunction
-              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-          )}
-          <span className={virtualFieldColumns.has(col) ? "truncate italic" : "truncate"}>
-            {col}
-          </span>
-          {renderSortIcon(col)}
-        </button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-5 w-5 shrink-0 text-muted-foreground"
-              title={t("attributeTable.manageFieldTitle", { name: col })}
-              aria-label={t("attributeTable.manageFieldAria", { name: col })}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <MoreHorizontal className="h-3.5 w-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+    return fieldMenu(col, col, <>
+      {virtualFieldColumns.has(col) && <SquareFunction className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      <span className={virtualFieldColumns.has(col) ? "truncate italic" : "truncate"}>{col}</span>
+      {renderSortIcon(col)}
+    </>, <>
             <DropdownMenuItem
               disabled={readOnlyColumns.has(col)}
               onSelect={() => beginColumnRename(col)}
@@ -1252,17 +1275,7 @@ export function AttributeTable({
               <Trash2 className="me-2 h-3.5 w-3.5" />
               {t("attributeTable.deleteField")}
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={t("attributeTable.resizeColumn", { name: col })}
-          className="absolute -end-2 top-0 h-full w-3 cursor-col-resize select-none border-e border-transparent hover:border-primary"
-          onMouseDown={(event) => startColumnResize(col, event)}
-        />
-      </div>
-    );
+    </>, virtualFieldColumns.has(col) ? t("attributeTable.virtualColumnTitle") : t("attributeTable.multiSortHint"));
   };
 
   // Hidden by default: render nothing when closed. The panel is opened on
@@ -1277,6 +1290,7 @@ export function AttributeTable({
       ref={tableSectionRef}
       aria-label={t("attributeTable.title")}
       data-collapsed={collapsed || undefined}
+      data-pro-table-desktop={desktopRecords || undefined}
       className="geolibre-attribute-table-panel geolibre-bottom-panel @container relative flex shrink-0 flex-col border-t bg-card"
       style={{ height: collapsed ? undefined : tableHeight }}
     >
@@ -1305,6 +1319,7 @@ export function AttributeTable({
         })}
       </div>}
       <div className="pro-table-toolbar flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
+        {(!desktopRecords || openTableTabs.length === 0) && <>
         <TableProperties className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-semibold">{t("attributeTable.title")}</span>
         {layer ? (
@@ -1316,6 +1331,7 @@ export function AttributeTable({
             {t("attributeTable.noLayerSelected")}
           </span>
         )}
+        </>}
         {exportError ? (
           <span className="max-w-48 truncate text-xs text-destructive">{exportError}</span>
         ) : exportWarning ? (
@@ -1403,7 +1419,7 @@ export function AttributeTable({
           <span className="hidden @[112rem]:inline">{t("attributeTable.buttons.edit")}</span>
         </Button>
         <Button
-          variant="default"
+          variant={desktopRecords && !isEditing ? "ghost" : "default"}
           size="sm"
           className="h-7 px-2"
           title={
@@ -1443,46 +1459,50 @@ export function AttributeTable({
             <RotateCcw className="h-4 w-4" />
           </Button>
         ) : null}
-        {/* Compact so it matches the h-7 toolbar. As a flex item the wrapper
-            sizes to the longest label rather than clipping it. */}
-        <Select
-          compact
-          className="shrink-0"
-          aria-label={t("attributeTable.featureViewAria")}
-          value={featureView}
-          onChange={(event) => setFeatureView(event.target.value as "all" | "selected")}
-        >
+        {!desktopRecords && <Select compact className="shrink-0"
+          aria-label={t("attributeTable.featureViewAria")} value={featureView}
+          onChange={(event) => changeFeatureView(event.target.value as "all" | "selected")}>
           <option value="all">{t("attributeTable.showAllFeatures")}</option>
-          {/* Disabled when nothing is selected so the table can't be switched
-              to an empty "selected" view it wouldn't auto-recover from. */}
           <option value="selected" disabled={selectedFeatureIds.length === 0}>
-            {t("attributeTable.showSelectedFeatures", {
-              count: selectedFeatureIds.length,
-            })}
+            {t("attributeTable.showSelectedFeatures", { count: selectedFeatureIds.length })}
           </option>
-        </Select>
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-7 w-7"
-          title={t("attributeTable.clearSelectedFeature")}
-          aria-label={t("attributeTable.clearSelectedFeature")}
-          disabled={selectedFeatureIds.length === 0}
-          onClick={() => selectFeature(null)}
-        >
-          <MousePointerSquareDashed className="h-3.5 w-3.5" />
-        </Button>
-        {!isEditing && <div className="flex shrink-0 items-center gap-0.5 border-e pe-1" role="group" aria-label={t("proTable.selection", { defaultValue: "Selection" })}>
-          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!hasAttributeSource || filtered.length === 0}
-            title={t("proTable.selectShown", { defaultValue: "Select all shown records" })} aria-label={t("proTable.selectShown", { defaultValue: "Select all shown records" })}
-            onClick={() => { const ids = [...new Set(filtered.map((row) => row.featureId))]; selectFeatures(ids, ids[0] ?? null); }}><ListChecks className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!hasAttributeSource || attributeRows.length === 0}
-            title={t("proTable.invertSelection", { defaultValue: "Switch selection (all records)" })} aria-label={t("proTable.invertSelection", { defaultValue: "Switch selection (all records)" })}
-            onClick={() => { const ids = [...new Set(attributeRows.filter((row) => !selectedIdSet.has(row.featureId)).map((row) => row.featureId))]; setFeatureView("all"); selectFeatures(ids, ids[0] ?? null); }}><ArrowLeftRight className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!attributeFilter && activeColumnFilterCount === 0 && featureView === "all"}
+        </Select>}
+        <div className="pro-table-selection flex shrink-0 items-center gap-0.5 border-e pe-1" role="group" aria-label={t("proTable.selection", { defaultValue: "Selection" })}>
+          {desktopRecords && <>
+            <span className="me-1 hidden text-xs text-muted-foreground @[58rem]:inline">{t("proTable.selectionLabel", { defaultValue: "Selection:" })}</span>
+            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!layer?.geojson || !layerCaps.query}
+              title={t("proTable.selectByAttributes", { defaultValue: "Select By Attributes" })} aria-label={t("proTable.selectByAttributes", { defaultValue: "Select By Attributes" })}
+              onClick={() => { if (layer) useAppStore.getState().setSelectByExpressionOpen(true, layer.id); }}>
+              <SquareFunction className="size-4" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!layer?.geojson || selectedIdSet.size === 0}
+              title={t("proTable.zoomSelection", { defaultValue: "Zoom To Selection" })} aria-label={t("proTable.zoomSelection", { defaultValue: "Zoom To Selection" })}
+              onClick={() => zoomToSelection(mapControllerRef.current)}><Crosshair className="size-4" /></Button>
+          </>}
+          {!isEditing && <>
+            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!hasAttributeSource || filtered.length === 0}
+              title={t("proTable.selectShown", { defaultValue: "Select all shown records" })} aria-label={t("proTable.selectShown", { defaultValue: "Select all shown records" })}
+              onClick={() => { const ids = [...new Set(filtered.map((row) => row.featureId))]; selectFeatures(ids, ids[0] ?? null); }}><ListChecks className="size-4" /></Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!hasAttributeSource || attributeRows.length === 0}
+              title={t("proTable.invertSelection", { defaultValue: "Switch selection (all records)" })} aria-label={t("proTable.invertSelection", { defaultValue: "Switch selection (all records)" })}
+              onClick={() => { const ids = [...new Set(attributeRows.filter((row) => !selectedIdSet.has(row.featureId)).map((row) => row.featureId))]; setHighlightedRecords([]); selectFeatures(ids, ids[0] ?? null); }}><ArrowLeftRight className="size-4" /></Button>
+          </>}
+          <Button variant="ghost" size="icon" className="h-7 w-7"
+            title={t("attributeTable.clearSelectedFeature")} aria-label={t("attributeTable.clearSelectedFeature")}
+            disabled={selectedIdSet.size === 0} onClick={() => { setHighlightedRecords([]); selectFeature(null); }}>
+            <MousePointerSquareDashed className="size-4" />
+          </Button>
+          {desktopRecords && <Button variant="ghost" size="icon" className="h-7 w-7" disabled={selectedIdSet.size === 0}
+            title={t("proTable.copySelection", { defaultValue: "Copy Selection" })} aria-label={t("proTable.copySelection", { defaultValue: "Copy Selection" })}
+            onClick={() => copyRows(sortAttributeRows(attributeRows.filter(row => selectedIdSet.has(row.featureId)), sortSpecs))}><Copy className="size-4" /></Button>}
+          {desktopRecords && featureView === "selected" && activeHighlights.size > 0 && <Button variant="ghost" size="sm" className="h-7 px-1.5"
+            onClick={() => { const ids = [...activeHighlights]; setHighlightedRecords([]); selectFeatures(ids, ids[0] ?? null); }}>
+            {t("proTable.keepHighlighted", { defaultValue: "Keep Highlighted" })}
+          </Button>}
+          {!desktopRecords && !isEditing && <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!attributeFilter && activeColumnFilterCount === 0 && featureView === "all"}
             title={t("proTable.resetFilters", { defaultValue: "Clear table filters" })} aria-label={t("proTable.resetFilters", { defaultValue: "Clear table filters" })}
-            onClick={() => { setAttributeFilter(""); setColumnFilters({}); setFeatureView("all"); }}><Filter className="h-4 w-4" /></Button>
-        </div>}
+            onClick={() => { setAttributeFilter(""); setColumnFilters({}); changeFeatureView("all"); }}><Filter className="size-4" /></Button>}
+        </div>
         {attachmentSupport?.list ? (
           <Button
             variant="outline"
@@ -1816,6 +1836,13 @@ export function AttributeTable({
       ) : null}
       {!collapsed ? (
         <AttributeTableGrid
+          desktopRecords={desktopRecords}
+          currentRecordId={currentRecordId}
+          highlightedIds={activeHighlights}
+          reviewingSelection={desktopRecords && featureView === "selected"}
+          toggleRecordSelection={toggleRecordSelection}
+          toggleRecordHighlight={toggleRecordHighlight}
+          copyRecord={(row) => copyRows([row])}
           scrollViewportRef={scrollViewportRef}
           hasAttributeSource={hasAttributeSource}
           loadingVectorGeojson={loadingVectorGeojson}
@@ -1869,26 +1896,43 @@ export function AttributeTable({
           className="pro-table-footer flex shrink-0 items-center gap-3 border-t bg-card px-3 py-1 text-[11px] text-muted-foreground"
         >
           <div className="flex items-center gap-0.5 border-e pe-2" role="group" aria-label={t("attributeTable.featureViewAria")}>
-            <button type="button" aria-label={t("proRibbon.allRecords", { defaultValue: "Show All Records" })} title={t("proRibbon.allRecords", { defaultValue: "Show All Records" })} aria-pressed={featureView === "all"} onClick={() => setFeatureView("all")} className="pro-record-view flex h-6 w-7 items-center justify-center border border-transparent hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10">
+            <button type="button" aria-label={t("proRibbon.allRecords", { defaultValue: "Show All Records" })} title={t("proRibbon.allRecords", { defaultValue: "Show All Records" })} aria-pressed={featureView === "all"} onClick={() => changeFeatureView("all")} className="pro-record-view flex h-6 w-7 items-center justify-center border border-transparent hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10">
               <TableProperties className="h-4 w-4" aria-hidden="true" />
             </button>
-            <button type="button" aria-label={t("proRibbon.selectedRecords", { defaultValue: "Show Selected Records" })} title={t("proRibbon.selectedRecords", { defaultValue: "Show Selected Records" })} aria-pressed={featureView === "selected"} disabled={selectedFeatureIds.length === 0} onClick={() => setFeatureView("selected")} className="pro-record-view flex h-6 w-7 items-center justify-center border border-transparent hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10 disabled:opacity-40">
+            <button type="button" aria-label={t("proRibbon.selectedRecords", { defaultValue: "Show Selected Records" })} title={t("proRibbon.selectedRecords", { defaultValue: "Show Selected Records" })} aria-pressed={featureView === "selected"} disabled={!desktopRecords && selectedFeatureIds.length === 0} onClick={() => changeFeatureView("selected")} className="pro-record-view flex h-6 w-7 items-center justify-center border border-transparent hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10 disabled:opacity-40">
               <MousePointerSquareDashed className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <span>
-            {t("attributeTable.statusFeatures", {
-              count: attributeRows.length,
-            })}
-          </span>
+          {desktopRecords ? <>
+            <div className="pro-table-navigation flex shrink-0 items-center gap-0.5 border-e pe-2" role="group" aria-label={t("proTable.navigation", { defaultValue: "Record navigation" })}>
+              {([
+                [ChevronsLeft, "first", "First record", 0, cursorIndex <= 0],
+                [ChevronLeft, "previous", "Previous record", cursorIndex - 1, cursorIndex <= 0],
+                [ChevronRight, "next", "Next record", cursorIndex + 1, cursorIndex < 0 || cursorIndex >= sorted.length - 1],
+                [ChevronsRight, "last", "Last record", sorted.length - 1, cursorIndex < 0 || cursorIndex >= sorted.length - 1],
+              ] as const).map(([Icon, id, label, index, disabled]) => (
+                <button type="button" key={id} disabled={disabled} title={t(`proTable.recordNavigation.${id}`, { defaultValue: label })}
+                  aria-label={t(`proTable.recordNavigation.${id}`, { defaultValue: label })}
+                  onClick={() => navigateRecord(index)} className="flex size-6 items-center justify-center hover:bg-accent disabled:opacity-40">
+                  <Icon className="size-4 rtl:rotate-180" aria-hidden="true" />
+                </button>
+              ))}
+              <output aria-label={t("proTable.currentRecord", { defaultValue: "Current record number" })} className="min-w-8 border bg-background px-1 text-center tabular-nums">
+                {cursorIndex < 0 ? "—" : (cursorIndex + 1).toLocaleString(i18n.language)}
+              </output>
+            </div>
+            <span role="status" className="whitespace-nowrap">{t("proTable.selectionStatus", {
+              defaultValue: "{{selected}} of {{total}} selected",
+              selected: selectedIdSet.size.toLocaleString(i18n.language),
+              total: attributeRows.length.toLocaleString(i18n.language),
+            })}</span>
+          </> : <>
+            <span>{t("attributeTable.statusFeatures", { count: attributeRows.length })}</span>
+            <span>{t("attributeTable.statusSelected", { count: selectedFeatureIds.length })}</span>
+          </>}
           {filtered.length !== attributeRows.length ? (
             <span>{t("attributeTable.statusShown", { count: filtered.length })}</span>
           ) : null}
-          <span>
-            {t("attributeTable.statusSelected", {
-              count: selectedFeatureIds.length,
-            })}
-          </span>
         </div>
       ) : null}
       <Dialog

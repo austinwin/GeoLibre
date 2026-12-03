@@ -49,6 +49,7 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
   };
   const activeLayer = useAppStore((s) => s.layers.find((layer) => layer.id === s.selectedLayerId));
   const renderer = useAppStore((s) => s.primaryRenderer);
+  const tableOpen = useAppStore((s) => s.ui.attributeTableOpen);
   if (!enabled) return [];
   const result: Command[] = [
     { id: "pro.catalog", title: t("proRibbon.catalog", { defaultValue: "Catalog" }), group: "Windows", icon: FolderOpen, run: () => { openRightPanel(BROWSER_PANEL_ID); } },
@@ -73,6 +74,7 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
   add("edit.clearSelection", { id: "pro.clear-selection", title: t("proRibbon.clear", { defaultValue: "Clear" }), group: "Selection", icon: X, run: clearFeatureSelection }, selection);
   add("edit.zoomToSelection", { id: "pro.zoom-selection", title: t("toolbar.item.zoomToSelection"), group: "Selection", icon: SquareDashed, run: () => zoomToSelection(mapControllerRef.current) }, selection);
   if (activeLayer && canOpenLayerAttributeTable(activeLayer)) {
+    if (tableOpen) result.push({ id: "pro.close-table", title: t("attributeTable.close"), group: "Table", icon: X, run: () => useAppStore.getState().setAttributeTableOpen(false) });
     result.push({ id: "pro.attribute-table", title: t("layers.openAttributeTable"), group: "Data", icon: TableProperties, run: () => openLayerAttributeTable(activeLayer.id) });
   }
   // Start with the GeoJSON renderer path whose label style is directly controlled
@@ -81,6 +83,8 @@ export function useProRibbonCommands(mapControllerRef: RefObject<MapEngine | nul
     if (onOpenStylePanel) {
       result.push({ id: "pro.symbology", title: t("proRibbon.symbology", { defaultValue: "Symbology" }), group: "Drawing", icon: Palette, run: onOpenStylePanel });
     }
+    // This command edits the native MapLibre symbol-layer label properties, not the other renderers’ label controls.
+    // eslint-disable-next-line local/no-renderer-kind-checks
     if (renderer === "maplibre" && capabilities.has("project:edit")) {
       const labels = { ...DEFAULT_LAYER_STYLE.labels, ...styleValue(activeLayer.style, "labels") };
       result.push({

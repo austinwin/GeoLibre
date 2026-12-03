@@ -70,20 +70,23 @@ export function useContentsContextMenu(onContextOpen?: () => void) {
   };
 }
 
-export function ContentsContextMenu({ menu, label, children }: {
+export function ContentsContextMenu({ menu, label, children, anchorOnly = false }: {
   menu: ReturnType<typeof useContentsContextMenu>;
   label: string;
   children: ReactNode;
+  /** For controls whose visible glyph already handles context-menu keys. */
+  anchorOnly?: boolean;
 }) {
   return (
     <DropdownMenu open={menu.open} onOpenChange={menu.onOpenChange}>
-      <div className="pro-contents-menu-slot relative ms-auto size-5 shrink-0">
+      <div className={anchorOnly ? "pointer-events-none absolute start-0 top-0 size-0" : "pro-contents-menu-slot relative ms-auto size-5 shrink-0"}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
             className="pro-contents-overflow size-5 rounded-none"
-            style={menu.point ? { position: "fixed", top: menu.point.y, left: menu.point.x, width: 0, height: 0, padding: 0, opacity: 0 } : undefined}
+            style={menu.point ? { position: "fixed", top: menu.point.y, left: menu.point.x, width: 0, height: 0, padding: 0, opacity: 0 } : anchorOnly ? { opacity: 0 } : undefined}
+            tabIndex={anchorOnly ? -1 : undefined}
             title={label}
             aria-label={label}
             onClick={(event) => event.stopPropagation()}

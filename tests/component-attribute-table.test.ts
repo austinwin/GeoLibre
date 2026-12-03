@@ -79,7 +79,7 @@ function table(): HTMLElement {
 function headers(): string[] {
   return within(table())
     .getAllByRole("columnheader")
-    .map((cell) => cell.querySelector("button span")?.textContent ?? "");
+    .map((cell) => cell.querySelector("button span")?.textContent ?? cell.getAttribute("aria-label") ?? "");
 }
 
 /** The body rows as arrays of cell text. */
@@ -111,10 +111,10 @@ describe("AttributeTable", () => {
   it("renders a column per attribute and a row per feature", () => {
     renderTable();
 
-    assert.deepEqual(headers(), ["#", "name", "population"]);
+    assert.deepEqual(headers(), ["Records", "Feature ID", "name", "population"]);
     const names = rows().map((cells) => cells[1]);
     assert.deepEqual(names, ["Oslo", "Bergen", "Trondheim"]);
-    assert.match(status(), /3 features/);
+    assert.match(status(), /0 of 3 selected/);
   });
 
   it("clips long structured values to their column and exposes the full value", () => {
@@ -173,7 +173,7 @@ describe("AttributeTable", () => {
       },
     );
 
-    const statusValue = table().querySelector("tbody td:nth-child(2) span");
+    const statusValue = table().querySelector("tbody td:nth-of-type(2) span");
     assert.equal(statusValue?.textContent, "Available for field inspection");
     assert.ok(statusValue?.classList.contains("truncate"));
     assert.equal(statusValue?.getAttribute("title"), "Available for field inspection (7)");
@@ -199,7 +199,7 @@ describe("AttributeTable", () => {
       },
     );
 
-    const cell = table().querySelector("tbody td:nth-child(2)");
+    const cell = table().querySelector("tbody td:nth-of-type(2)");
     const value = cell?.querySelector("span");
     const hint = cell?.getAttribute("title");
     assert.ok(hint, "the cell keeps its column hint");
@@ -239,17 +239,17 @@ describe("AttributeTable", () => {
     );
   });
 
-  it("selects a feature in the store when its row is clicked", () => {
+  it("selects a feature in the store when its record header is clicked", () => {
     renderTable();
 
     const bergen = [...table().querySelectorAll("tbody tr")].find((row) =>
       row.textContent?.includes("Bergen"),
     );
     assert.ok(bergen, "no Bergen row");
-    fireEvent.click(bergen);
+    fireEvent.click(within(bergen as HTMLElement).getByRole("button", { name: "Record 2" }));
 
     assert.equal(useAppStore.getState().selectedFeatureId, "2");
-    assert.match(status(), /1 selected/);
+    assert.match(status(), /1 of 3 selected/);
   });
 
   it("refreshes a refreshable layer through the shared handler", () => {
@@ -323,7 +323,8 @@ describe("AttributeTable", () => {
     ]) {
       assert.ok(within(panel).getByRole("button", { name }), `missing ${name}`);
     }
-    assert.ok(within(panel).getByRole("combobox", { name: "Feature view" }));
+    assert.ok(within(panel).getByRole("button", { name: "Show All Records" }));
+    assert.ok(within(panel).getByRole("button", { name: "Show Selected Records" }));
     assert.ok(within(panel).getByRole("textbox", { name: "Search attributes" }));
     // The moved actions are no longer toolbar buttons.
     for (const name of [
@@ -749,7 +750,7 @@ describe("Sketches internal properties", () => {
       ],
     };
     renderTable(collection, { metadata: { sourceKind: "geoeditor-sketches" } });
-    assert.deepEqual(headers(), ["#", "name"]);
+    assert.deepEqual(headers(), ["Records", "Feature ID", "name"]);
     fireEvent.click(screen.getByRole("button", { name: "Edit attribute values" }));
     assert.equal(screen.queryByRole("textbox", { name: "Edit __gm_width for feature 1" }), null);
     fireEvent.change(screen.getByRole("textbox", { name: "Edit name for feature 1" }), {
@@ -769,7 +770,7 @@ describe("Sketches internal properties", () => {
       ...cities,
       features: [{ ...cities.features[0], properties: { __gm_width: 100 } }],
     });
-    assert.deepEqual(headers(), ["#", "__gm_width"]);
+    assert.deepEqual(headers(), ["Records", "Feature ID", "__gm_width"]);
   });
 });
 
