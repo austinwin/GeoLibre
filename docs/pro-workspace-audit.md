@@ -1,0 +1,27 @@
+# GeoLibre desktop workspace audit
+
+This is a workflow audit of the light-theme desktop app, not a pixel-difference score. The reference is Esri's [ArcGIS Pro interface guide](https://doc.esri.com/en/arcgis-pro/latest/get-started/get-started.html). Browser coverage uses synthetic data; see [visual acceptance](pro-workspace-acceptance.md) for an identical-data screenshot comparison.
+
+| Workspace | Current behavior | Highest-impact difference from ArcGIS Pro |
+| :-- | :-- | :-- |
+| Ribbon and docks | Quick Access, searchable commands, contextual tabs, resizable right panes and built-in pane sets | Not a free docking grid: no floating windows, drag-to-dock targets, custom pane sets or saved workspace profiles. The shared dock shows one pane at a time. |
+| Map and Contents | Named map tabs, independent managed layer membership, nested groups, reordering, search, legends and layer context menus | Shorter context menus and display modes; group definitions and some plugin-native overlays are still shared across maps. |
+| Catalog | Project maps, layouts and layers from other maps; services and favorites; project search and reopen | Not a separate Catalog view with preview and metadata, and no full Portal or style/database item management. |
+| Attribute table | Open layers, virtualized records, field menus, selected-record review and record navigation | The active view follows the selected map layer; no independent or movable table views or dedicated Fields design view. Review highlight is table-only. |
+| Editing | Create Features, Modify Features and Attributes connect to the existing edit and writeback paths | Limited feature-template workflows and geometry refinement; Attributes inspection still routes editing to the table. |
+| Symbology | Primary symbology, Single Symbol, Unique Values and Graduated Colors with classes and histogram | Smaller symbol library and fewer symbol-layer and formatting tools. |
+| Layout | Named layout tabs, layout-specific Contents and one independently linked MapLibre frame with a saved extent | No multiple independent map frames, layout series, or full element stacking and property editing. |
+| Geoprocessing | Tool search, favorites and recent tools, docked forms, history, unit choices on supported tools | Existing tools do not share a universal output workspace, CRS and extent environment. |
+| Labeling | MapLibre label classes, point position fallback, and marker clearance using the renderer's collision pass | Not Maplex: cross-layer conflict diagnostics and line/polygon obstacle placement still need validation and development. |
+| Mobile | Dedicated touch shell and compact sheets | Intentionally kept separate from desktop ArcGIS parity. |
+
+## Changes from this audit
+
+- **View → Pane Sets** adds Mapping, Editing and Geoprocessing. Each restores Contents and opens its relevant set of panes without changing the current map, layout, selection or table. Tool sets are gated by the same deployment and interface permissions as their individual panes. A live docked processing form is not implicitly dismissed when changing sets.
+- Pane-set changes preserve position when reopening a pane, and each pane keeps its resized width during the session. Use Left and Right on a focused separator to resize; Shift takes a larger step and Home and End set the bounds.
+- Catalog preserves its search and expanded state while switching open panes, keeps a different query in each section, and has a one-click clear control. The pane's state does not persist after closing it completely.
+- The desktop regression suite now uses the actual compact Contents context menus rather than expecting buttons in older expanded cards. To rerun UI checks without third-party tiles or plugin-index availability, run with `GEOLIBRE_E2E_OFFLINE=1`. This only stubs the default background and plugin-index endpoints, not the app, imported data, or map interactions.
+
+References: [Pane sets](https://doc.esri.com/en/arcgis-pro/latest/get-started/pane-sets.html), [Contents](https://doc.esri.com/en/arcgis-pro/latest/help/mapping/map-authoring/contents-pane.html), [Catalog views](https://doc.esri.com/en/arcgis-pro/latest/help/projects/use-catalog-views.html), and [layout elements](https://doc.esri.com/en/arcgis-pro/latest/help/layouts/work-with-layout-elements.html).
+
+**Next:** Make tables independent of Contents selection and add a real Fields view. That closes a functional gap every time an analyst needs to inspect two layers at once. A native ArcGIS Pro screenshot at matching scale, viewport, extent and data is still required to measure visual parity.

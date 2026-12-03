@@ -12,7 +12,7 @@ import {
 import type { MapEngine } from "@geolibre/map";
 import { fetchArcGISMapServiceSublayers } from "@geolibre/plugins/arcgis-layer";
 import { Input, ScrollArea } from "@geolibre/ui";
-import { ChevronDown, LayoutTemplate, Map as MapIcon, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronDown, LayoutTemplate, Map as MapIcon, Plus, Search, Trash2, X } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchMssqlBrowserTables, forgetMssqlBrowserConnection } from "../../lib/mssql-browser";
@@ -159,10 +159,13 @@ export function BrowserPanel({
   const gridPresets = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x3"];
   const gridKey = `${mapLayout.rows}x${mapLayout.cols}`;
 
-  const [query, setQuery] = useState("");
+  const [queries, setQueries] = useState({ project: "", services: "", favorites: "" });
   const [mapsExpanded, setMapsExpanded] = useState(true);
   const [layoutsExpanded, setLayoutsExpanded] = useState(true);
   const [catalogScope, setCatalogScope] = useState<"project" | "services" | "favorites">("project");
+  const query = queries[catalogScope];
+  const setQuery = (value: string) => setQueries((previous) => ({ ...previous, [catalogScope]: value }));
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(DEFAULT_EXPANDED));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -941,7 +944,7 @@ export function BrowserPanel({
     <div className="pro-catalog flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center border-b bg-muted/30" role="group" aria-label={t("proRibbon.catalogScope", { defaultValue: "Catalog sections" })}>
         {(["project", "services", "favorites"] as const).map((scope) => (
-          <button key={scope} type="button" aria-label={scope === "project" ? t("proCatalog.projectTab", { defaultValue: "Catalog Project" }) : undefined} aria-pressed={catalogScope === scope} onClick={() => { setCatalogScope(scope); setQuery(""); }} className="pro-catalog-tab flex-1 border-b-2 border-transparent px-2 py-1.5 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary">
+          <button key={scope} type="button" aria-label={scope === "project" ? t("proCatalog.projectTab", { defaultValue: "Catalog Project" }) : undefined} aria-pressed={catalogScope === scope} onClick={() => setCatalogScope(scope)} className="pro-catalog-tab flex-1 border-b-2 border-transparent px-2 py-1.5 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary">
             {scope === "project" ? t("proRibbon.project", { defaultValue: "Project" }) : scope === "services" ? t("browser.services") : t("browser.favorites")}
           </button>
         ))}
@@ -949,12 +952,18 @@ export function BrowserPanel({
       <div className="relative border-b px-2 py-2">
         <Search className="pointer-events-none absolute start-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
-          className="h-8 ps-7 text-sm"
+          ref={searchInputRef}
+          className="h-8 ps-7 pe-8 text-sm"
           placeholder={t("browser.searchPlaceholder")}
           value={query}
           aria-label={t("browser.searchPlaceholder")}
           onChange={(event) => setQuery(event.target.value)}
         />
+        {query && <button type="button" aria-label={t("proCatalog.clearSearch", { defaultValue: "Clear Catalog search" })}
+          onClick={() => { setQuery(""); searchInputRef.current?.focus(); }}
+          className="absolute end-3 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-primary">
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>}
       </div>
 
       {error ? <p className="border-b px-3 py-2 text-xs text-destructive">{error}</p> : null}

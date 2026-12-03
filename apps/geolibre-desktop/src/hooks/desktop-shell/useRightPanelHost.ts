@@ -20,7 +20,7 @@ import { useRightPanelState } from "../useRightPanels";
  * @returns The active panel id, the dock content hosts, and the panel width.
  */
 export function useRightPanelHost(layoutOptions: LayoutOptions) {
-  const [pluginPanelWidth, setPluginPanelWidth] = useState(PLUGIN_PANEL_DEFAULT_WIDTH);
+  const [panelWidths, setPanelWidths] = useState<ReadonlyMap<string, number>>(() => new Map());
   // The active plugin panel's content lives in this one host element (created
   // once per app instance). The active dock slot adopts it via appendChild, so
   // moving the panel between docks relocates the same DOM and preserves the
@@ -110,16 +110,18 @@ export function useRightPanelHost(layoutOptions: LayoutOptions) {
     // re-run this effect on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePanelId, activePanel?.render, layoutOptions.viewer, pluginContentEl]);
-  // Reset the shared width to the panel's default when a new panel activates
-  // (keyed on activePanelId only, so a user resize survives re-registration).
-  useEffect(() => {
-    const panel = activePanelId ? getRightPanel(activePanelId) : undefined;
-    if (!panel) return;
-    setPluginPanelWidth(clampPluginPanelWidth(panel.defaultWidth ?? PLUGIN_PANEL_DEFAULT_WIDTH));
-  }, [activePanelId]);
+  const pluginPanelWidth = clampPluginPanelWidth(
+    (activePanelId ? panelWidths.get(activePanelId) : undefined) ??
+      activePanel?.defaultWidth ?? PLUGIN_PANEL_DEFAULT_WIDTH,
+  );
+  const setPluginPanelWidth = (width: number) => {
+    if (!activePanelId) return;
+    setPanelWidths((previous) => new Map(previous).set(activePanelId, width));
+  };
   return {
     activePanelId,
     browserContentEl,
+    browserVisible: rightPanelState.visibleIds.includes(BROWSER_PANEL_ID),
     geoprocessingContentEl,
     proEditingContentEl,
     commentsContentEl,

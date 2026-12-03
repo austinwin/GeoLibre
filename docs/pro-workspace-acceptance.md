@@ -45,3 +45,7 @@ Use Esri's [attribute table and Table ribbon examples](https://doc.esri.com/en/a
 - Select a range from row numbers, enter Show Selected Records, and highlight a record without changing the map selection. Keep Highlighted explicitly replaces the selection; Clear Selection keeps the desktop table in the chosen display mode.
 - Navigate first/previous/next/last across virtualized rows without changing the map selection. Check column right-click sort, record context-menu copy, keyboard menu access, and the contextual Table ribbon.
 - GeoLibre's review highlight is table-only; ArcGIS Pro also highlights matching features on the map. The current table still follows the active layer and is not a fully independent, movable table-view dock.
+
+## Workspace-wide audit
+
+See the [desktop audit and remaining gaps](pro-workspace-audit.md). The core workspace suite checks that **View → Pane Sets** switches Mapping, Editing and Geoprocessing without closing the map or table, preserves the Catalog query, and restores an individually resized pane when brought back to the foreground.

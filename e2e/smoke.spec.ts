@@ -59,7 +59,12 @@ test("Identify owns the MapLibre cursor across the whole interactive surface", a
 
   const canvas = page.locator(".maplibregl-canvas");
   const canvasContainer = page.locator(".maplibregl-canvas-container");
-  await row.getByRole("button", { name: "Identify features", exact: true }).click();
+  const openMoreLayerCommands = async () => {
+    await row.getByRole("button", { name: "Layer actions", exact: true }).click();
+    await page.getByRole("menuitem", { name: "More commands", exact: true }).hover();
+  };
+  await openMoreLayerCommands();
+  await page.getByRole("menuitem", { name: "Identify features", exact: true }).click();
   await expect(canvas).toHaveCSS("cursor", "crosshair");
   await expect(canvasContainer).toHaveCSS("cursor", "crosshair");
 
@@ -71,10 +76,10 @@ test("Identify owns the MapLibre cursor across the whole interactive surface", a
   await page.evaluate(() => window.__geolibreTestMap?.jumpTo({ zoom: 3 }));
   await expect(canvasContainer).toHaveCSS("cursor", "crosshair");
 
-  await row.locator('button[aria-label="Layer actions"]').click();
+  await openMoreLayerCommands();
   await page.getByRole("menuitem", { name: "Select features", exact: true }).hover();
   await page.getByRole("menuitem", { name: "Select features by rectangle", exact: true }).click();
-  await expect(row.getByRole("button", { name: "Identify features", exact: true })).toBeVisible();
+  await expect(row).toBeVisible();
   await expect(canvas).toHaveCSS("cursor", "crosshair");
 
   await page.keyboard.press("Escape");

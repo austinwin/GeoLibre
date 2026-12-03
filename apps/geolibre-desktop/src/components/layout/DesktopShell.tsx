@@ -266,6 +266,7 @@ export function DesktopShell({
   const {
     activePanelId,
     browserContentEl,
+    browserVisible,
     geoprocessingContentEl,
     proEditingContentEl,
     commentsContentEl,
@@ -560,6 +561,7 @@ export function DesktopShell({
         className="relative flex min-h-0 flex-1 flex-col md:flex-row"
       >
         <RightDockPortals
+          keepBrowserMounted={browserVisible && !mobileShell && !layoutOptions.compact && !mobileViewport}
           activePanelId={activePanelId}
           layoutOptions={layoutOptions}
           mapControllerRef={mapControllerRef}
@@ -1037,10 +1039,6 @@ export function DesktopShell({
                 displayName={t("shell.section.sharedRightSidebar")}
               >
                 <SharedSidebar
-                  // Key by the active panel id so switching between two replace-style
-                  // plugins remounts the sidebar, resetting its per-panel local state
-                  // (the Style opt-in) rather than carrying the previous plugin over.
-                  key={replaceStylePanelId}
                   side="style"
                   pluginId={replaceStylePanelId}
                   additionalPanelIds={replaceStylePanelIds}

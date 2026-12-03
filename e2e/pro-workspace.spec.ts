@@ -240,7 +240,8 @@ test("keeps layer membership independent through import, Catalog reuse, and proj
   await search.fill("inspection");
   await page.getByRole("button", { name: "Add Inspection valves to active map" }).click();
   await expect(layerRow(page, "Inspection valves")).toBeVisible();
-  await layerRow(page, "Inspection valves").getByRole("button", { name: "Remove layer", exact: true }).click();
+  await layerRow(page, "Inspection valves").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Remove layer", exact: true }).click();
   await page.getByRole("dialog", { name: "Remove layer?" }).getByRole("button", { name: "Remove", exact: true }).click();
   await expect(layerRow(page, "Inspection valves")).toHaveCount(0);
   await inspection.click();
@@ -471,4 +472,69 @@ test("sets primary symbology and switches between classes and histogram without 
   await expect(panel.getByRole("combobox", { name: "Field", exact: true })).toHaveValue("value");
   await panel.getByRole("button", { name: "Apply style type" }).click();
   await expect(panel.getByRole("button", { name: "Apply style type" })).toBeDisabled();
+});
+
+
+test("switches pane sets without losing the map, open table, or Catalog state", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await waitForMap(page, "/?theme=light");
+  await dropGeoJson(page, "Water mains", fixture);
+  const row = layerRow(page, "Water mains");
+  await row.locator('button[aria-label="Layer actions"]').click();
+  await page.getByRole("menuitem", { name: "Open attribute table" }).click();
+  const table = page.getByTestId("attribute-table");
+  await expect(table).toBeVisible();
+  const recordSearch = page.getByRole("textbox", { name: "Search attributes", exact: true });
+  await recordSearch.fill("Alpha");
+  const mapTabs = page.getByRole("group", { name: "Map view tabs" });
+  await expect(mapTabs.getByRole("button", { name: "Map", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  const ribbon = page.getByRole("region", { name: "Workspace ribbon" });
+  await ribbon.getByRole("tab", { name: "View", exact: true }).click();
+  const paneSets = ribbon.getByRole("button", { name: "Pane Sets", exact: true });
+  const openSet = async (name: string) => {
+    await paneSets.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await openSet("Mapping");
+  const catalog = page.getByRole("complementary", { name: "Catalog", exact: true });
+  await expect(catalog).toBeVisible();
+  const catalogSearch = catalog.getByRole("textbox", { name: "Search data sources", exact: true });
+  await catalogSearch.fill("Map");
+  await catalog.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(catalogSearch).toHaveValue("");
+  await catalog.getByRole("button", { name: "Catalog Project", exact: true }).click();
+  await expect(catalogSearch).toHaveValue("Map");
+  const resize = catalog.getByRole("separator");
+  await resize.focus();
+  await resize.press("ArrowLeft");
+  const savedWidth = await resize.getAttribute("aria-valuenow");
+  expect(Number(savedWidth)).toBeGreaterThan(320);
+
+  await openSet("Editing");
+  const create = page.getByRole("complementary", { name: "Create Features", exact: true });
+  await expect(create.getByRole("button", { name: "Water mains", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expand Modify Features", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expand Attributes", exact: true })).toBeVisible();
+  await expect(catalog).toBeHidden();
+
+  await openSet("Geoprocessing");
+  const processing = page.getByRole("complementary", { name: "Geoprocessing", exact: true });
+  await expect(processing.getByRole("textbox", { name: "Search geoprocessing tools" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expand Modify Features", exact: true })).toBeHidden();
+  await expect(table).toBeVisible();
+  await expect(recordSearch).toHaveValue("Alpha");
+
+  await openSet("Mapping");
+  await expect(processing).toBeHidden();
+  await expect(catalogSearch).toHaveValue("Map");
+  await expect(resize).toHaveAttribute("aria-valuenow", savedWidth!);
+  await expect(mapTabs.getByRole("button", { name: "Map", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await catalog.getByRole("button", { name: "Clear Catalog search" }).click();
+  await expect(catalogSearch).toBeFocused();
+  await expect(catalogSearch).toHaveValue("");
+  await paneSets.click();
+  const path = process.env.GEOLIBRE_PANE_SET_SCREENSHOT;
+  const screenshot = await page.screenshot({ path, animations: "disabled", scale: "css" });
+  await testInfo.attach("geoLibre-pane-sets", { body: screenshot, contentType: "image/png" });
 });

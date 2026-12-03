@@ -120,6 +120,11 @@ export function PluginRightPanel({ dock, contentEl, width, onWidthChange }: Plug
     const wrapper = contentRef.current;
     if (!wrapper) return;
     wrapper.appendChild(contentEl);
+    return () => {
+      // A previous portal may still be mounted (e.g. Catalog). Detach it
+      // from this slot, but never remove it from a newer slot that adopted it.
+      if (contentEl.parentNode === wrapper) wrapper.removeChild(contentEl);
+    };
   }, [matched, contentEl, collapsed]);
 
   const panelRail =
@@ -213,7 +218,25 @@ export function PluginRightPanel({ dock, contentEl, width, onWidthChange }: Plug
           role="separator"
           aria-orientation="vertical"
           aria-label={t("pluginPanel.resize")}
-          className={`absolute ${isLayersSide ? "-end-1 border-e" : "-start-1 border-s"} top-0 z-20 hidden h-full w-2 cursor-col-resize touch-none select-none border-transparent hover:border-primary md:block`}
+          className={`absolute ${isLayersSide ? "-end-1 border-e" : "-start-1 border-s"} top-0 z-20 hidden h-full w-2 cursor-col-resize touch-none select-none border-transparent hover:border-primary focus-visible:border-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary md:block`}
+          tabIndex={0}
+          aria-valuemin={MIN_WIDTH}
+          aria-valuemax={MAX_WIDTH}
+          aria-valuenow={width}
+          onKeyDown={(event) => {
+            let nextWidth: number;
+            const dirSign = getComputedStyle(event.currentTarget).direction === "rtl" ? -1 : 1;
+            const step = (event.shiftKey ? 48 : 12) * dirSign * (isLayersSide ? 1 : -1);
+            switch (event.key) {
+              case "ArrowLeft": nextWidth = width - step; break;
+              case "ArrowRight": nextWidth = width + step; break;
+              case "Home": nextWidth = MIN_WIDTH; break;
+              case "End": nextWidth = MAX_WIDTH; break;
+              default: return;
+            }
+            event.preventDefault();
+            onWidthChange(clampPluginPanelWidth(nextWidth));
+          }}
           onPointerDown={handleResizeStart}
         />
         <div className="flex items-center justify-between border-b px-3 py-1.5">

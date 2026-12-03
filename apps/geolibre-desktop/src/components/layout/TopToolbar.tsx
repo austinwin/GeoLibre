@@ -13,10 +13,13 @@ import {
 } from "@geolibre/plugins/plugin-ids";
 import { openPlanetaryComputerPanel } from "@geolibre/plugins/maplibre-planetary-computer";
 import { Button, cn } from "@geolibre/ui";
-import { Box, FileText, LayoutTemplate, Map, Moon, Printer, RefreshCw, Sun } from "lucide-react";
+import { Box, FileText, LayoutTemplate, Map, Moon, PanelsRightBottom, Printer, RefreshCw, Sun } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { openRightPanel, registerRightPanel } from "@geolibre/plugins/right-panel-registry";
+import { BROWSER_PANEL_ID } from "../../hooks/useRegisterBrowserPanel";
+import { PRO_CREATE_PANEL, PRO_MODIFY_PANEL, PRO_ATTRIBUTES_PANEL } from "./pro-editing-panels";
+import { activateProPaneSet } from "./pro-pane-sets";
 import { useRightPanelState } from "../../hooks/useRightPanels";
 import { PRO_GEOPROCESSING_PANEL_ID, ProGeoprocessingPane } from "./ProGeoprocessingPane";
 import { useTranslation } from "react-i18next";
@@ -326,10 +329,33 @@ export function TopToolbar({
       run: () => { openRightPanel(PRO_GEOPROCESSING_PANEL_ID); },
     });
   }
-  const processingPaneActive = useRightPanelState().activeId === PRO_GEOPROCESSING_PANEL_ID && processingPaneAllowed;
+  const rightPanelState = useRightPanelState();
+  const processingPaneActive = rightPanelState.activeId === PRO_GEOPROCESSING_PANEL_ID && processingPaneAllowed;
   const dockedToolOpen = useAppStore((state) => state.ui.vectorToolOpen !== null ||
     state.ui.networkToolOpen !== null || state.ui.statisticsToolOpen !== null ||
     state.ui.rasterToolOpen !== null || state.ui.processingOpen || state.ui.batchToolsOpen);
+  if (useProfessionalRibbon && onOpenContents) {
+    const addPaneSet = (id: string, label: string, panels: string[]) => {
+      proCommands.push({
+        id: `pro.pane-set.${id}`,
+        title: label,
+        group: t("proRibbon.paneSets", { defaultValue: "Pane Sets" }),
+        keywords: "reset panes windows docks",
+        icon: PanelsRightBottom,
+        disabledReason: dockedToolOpen && processingPaneActive && !panels.includes(PRO_GEOPROCESSING_PANEL_ID)
+          ? t("proRibbon.finishProcessingTool", { defaultValue: "Close the current tool before switching pane sets" })
+          : undefined,
+        run: () => activateProPaneSet([BROWSER_PANEL_ID, ...panels], onOpenContents),
+      });
+    };
+    addPaneSet("mapping", t("proRibbon.paneSet.mapping", { defaultValue: "Mapping" }), []);
+    if (!layoutWorkspaceVisible && processingPaneAllowed) {
+      addPaneSet("geoprocessing", t("proRibbon.geoprocessing", { defaultValue: "Geoprocessing" }), [PRO_GEOPROCESSING_PANEL_ID]);
+    }
+    if (!layoutWorkspaceVisible && proCommands.some((command) => command.id === "pro.create-features")) {
+      addPaneSet("editing", t("proRibbon.paneSet.editing", { defaultValue: "Editing" }), [PRO_MODIFY_PANEL, PRO_ATTRIBUTES_PANEL, PRO_CREATE_PANEL]);
+    }
+  }
   useEffect(() => {
     if (!processingPaneAllowed) return;
     return registerRightPanel({ id: PRO_GEOPROCESSING_PANEL_ID, title: () => t("proRibbon.geoprocessing", { defaultValue: "Geoprocessing" }), dock: "replace-style", defaultWidth: 340, render: () => {} });
@@ -349,7 +375,7 @@ export function TopToolbar({
 
   const workspaceCommands = [...paletteCommands.commands, ...proCommands, ...workspaceDocumentCommands].filter((command) => (
     !layoutWorkspaceVisible ||
-    command.id.startsWith("layout.") || command.id.startsWith("workspace.document.") || command.id.startsWith("help.") ||
+    command.id.startsWith("layout.") || command.id.startsWith("workspace.document.") || command.id.startsWith("help.") || command.id === "pro.pane-set.mapping" ||
     ["project.new", "project.open-file", "project.open-url", "project.save", "project.save-as", "pro.contents", "pro.catalog", "view.theme"].includes(command.id)
   ));
 

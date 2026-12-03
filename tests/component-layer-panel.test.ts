@@ -73,7 +73,10 @@ function pointerDrag(t: TestContext, name: string) {
     },
   });
   t.mock.method(document, "elementFromPoint", () => hit);
-  const send = (type: string, x: number, target: Element | null = hit) => {
+  for (const header of document.querySelectorAll(".pro-layer-row-header")) {
+    t.mock.method(header, "getBoundingClientRect", () => new DOMRect(0, 10, 200, 20));
+  }
+  const send = (type: string, x: number, target: Element | null = hit, y = 20) => {
     hit = target;
     fireEvent(
       handle,
@@ -83,7 +86,7 @@ function pointerDrag(t: TestContext, name: string) {
         isPrimary: true,
         button: 0,
         clientX: x,
-        clientY: 20,
+        clientY: y,
       }),
     );
   };
@@ -205,8 +208,8 @@ describe("LayerPanel", () => {
     renderLayerPanel();
     const drag = pointerDrag(t, "Rivers");
     drag.send("pointerdown", 10);
-    drag.send("pointermove", 30, row("Parks"));
-    drag.send("pointerup", 30);
+    drag.send("pointermove", 30, row("Parks"), 15);
+    drag.send("pointerup", 30, row("Parks"), 15);
     assert.deepEqual(rowNames(), ["Rivers", "Parks"]);
     assert.deepEqual(
       useAppStore.getState().layers.map((layer) => layer.id),
@@ -254,8 +257,8 @@ describe("LayerPanel", () => {
     fireEvent.click(row("Parks"), { ctrlKey: true });
     const drag = pointerDrag(t, "Rivers");
     drag.send("pointerdown", 10);
-    drag.send("pointermove", 30, row("Roads"));
-    drag.send("pointerup", 30);
+    drag.send("pointermove", 30, row("Roads"), 15);
+    drag.send("pointerup", 30, row("Roads"), 15);
     assert.deepEqual(rowNames(), ["Parks", "Rivers", "Roads"]);
   });
 
@@ -330,6 +333,10 @@ describe("LayerPanel", () => {
         },
       ],
       lockedLayerIds: ["historic"],
+    });
+    const settings = useDesktopSettingsStore.getState().desktopSettings;
+    useDesktopSettingsStore.setState({
+      desktopSettings: { ...settings, layout: { ...settings.layout, compactLayerList: false } },
     });
     renderLayerPanel();
 
@@ -473,7 +480,10 @@ describe("LayerPanel", () => {
     });
     renderLayerPanel();
 
-    fireEvent.click(within(row("Rivers")).getByRole("button", { name: "Move up" }));
+    fireEvent.contextMenu(row("Rivers"), { clientX: 24, clientY: 40 });
+    const organize = screen.getByRole("menuitem", { name: "Organize" });
+    fireEvent.keyDown(organize, { key: "ArrowRight" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
 
     assert.deepEqual(
       useAppStore.getState().layers.map((entry) => entry.id),
@@ -558,7 +568,8 @@ describe("LayerPanel", () => {
     });
     renderLayerPanel();
 
-    fireEvent.click(within(row("Parks")).getByRole("button", { name: "Metadata" }));
+    fireEvent.contextMenu(row("Parks"), { clientX: 24, clientY: 40 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Properties" }));
     let dialog = screen.getByRole("dialog");
     within(dialog).getByText("Parks metadata");
 

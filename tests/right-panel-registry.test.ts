@@ -485,3 +485,18 @@ describe("right-panel registry", () => {
     }
   });
 });
+
+
+it("optionally remembers a pane set's closed dock without leaving its rail visible", () => {
+  registerRightPanel(testPanel({ dock: "replace-style" }));
+  openRightPanel("workbench");
+  setActiveRightPanelDock("right-of-style");
+  closeRightPanel("workbench", { rememberDock: true });
+  assert.deepEqual(getRightPanelSnapshot().visibleIds, []);
+  assert.deepEqual(getRightPanelSnapshot().panelDocks, {});
+  openRightPanel("workbench");
+  assert.equal(getActiveRightPanelDock(), "right-of-style");
+  closeRightPanel("workbench");
+  openRightPanel("workbench");
+  assert.equal(getActiveRightPanelDock(), "replace-style");
+});

@@ -34,6 +34,13 @@ async function tabTo(page: Page, target: Locator, maxPresses = 80): Promise<void
   await expect(target, `not reached within ${maxPresses} Tab presses`).toBeFocused();
 }
 
+async function showClassicMenus(page: Page): Promise<void> {
+  const toggle = page.getByRole("region", { name: "Workspace ribbon" }).getByRole("button", { name: "All menus", exact: true });
+  await tabTo(page, toggle);
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
 test("adds, restyles and exports a GeoJSON layer with the keyboard alone", async ({ page }) => {
   test.setTimeout(120_000);
   // The anchor-download fallback, so the export lands as a download event.
@@ -48,6 +55,7 @@ test("adds, restyles and exports a GeoJSON layer with the keyboard alone", async
     }),
   );
   await waitForMap(page);
+  await showClassicMenus(page);
 
   // Add Data → OGC API - Features, reached by Tab and menu type-ahead.
   await tabTo(page, page.getByRole("button", { name: "Add data", exact: true }));
@@ -75,7 +83,9 @@ test("adds, restyles and exports a GeoJSON layer with the keyboard alone", async
   await tabTo(page, selectButton);
   await page.keyboard.press("Enter");
   await expect(selectButton).toHaveAttribute("aria-pressed", "true");
-  await tabTo(page, row.getByRole("button", { name: "Open Style panel" }));
+  await page.keyboard.press("Shift+F10");
+  await page.keyboard.type("Sym");
+  await expect(page.getByRole("menuitem", { name: "Symbology" })).toBeFocused();
   await page.keyboard.press("Enter");
 
   // The fixture is points, so the circle radius is the style to change. (The
@@ -106,6 +116,9 @@ test("adds, restyles and exports a GeoJSON layer with the keyboard alone", async
   await tabTo(page, row.getByRole("button", { name: "Layer actions" }), 120);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu", { name: "Layer actions" })).toBeVisible();
+  await page.keyboard.type("More");
+  await expect(page.getByRole("menuitem", { name: "More commands", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.type("Exp");
   await expect(page.getByRole("menuitem", { name: "Export", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowRight");
@@ -127,27 +140,26 @@ test("adds, restyles and exports a GeoJSON layer with the keyboard alone", async
 
 test("moves across the top menus with the arrow keys (#3232)", async ({ page }) => {
   await waitForMap(page);
+  await showClassicMenus(page);
   const banner = page.getByRole("banner");
-  const project = banner.getByRole("button", { name: "Project", exact: true });
   const edit = banner.getByRole("button", { name: "Edit", exact: true });
   const view = banner.getByRole("button", { name: "View", exact: true });
 
-  // Closed: Right/Left move focus between the top-level menus.
-  await project.focus();
+  // The Project menu lives in the ribbon on desktop; test the adjacent
+  // Edit and View triggers in the classic toolbar.
+  await edit.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(edit).toBeFocused();
+  await expect(view).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(project).toBeFocused();
+  await expect(edit).toBeFocused();
 
   // Open: Right closes the current menu and opens the next one.
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menu", { name: "Project" })).toBeVisible();
-  await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("menu", { name: "Edit" })).toBeVisible();
-  await expect(page.getByRole("menu", { name: "Project" })).toHaveCount(0);
   await page.keyboard.press("ArrowRight");
   const viewMenu = page.getByRole("menu", { name: "View", exact: true });
   await expect(viewMenu).toBeVisible();
+  await expect(page.getByRole("menu", { name: "Edit" })).toHaveCount(0);
 
   // On a submenu trigger, Right/Left open and close the submenu instead of
   // switching top-level menus.
@@ -167,6 +179,7 @@ test("moves across the top menus with the arrow keys (#3232)", async ({ page }) 
 
 test("wraps, jumps with Home/End, and leaves text fields alone (#3232)", async ({ page }) => {
   await waitForMap(page);
+  await showClassicMenus(page);
   // Not getByRole("banner"): an open (modal) menu hides the header from the
   // accessibility tree.
   const header = page.locator("header");
@@ -230,6 +243,10 @@ test("wraps, jumps with Home/End, and leaves text fields alone (#3232)", async (
 
 test("mirrors the menu-bar arrow keys in a right-to-left locale (#3232)", async ({ page }) => {
   await waitForMap(page, "/?locale=ar");
+  const ribbonMenuToggle = page.locator(".pro-quick-access button[aria-expanded]");
+  await tabTo(page, ribbonMenuToggle);
+  await page.keyboard.press("Enter");
+  await expect(ribbonMenuToggle).toHaveAttribute("aria-expanded", "true");
   const triggers = page
     .locator("header")
     .locator('[aria-haspopup="menu"]')

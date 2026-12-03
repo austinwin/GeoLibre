@@ -7,7 +7,7 @@ import { ProLabelingControls } from "./ProLabelingControls";
 import { ProGisIcon } from "./ProGisIcon";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@geolibre/ui";
 
-type RibbonGroup = { label: string; ids: readonly string[] };
+type RibbonGroup = { label: string; ids: readonly string[]; menu?: string };
 type RibbonTab = { label: string; contextual?: boolean; groups: readonly RibbonGroup[] };
 
 /** Presentation only: IDs refer to the existing, permission-filtered registry. */
@@ -56,6 +56,7 @@ const tabs: readonly RibbonTab[] = [
     groups: [
       { label: "Map navigation", ids: ["view.reset-north", "view.reset-pitch", "view.set-view", "view.previous", "view.next"] },
       { label: "Windows", ids: ["pro.contents", "pro.catalog", "pro.geoprocessing", "pro.attribute-table", "settings.style-manager"] },
+      { label: "Pane Sets", menu: "Pane Sets", ids: ["pro.pane-set.mapping", "pro.pane-set.editing", "pro.pane-set.geoprocessing"] },
       { label: "Display", ids: ["project.print-layout", "control.legend", "control.minimap", "control.view-state", "view.theme"] },
     ],
   },
@@ -244,6 +245,23 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
               <div key={group.label} className="flex shrink-0 flex-col justify-between border-e px-1.5" role="group" aria-label={t(`proRibbon.group.${group.label}`, { defaultValue: group.label })}>
                 <div className="flex items-stretch gap-0.5">
                   {(() => {
+                    if (group.menu) {
+                      const label = t("proRibbon.paneSets", { defaultValue: group.menu });
+                      return <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button type="button" className="pro-ribbon-command flex h-[72px] w-[64px] flex-col items-center gap-1 border border-transparent px-1 py-1.5 text-[11px] leading-tight hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                            <ProGisIcon command={items[0]} large />
+                            <span>{label}</span>
+                            <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                          {items.map((item) => <DropdownMenuItem key={item.id} disabled={Boolean(item.disabledReason)} title={item.disabledReason} onSelect={() => item.run()}>
+                            <ProGisIcon command={item} />{item.title}
+                          </DropdownMenuItem>)}
+                        </DropdownMenuContent>
+                      </DropdownMenu>;
+                    }
                     const big = items.filter((command) => primaryCommands.has(command.id));
                     const small = items.filter((command) => !primaryCommands.has(command.id));
                     // Keep primary commands in the original order and stack the

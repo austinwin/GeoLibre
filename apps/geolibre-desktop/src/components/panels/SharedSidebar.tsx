@@ -101,7 +101,9 @@ export function SharedSidebar({
   // which is the desired "collapsed by default" behavior on reopen.
   const [builtinOptedIn, setBuiltinOptedIn] = useState(initialBuiltinExpanded);
 
-  const panelIds = [pluginId, ...additionalPanelIds.filter((id) => id !== pluginId)];
+  const panelIds = additionalPanelIds.includes(pluginId)
+    ? additionalPanelIds
+    : [...additionalPanelIds, pluginId];
   const activeSharedPanelId = activeId && panelIds.includes(activeId) ? activeId : null;
   const pluginExpanded = activeSharedPanelId !== null && !collapsed;
   const lastBuiltinOpenRequest = useRef(builtinOpenRequest);

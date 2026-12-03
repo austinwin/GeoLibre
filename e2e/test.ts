@@ -28,8 +28,21 @@ const UNLOAD_TIMEOUT_MS = 20_000;
  * wipe the failure screenshot and page snapshot.
  */
 export const test = base.extend({
-  context: async ({ context }, use, testInfo) => {
-    await use(context);
+  context: async ({ context }, runFixture, testInfo) => {
+    // Opt-in for workspace tests in restricted/offline CI. Leave the normal
+    // integration run untouched so it still verifies real network services.
+    if (process.env.GEOLIBRE_E2E_OFFLINE === "1") {
+      const headers = { "access-control-allow-origin": "*" };
+      await context.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+        route.fulfill({ headers, json: { version: 8, sources: {}, layers: [
+          { id: "background", type: "background", paint: { "background-color": "#e9eceb" } },
+        ] } }),
+      );
+      await context.route(/https:\/\/plugins\.geolibre\.app\/(?:plugin-registry|blocklist)\.json$/, (route) =>
+        route.fulfill({ headers, json: [] }),
+      );
+    }
+    await runFixture(context);
     if (testInfo.status !== testInfo.expectedStatus) return;
     // The unload runs after the test body, so give it its own budget rather
     // than failing a test that finished near its timeout.

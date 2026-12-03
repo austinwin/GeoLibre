@@ -101,6 +101,7 @@ let collapsed = false;
 let activeDock: RightPanelDock | null = null;
 const visibleIds = new Set<string>();
 const panelDocks = new Map<string, RightPanelDock>();
+const rememberedDocks = new Map<string, RightPanelDock>();
 let version = 0;
 let snapshot: RightPanelSnapshot = {
   activeId: null,
@@ -197,6 +198,7 @@ export function unregisterRightPanel(id: string): void {
   }
   visibleIds.delete(id);
   panelDocks.delete(id);
+  rememberedDocks.delete(id);
   registry.delete(id);
   owners.delete(id);
   titleResolver.delete(id);
@@ -233,7 +235,10 @@ export function openRightPanel(id: string): boolean {
   if (activeId === id && !collapsed) return true;
   const wasVisible = visibleIds.has(id);
   visibleIds.add(id);
-  if (!wasVisible) panelDocks.set(id, normalizeDock(panel.dock));
+  if (!wasVisible) {
+    panelDocks.set(id, rememberedDocks.get(id) ?? normalizeDock(panel.dock));
+    rememberedDocks.delete(id);
+  }
   const wasInactive = activeId !== id;
   // A different panel taking over displaces the current owner; release it
   // (onClose) so a plugin can free resources allocated for its panel.
@@ -269,11 +274,13 @@ export function collapseRightPanel(id: string): void {
 }
 
 /**
- * Close the active panel. No-op unless `id` is active.
+ * Close a visible panel. Pane sets can retain its dock for the next open.
  */
-export function closeRightPanel(id: string): void {
+export function closeRightPanel(id: string, { rememberDock = false } = {}): void {
   const panel = registry.get(id);
   if (!visibleIds.delete(id)) return;
+  const dock = panelDocks.get(id);
+  if (rememberDock && dock) rememberedDocks.set(id, dock);
   panelDocks.delete(id);
   if (activeId !== id) {
     emit();
@@ -393,6 +400,7 @@ export function __resetRightPanelRegistryForTests(): void {
   activeDock = null;
   visibleIds.clear();
   panelDocks.clear();
+  rememberedDocks.clear();
   version = 0;
   snapshot = {
     activeId: null,
