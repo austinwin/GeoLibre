@@ -8,6 +8,8 @@
     "predev": "npm run build -w @geolibre/embed && node ../../scripts/build-jupyterlite.mjs --if-missing",
     "prebuild": "npm run build -w @geolibre/embed && node ../../scripts/build-jupyterlite.mjs",
     "build": "tsc -b && vite build",
+    "prebuild:vercel": "npm run prebuild",
+    "build:vercel": "vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
