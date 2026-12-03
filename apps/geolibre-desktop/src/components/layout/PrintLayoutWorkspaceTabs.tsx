@@ -7,12 +7,12 @@ export function PrintLayoutWorkspaceTabs({ workspace }: { workspace: ReturnType<
   const currentLayout = t("proLayout.unnamed", { defaultValue: "Current layout" });
   return (
     <div role="group" aria-label={t("proLayout.workspaceTabs", { defaultValue: "Open layout tabs" })}
-      className="flex min-w-0 items-stretch gap-0.5 overflow-x-auto">
+      className="pro-document-tabs flex min-w-0 items-stretch gap-0.5 overflow-x-auto">
       {workspace.tabs.map(({ id, name }) => {
         const label = name ?? currentLayout;
         const active = workspace.active && workspace.selected === id;
         return (
-          <div key={id} className={`flex shrink-0 items-center border-x border-b-2 ${active ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-accent"}`}>
+          <div key={id} data-pro-document-tab="" data-active={active} className={`flex shrink-0 items-center border-x border-b-2 ${active ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-accent"}`}>
             <button type="button" aria-pressed={active} disabled={workspace.busy} onClick={() => workspace.open(id)}
               className="flex h-full max-w-44 items-center gap-1 px-2 text-xs">
               <LayoutTemplate className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

@@ -211,6 +211,7 @@ export function PluginRightPanel({ dock, contentEl, width, onWidthChange }: Plug
     <>
       <aside
         aria-label={panel.title}
+        data-pro-dock-panel=""
         style={{ "--plugin-right-panel-width": `${width}px` } as CSSProperties}
         className={`relative flex max-h-[min(24rem,42vh)] supports-[max-height:1dvh]:max-h-[min(24rem,42dvh)] w-full shrink-0 flex-col border-t bg-card max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:shadow-xl md:max-h-none md:w-[var(--plugin-right-panel-width)] md:border-t-0 ${borderSide}`}
       >
@@ -239,7 +240,7 @@ export function PluginRightPanel({ dock, contentEl, width, onWidthChange }: Plug
           }}
           onPointerDown={handleResizeStart}
         />
-        <div className="flex items-center justify-between border-b px-3 py-1.5">
+        <div className="pro-pane-caption flex shrink-0 items-center justify-between border-b px-3 py-1.5">
           <span className="truncate text-sm font-semibold">{panel.title}</span>
           <div className="flex items-center gap-1">
             {!isSharedRail ? (

@@ -1040,6 +1040,7 @@ export function DesktopShell({
               >
                 <SharedSidebar
                   side="style"
+                  professionalDock={!mobileViewport && !touchUi && !layoutOptions.compact && layoutOptions.toolbarLabels}
                   pluginId={replaceStylePanelId}
                   additionalPanelIds={replaceStylePanelIds}
                   pluginContentEl={dockContentEl}

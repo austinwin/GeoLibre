@@ -25,3 +25,9 @@ This is a workflow audit of the light-theme desktop app, not a pixel-difference 
 References: [Pane sets](https://doc.esri.com/en/arcgis-pro/latest/get-started/pane-sets.html), [Contents](https://doc.esri.com/en/arcgis-pro/latest/help/mapping/map-authoring/contents-pane.html), [Catalog views](https://doc.esri.com/en/arcgis-pro/latest/help/projects/use-catalog-views.html), and [layout elements](https://doc.esri.com/en/arcgis-pro/latest/help/layouts/work-with-layout-elements.html).
 
 **Next:** Make tables independent of Contents selection and add a real Fields view. That closes a functional gap every time an analyst needs to inspect two layers at once. A native ArcGIS Pro screenshot at matching scale, viewport, extent and data is still required to measure visual parity.
+
+## Visual polish and Fields follow-up
+
+The desktop light interface now shares a neutral palette and matching document tabs, pane captions, tool groups, pane controls, table surfaces and focus styles. Expanded right-side panes use a compact horizontal strip below the work surface, rather than printing the names vertically. Use Left/Right or Home/End to move focus between panes; activate one with Enter. Collapsed panes still use the edge rail, and mobile retains its separate layout. Catalog shows the starting map even before a second view is created and moves its less common multi-view controls out of the way under a disclosure.
+
+The desktop attribute table adds a **Fields** view with a field-name search, observed type, and a table-visibility checkbox for editable layers. It reads existing columns and uses the same saved visibility as the record grid; switching back keeps the record filter. The observed type is sampled from up to 1,000 records, not declared database schema. This does not edit persistent source aliases, convert types, or implement ArcGIS's full schema Fields view. The table dock separator is keyboard-resizable.

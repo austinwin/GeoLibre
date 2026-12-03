@@ -13,6 +13,8 @@ type SharedSide = "layers" | "style";
 interface SharedSidebarProps {
   /** Layers (left) or Style (right) sidebar surface. */
   side: SharedSide;
+  /** Desktop authoring uses tabs below the expanded pane. */
+  professionalDock?: boolean;
   /** Id of the active plugin panel docked with `replace-layers`/`replace-style`. */
   pluginId: string;
   /** Other enabled panels merged into this same shared rail. */
@@ -81,6 +83,7 @@ interface RailEntry {
  */
 export function SharedSidebar({
   side,
+  professionalDock = false,
   pluginId,
   additionalPanelIds = [],
   pluginContentEl,
@@ -190,10 +193,29 @@ export function SharedSidebar({
 
   // The Layers rail sits on the far-left edge (border on its right); the Style
   // rail on the far-right edge (border on its left).
+  const dockTabs = professionalDock && side === "style" && (pluginExpanded || builtinExpanded);
   const rail = (
     <aside
-      aria-label={t("sharedRail.label")}
-      className={cn(
+      aria-label={dockTabs ? t("proDock.openPanes", { defaultValue: "Docked panes" }) : t("sharedRail.label")}
+      onKeyDown={dockTabs ? (event) => {
+        if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        const buttons = [...event.currentTarget.querySelectorAll("button")];
+        const index = buttons.findIndex((button) => button === event.target);
+        if (index < 0) return;
+        const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+        const step = (event.key === "ArrowRight" ? 1 : -1) * (rtl ? -1 : 1);
+        let next: number;
+        switch (event.key) {
+          case "Home": next = 0; break;
+          case "End": next = buttons.length - 1; break;
+          case "ArrowLeft":
+          case "ArrowRight": next = (index + step + buttons.length) % buttons.length; break;
+          default: return;
+        }
+        event.preventDefault();
+        buttons[next].focus();
+      } : undefined}
+      className={dockTabs ? "pro-dock-tabs" : cn(
         "flex w-full shrink-0 items-center gap-1 border-t bg-card px-2 py-1 md:h-auto md:w-11 md:flex-col md:border-t-0 md:px-0 md:py-2",
         side === "layers" ? "md:border-e" : "md:border-s",
       )}
@@ -205,16 +227,16 @@ export function SharedSidebar({
           aria-pressed={entry.active}
           title={
             entry.active
-              ? t("sharedRail.collapse", { title: entry.title })
+              ? dockTabs ? entry.title : t("sharedRail.collapse", { title: entry.title })
               : t("sharedRail.expand", { title: entry.title })
           }
           aria-label={
             entry.active
-              ? t("sharedRail.collapse", { title: entry.title })
+              ? dockTabs ? entry.title : t("sharedRail.collapse", { title: entry.title })
               : t("sharedRail.expand", { title: entry.title })
           }
-          onClick={entry.onToggle}
-          className={cn(
+          onClick={dockTabs && entry.active ? undefined : entry.onToggle}
+          className={dockTabs ? "pro-dock-tab" : cn(
             "flex items-center gap-2 rounded px-1.5 py-1.5 md:flex-col md:px-1 md:py-2",
             entry.active
               ? "bg-accent text-accent-foreground"
@@ -222,7 +244,7 @@ export function SharedSidebar({
           )}
         >
           {entry.icon}
-          <span className="text-[10px] font-semibold uppercase tracking-wide md:[writing-mode:vertical-rl] md:rotate-180">
+          <span className={dockTabs ? "truncate" : "text-[10px] font-semibold uppercase tracking-wide md:[writing-mode:vertical-rl] md:rotate-180"}>
             {entry.title}
           </span>
         </button>
@@ -232,6 +254,16 @@ export function SharedSidebar({
 
   // Layers side: rail on the far left, then the expanded panel toward the map.
   // Style side: expanded panel, then the rail on the far right.
+  if (professionalDock && side === "style") {
+    return (
+      <div className="pro-dock-stack" data-dock-expanded={dockTabs || undefined}
+        style={pluginExpanded ? { width: pluginWidth } : undefined}>
+        {pluginPanel}
+        {builtinPanel}
+        {rail}
+      </div>
+    );
+  }
   return side === "layers" ? (
     <>
       {rail}

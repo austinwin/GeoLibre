@@ -155,7 +155,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
 
   return (
     <section className="pro-ribbon hidden shrink-0 border-b bg-card md:block" aria-label={t("proRibbon.workspace", { defaultValue: "Workspace ribbon" })}>
-      <div className="pro-quick-access grid h-8 min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-muted/40 px-2">
+      <div className="pro-quick-access grid h-9 min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-muted/40 px-2">
         <div className="flex min-w-0 items-center gap-0.5">
           <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t("proRibbon.quickAccess", { defaultValue: "Quick Access" })}>
             {["project.new", "project.open-file", "project.save", "pro.undo", "pro.redo"].map((id) => {
@@ -170,7 +170,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
           </div>
           <div className="min-w-0 truncate px-2 text-start text-xs">{title}</div>
         </div>
-        <button type="button" className="pro-command-search flex h-6 w-[clamp(9rem,20vw,19rem)] items-center gap-1.5 border bg-background px-2 text-start text-xs text-muted-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary" onClick={onSearch} aria-label={t("proRibbon.search", { defaultValue: "Find tools" })}>
+        <button type="button" className="pro-command-search flex h-7 w-[clamp(9rem,20vw,19rem)] items-center gap-1.5 border bg-background px-2 text-start text-xs text-muted-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary" onClick={onSearch} aria-label={t("proRibbon.search", { defaultValue: "Find tools" })}>
           <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="flex-1 truncate">{t("proRibbon.commandSearch", { defaultValue: "Command Search" })}</span>
           <kbd className="text-[10px]">{formatShortcut({ key: "k", mod: true }, isMacPlatform())}</kbd>
@@ -242,7 +242,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
             });
             if (!items.length) return null;
             return (
-              <div key={group.label} className="flex shrink-0 flex-col justify-between border-e px-1.5" role="group" aria-label={t(`proRibbon.group.${group.label}`, { defaultValue: group.label })}>
+              <div key={group.label} className="pro-tool-group flex shrink-0 flex-col justify-between border-e px-1.5" role="group" aria-label={t(`proRibbon.group.${group.label}`, { defaultValue: group.label })}>
                 <div className="flex items-stretch gap-0.5">
                   {(() => {
                     if (group.menu) {
@@ -255,7 +255,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                             <ChevronDown className="h-3 w-3" aria-hidden="true" />
                           </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
+                        <DropdownMenuContent align="start" className="pro-pane-sets-menu min-w-40">
                           {items.map((item) => <DropdownMenuItem key={item.id} disabled={Boolean(item.disabledReason)} title={item.disabledReason} onSelect={() => item.run()}>
                             <ProGisIcon command={item} />{item.title}
                           </DropdownMenuItem>)}
@@ -292,7 +292,7 @@ export function ProRibbon({ commands, onSearch, title, menusVisible, onToggleMen
                     return <>{large.map((command) => renderCommand(command, true))}{compact.length > 0 && <div className="grid grid-flow-col auto-cols-max grid-rows-3 gap-x-1 gap-y-0.5">{compact.map((command) => renderCommand(command, false))}</div>}</>;
                   })()}
                 </div>
-                <div className="border-t pt-0.5 text-center text-[10px] leading-4 text-muted-foreground">
+                <div className="pro-tool-caption pt-0.5 text-center text-[10px] leading-4 text-muted-foreground">
                   {t(`proRibbon.group.${group.label}`, { defaultValue: group.label })}
                 </div>
               </div>

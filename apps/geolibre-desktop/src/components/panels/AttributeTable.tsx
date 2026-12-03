@@ -172,6 +172,7 @@ import {
   type SortKey,
   VERTICAL_SCROLLBAR_GUTTER,
 } from "./attribute-table/table-layout";
+import { AttributeFieldsView } from "./attribute-table/AttributeFieldsView";
 import { AttributeTableGrid } from "./attribute-table/AttributeTableGrid";
 import { useFieldCalculator } from "./attribute-table/useFieldCalculator";
 import { useColumnManagement } from "./attribute-table/useColumnManagement";
@@ -183,6 +184,8 @@ import {
   ESTIMATED_ROW_HEIGHT,
   ATTRIBUTE_TABLE_CHROME_HEIGHT,
   DEFAULT_TABLE_HEIGHT,
+  MIN_TABLE_HEIGHT,
+  MAX_TABLE_HEIGHT,
 } from "./attribute-table/table-sizes";
 import { useTableResize } from "./attribute-table/useTableResize";
 
@@ -249,6 +252,7 @@ export function AttributeTable({
     const ids = openTableTabs.filter(tabId => tabId !== id && useAppStore.getState().layers.some(l => l.id === tabId));
     setTableTabs({generation: projectGeneration, ids});
     if (id === selectedLayerId) {
+      setFieldsDocument(null);
       const next = ids.at(-1);
       if (next) openLayerAttributeTable(next);
       else setAttributeTableOpen(false);
@@ -274,6 +278,10 @@ export function AttributeTable({
   // multi-selection (the Show All / Show Selected dropdown).
   const [featureView, setFeatureView] = useTableDocumentState<"all" | "selected">(tableDocumentKey, "all");
   const desktopRecords = !mobileShell;
+  const [fieldsDocument, setFieldsDocument] = useState<string | null>(null);
+  const fieldsTriggerRef = useRef<HTMLButtonElement>(null);
+  const fieldsBackRef = useRef<HTMLButtonElement>(null);
+  const showFields = desktopRecords && fieldsDocument === tableDocumentKey;
   const [cursorId, setCursorId] = useTableDocumentState<string | undefined>(tableDocumentKey, undefined);
   const [highlightedRecords, setHighlightedRecords] = useTableDocumentState<string[]>(tableDocumentKey, []);
   const changeFeatureView = (view: "all" | "selected") => {
@@ -1278,6 +1286,15 @@ export function AttributeTable({
     </>, virtualFieldColumns.has(col) ? t("attributeTable.virtualColumnTitle") : t("attributeTable.multiSortHint"));
   };
 
+  useEffect(() => {
+    if (!attributeTableOpen) setFieldsDocument(null);
+  }, [attributeTableOpen]);
+  const switchFields = (open: boolean) => {
+    setFieldsDocument(open ? tableDocumentKey : null);
+    if (open) setCollapsed(false);
+    requestAnimationFrame(() => (open ? fieldsBackRef : fieldsTriggerRef).current?.focus());
+  };
+
   // Hidden by default: render nothing when closed. The panel is opened on
   // demand from a vector layer's context menu, which sets attributeTableOpen
   // to true.
@@ -1299,7 +1316,25 @@ export function AttributeTable({
           role="separator"
           aria-orientation="horizontal"
           aria-label={t("attributeTable.resize")}
-          className="geolibre-attribute-table-resize-handle absolute -top-1 start-0 end-0 z-20 h-2 cursor-row-resize select-none border-t border-transparent hover:border-primary"
+          className="geolibre-attribute-table-resize-handle absolute -top-1 start-0 end-0 z-20 h-2 cursor-row-resize select-none border-t border-transparent hover:border-primary focus-visible:border-primary"
+          tabIndex={desktopRecords ? 0 : undefined}
+          aria-valuemin={desktopRecords ? MIN_TABLE_HEIGHT : undefined}
+          aria-valuemax={desktopRecords ? MAX_TABLE_HEIGHT : undefined}
+          aria-valuenow={desktopRecords ? tableHeight : undefined}
+          onKeyDown={desktopRecords ? (event) => {
+            const step = event.shiftKey ? 48 : 16;
+            const max = Math.min(MAX_TABLE_HEIGHT, Math.max(MIN_TABLE_HEIGHT, window.innerHeight - 180));
+            let next: number;
+            switch (event.key) {
+              case "ArrowUp": next = tableHeight + step; break;
+              case "ArrowDown": next = tableHeight - step; break;
+              case "Home": next = MIN_TABLE_HEIGHT; break;
+              case "End": next = max; break;
+              default: return;
+            }
+            event.preventDefault();
+            setTableHeight(Math.max(MIN_TABLE_HEIGHT, Math.min(max, next)));
+          } : undefined}
           onMouseDown={startTableResize}
         />
       ) : null}
@@ -1312,12 +1347,23 @@ export function AttributeTable({
           const tabLayer = useAppStore.getState().layers.find(l => l.id === id);
           if (!tabLayer || !canOpenLayerAttributeTable(tabLayer)) return null;
           const active = id === selectedLayerId;
-          return <div key={id} className={`flex shrink-0 items-center border-b-2 ${active ? "border-b-primary bg-card" : "border-transparent hover:bg-accent"}`}>
+          return <div key={id} data-pro-document-tab="" data-active={active} className={`flex shrink-0 items-center border-b-2 ${active ? "border-b-primary bg-card" : "border-transparent hover:bg-accent"}`}>
             <button type="button" aria-pressed={active} className="flex h-7 max-w-48 items-center gap-1 px-2 text-xs" onClick={() => openLayerAttributeTable(id)}><TableProperties className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{tabLayer.name}</span></button>
             <button type="button" className="px-1 hover:bg-accent" aria-label={t("proTable.closeTab", { defaultValue: "Close {{name}} table", name: tabLayer.name })} onClick={() => closeTableTab(id)}><X className="h-3 w-3" /></button>
           </div>;
         })}
       </div>}
+      {showFields && layer ? <>
+        <div className="pro-table-toolbar flex shrink-0 items-center justify-between gap-2 border-b px-2 py-1">
+          <span className="px-1 text-xs font-semibold">{t("proFields.title", { defaultValue: "Fields" })}</span>
+          <Button ref={fieldsBackRef} variant="ghost" size="sm" className="h-7" onClick={() => switchFields(false)}>
+            <TableProperties className="size-4" />{t("proFields.records", { defaultValue: "Back to records" })}
+          </Button>
+        </div>
+        <AttributeFieldsView key={tableDocumentKey} layer={layer} columns={[...columns, ...hiddenCols]}
+          hidden={hiddenColSet} sample={attributeRows} editable={canManageColumns && !isEditing && !isGeometryEditing}
+          toggleVisibility={handleToggleHidden} />
+      </> : <>
       <div className="pro-table-toolbar flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
         {(!desktopRecords || openTableTabs.length === 0) && <>
         <TableProperties className="h-4 w-4 text-muted-foreground" />
@@ -1373,6 +1419,10 @@ export function AttributeTable({
         ) : null}
         <div className="pro-table-fields hidden items-center gap-1 border-s ps-2 md:flex">
           <span className="text-xs text-muted-foreground">{t("proRibbon.field", { defaultValue: "Field:" })}</span>
+          {desktopRecords && <Button ref={fieldsTriggerRef} variant="ghost" size="sm" className="h-7 gap-1 px-1.5"
+            disabled={!hasAttributeSource || isEditing} onClick={() => switchFields(true)}>
+            <ListChecks className="size-3.5 text-primary" />{t("proFields.title", { defaultValue: "Fields" })}
+          </Button>}
           <Button variant="ghost" size="sm" className="h-7 gap-1 px-1.5" disabled={!canManageColumns || isEditing} onClick={openAddColumn} title={t("attributeTable.addFieldTitle")}>
             <Plus className="h-3.5 w-3.5 text-primary" />
             {t("proRibbon.addField", { defaultValue: "Add" })}
@@ -1935,6 +1985,7 @@ export function AttributeTable({
           ) : null}
         </div>
       ) : null}
+      </>}
       <Dialog
         open={columnPendingDelete !== null}
         onOpenChange={(open: boolean) => {

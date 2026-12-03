@@ -31,9 +31,9 @@ export function MapViewTabs({ mapActive = true, workspaceBusy = false, onShowMap
     setEditing(null);
   };
   return (
-    <div ref={tabsRef} role="group" className="hidden h-8 shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30 px-1 md:flex" aria-label={t("proMap.views", { defaultValue: "Map view tabs" })}>
+    <div ref={tabsRef} role="group" className="pro-document-tabs hidden h-8 shrink-0 items-stretch gap-0.5 overflow-x-auto border-b bg-muted/30 px-1 md:flex" aria-label={t("proMap.views", { defaultValue: "Map view tabs" })}>
       {collection.documents.length === 0 && (
-        <button type="button" aria-pressed={mapActive} disabled={workspaceBusy} onClick={onShowMap}
+        <button type="button" data-pro-document-tab="" data-active={mapActive} aria-pressed={mapActive} disabled={workspaceBusy} onClick={onShowMap}
           className={`flex shrink-0 items-center gap-1 border-x border-b-2 px-3 text-xs font-medium ${mapActive ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-accent"}`}>
           <Map className="h-3.5 w-3.5" aria-hidden="true" />{primaryLabel || t("proMap.map", { defaultValue: "Map" })}
         </button>
@@ -41,7 +41,7 @@ export function MapViewTabs({ mapActive = true, workspaceBusy = false, onShowMap
       {openMaps.map((doc) => {
         const currentMap = doc.id === collection.activeId;
         const active = mapActive && currentMap;
-        return <div key={doc.id} className={`flex shrink-0 items-center gap-0.5 border-x border-b-2 ${active ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-accent"}`}>
+        return <div key={doc.id} data-pro-document-tab="" data-active={active} className={`flex shrink-0 items-center gap-0.5 border-x border-b-2 ${active ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-accent"}`}>
           <button type="button" aria-pressed={active} data-map-tab="" disabled={workspaceBusy || (blocked && !currentMap)} className="flex h-full max-w-44 items-center gap-1 px-2 text-xs" onClick={() => { onShowMap?.(); activate(doc.id); }}><Map className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{doc.name}</span></button>
           {active && !blocked && <button type="button" className="p-1 hover:bg-foreground/15" aria-label={t("proMap.rename", { defaultValue: "Rename map view" })} onClick={() => { setEditing(doc.id); setName(doc.name); }}><Pencil className="h-3 w-3" /></button>}
           {!blocked && openMaps.length > 1 && (

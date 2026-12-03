@@ -499,6 +499,17 @@ test("switches pane sets without losing the map, open table, or Catalog state", 
   await openSet("Mapping");
   const catalog = page.getByRole("complementary", { name: "Catalog", exact: true });
   await expect(catalog).toBeVisible();
+  const dockTabs = page.getByRole("complementary", { name: "Docked panes", exact: true });
+  const catalogTab = dockTabs.getByRole("button", { name: "Catalog", exact: true });
+  await expect(catalogTab).toHaveAttribute("aria-pressed", "true");
+  const panePosition = (await catalog.boundingBox())!;
+  const tabsPosition = (await dockTabs.boundingBox())!;
+  expect(tabsPosition.y).toBeGreaterThanOrEqual(panePosition.y + panePosition.height - 1);
+  await catalogTab.press("End");
+  await expect(dockTabs.getByRole("button", { name: "Expand Style", exact: true })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(catalogTab).toBeFocused();
+  await expect(catalog.getByRole("group", { name: "Project maps" }).getByRole("button", { name: "Map", exact: true })).toBeVisible();
   const catalogSearch = catalog.getByRole("textbox", { name: "Search data sources", exact: true });
   await catalogSearch.fill("Map");
   await catalog.getByRole("button", { name: "Favorites", exact: true }).click();
@@ -533,8 +544,9 @@ test("switches pane sets without losing the map, open table, or Catalog state", 
   await catalog.getByRole("button", { name: "Clear Catalog search" }).click();
   await expect(catalogSearch).toBeFocused();
   await expect(catalogSearch).toHaveValue("");
-  await paneSets.click();
   const path = process.env.GEOLIBRE_PANE_SET_SCREENSHOT;
+  if (path) await expect(page.getByText(/^Added .+ to the Layers panel/)).toBeHidden();
+  await paneSets.click();
   const screenshot = await page.screenshot({ path, animations: "disabled", scale: "css" });
   await testInfo.attach("geoLibre-pane-sets", { body: screenshot, contentType: "image/png" });
 });

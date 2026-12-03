@@ -921,6 +921,9 @@ export function BrowserPanel({
   // Databases always has engine-group children with their own ＋ actions;
   // Files likewise keeps its Add-folder action available on an empty list.
   const queryText = query.trim().toLocaleLowerCase();
+  const defaultMapName = primaryMapLabel || t("proMap.map", { defaultValue: "Map" });
+  const showDefaultMap = catalogScope === "project" && namedMapViews.documents.length === 0
+    && defaultMapName.toLocaleLowerCase().includes(queryText);
   const catalogMaps = catalogScope === "project"
     ? namedMapViews.documents.filter((doc) => doc.name.toLocaleLowerCase().includes(queryText))
     : [];
@@ -974,8 +977,8 @@ export function BrowserPanel({
           actions out of view. A block wrapper keeps rows at the panel width,
           as LayerPanel does. */}
       <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block! [&_[data-radix-scroll-area-viewport]>div]:w-full! [&_[data-radix-scroll-area-viewport]>div]:min-w-0!">
-        {catalogMaps.length > 0 && (
-          <section className="border-b px-2 py-1 text-xs">
+        {(catalogMaps.length > 0 || showDefaultMap) && (
+          <section className="pro-catalog-project-section border-b px-2 py-1 text-xs">
             <button
               type="button"
               ref={mapsSectionRef}
@@ -988,6 +991,11 @@ export function BrowserPanel({
               {t("proCatalog.savedMaps", { defaultValue: "Maps" })}
             </button>
             {(queryText || mapsExpanded) && <div role="group" aria-label={t("proCatalog.projectMaps", { defaultValue: "Project maps" })} className="space-y-0.5 pb-2 ps-3">
+              {showDefaultMap && <button type="button" onClick={onShowMapWorkspace} disabled={workspaceBusy}
+                className="flex w-full items-center gap-1.5 rounded-sm border border-transparent px-1 py-1 text-start hover:bg-accent">
+                <MapIcon className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">{defaultMapName}</span>
+              </button>}
               {catalogMaps.map((doc) => {
                 const active = doc.id === namedMapViews.activeId;
                 const open = openMapIds.has(doc.id);
@@ -1071,24 +1079,6 @@ export function BrowserPanel({
             )}
           </section>
         )}
-        {catalogScope === "project" && showMapViews && !query.trim() && (
-          <details className="border-b px-2 py-1 text-xs" open>
-            <summary className="cursor-pointer py-1 font-medium">{t("proCatalog.maps", { defaultValue: "Map Views" })}</summary>
-            <div className="space-y-1.5 pb-2 ps-3">
-              <label className="flex items-center justify-between gap-2">
-                {t("proCatalog.grid", { defaultValue: "Workspace layout" })}
-                <select className="min-w-0 border bg-background px-1 py-1" value={gridKey} onChange={(event) => { const [rows, cols] = event.target.value.split("x").map(Number); setMapGrid(rows, cols); }}>
-                  {[...new Set([...gridPresets, gridKey])].map((key) => <option key={key} value={key}>{key === "1x1" ? t("toolbar.item.splitViewSingle") : key.replace("x", " × ")}</option>)}
-                </select>
-              </label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={mapLayout.syncView} disabled={mapLayout.rows * mapLayout.cols <= 1} onChange={(event) => setSyncView(event.target.checked)} />{t("proCatalog.sync", { defaultValue: "Synchronize map views" })}</label>
-              <label className="flex items-center gap-2"><span className="shrink-0">{t("proCatalog.primary", { defaultValue: "Primary" })}</span><Input className="h-7 min-w-0 text-xs" value={primaryMapLabel} placeholder={t("mapGrid.labelPlaceholder")} onChange={(event) => setPrimaryMapLabel(event.target.value)} /></label>
-              {secondaryMapViews.map((pane, index) => (
-                <label key={pane.id} className="flex items-center gap-2"><span className="shrink-0">{t("proCatalog.mapNumber", { defaultValue: "Map {{number}}", number: index + 2 })}</span><Input className="h-7 min-w-0 text-xs" value={pane.label ?? ""} placeholder={t("mapGrid.labelPlaceholder")} onChange={(event) => setSecondaryMapLabel(pane.id, event.target.value)} /></label>
-              ))}
-            </div>
-          </details>
-        )}
         {hasContent ? (
           <ul
             ref={treeRef}
@@ -1126,11 +1116,29 @@ export function BrowserPanel({
               />
             ))}
           </ul>
-        ) : catalogMaps.length === 0 && catalogLayouts.length === 0 && projectSources.length === 0 ? (
+        ) : !showDefaultMap && catalogMaps.length === 0 && catalogLayouts.length === 0 && projectSources.length === 0 ? (
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {query.trim() ? t("browser.noMatches") : t("browser.empty")}
           </p>
         ) : null}
+        {catalogScope === "project" && showMapViews && !query.trim() && (
+          <details className="pro-catalog-view-options border-t px-2 py-1 text-xs">
+            <summary className="cursor-pointer py-1 font-medium">{t("proCatalog.maps", { defaultValue: "View settings" })}</summary>
+            <div className="space-y-1.5 pb-2 ps-3">
+              <label className="flex items-center justify-between gap-2">
+                {t("proCatalog.grid", { defaultValue: "Workspace layout" })}
+                <select className="min-w-0 border bg-background px-1 py-1" value={gridKey} onChange={(event) => { const [rows, cols] = event.target.value.split("x").map(Number); setMapGrid(rows, cols); }}>
+                  {[...new Set([...gridPresets, gridKey])].map((key) => <option key={key} value={key}>{key === "1x1" ? t("toolbar.item.splitViewSingle") : key.replace("x", " × ")}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={mapLayout.syncView} disabled={mapLayout.rows * mapLayout.cols <= 1} onChange={(event) => setSyncView(event.target.checked)} />{t("proCatalog.sync", { defaultValue: "Synchronize map views" })}</label>
+              <label className="flex items-center gap-2"><span className="shrink-0">{t("proCatalog.primary", { defaultValue: "Primary" })}</span><Input className="h-7 min-w-0 text-xs" value={primaryMapLabel} placeholder={t("mapGrid.labelPlaceholder")} onChange={(event) => setPrimaryMapLabel(event.target.value)} /></label>
+              {secondaryMapViews.map((pane, index) => (
+                <label key={pane.id} className="flex items-center gap-2"><span className="shrink-0">{t("proCatalog.mapNumber", { defaultValue: "Map {{number}}", number: index + 2 })}</span><Input className="h-7 min-w-0 text-xs" value={pane.label ?? ""} placeholder={t("mapGrid.labelPlaceholder")} onChange={(event) => setSecondaryMapLabel(pane.id, event.target.value)} /></label>
+              ))}
+            </div>
+          </details>
+        )}
       </ScrollArea>
     </div>
   );

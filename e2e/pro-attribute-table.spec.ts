@@ -67,3 +67,52 @@ test("reviews selection independently and navigates virtual records with the des
   await expect(table.locator('tbody tr[data-index="0"]')).toContainText("Valve 80");
   await expect(status).toContainText("0 of 80 selected");
 });
+
+test("reviews field types, changes table visibility, and returns to the same records", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await waitForMap(page, "/?theme=light");
+  await dropGeoJson(page, "Field inspections", JSON.stringify({
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", geometry: { type: "Point", coordinates: [-95.39, 29.76] }, properties: { name: "Valve 01", pressure: 76 } },
+      { type: "Feature", geometry: { type: "Point", coordinates: [-95.37, 29.75] }, properties: { name: "Valve 02", pressure: "unknown" } },
+    ],
+  }));
+  await layerRow(page, "Field inspections").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Open attribute table", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Attribute table", exact: true });
+  const resize = panel.getByRole("separator", { name: "Resize attribute table" });
+  await expect(resize).toHaveAttribute("aria-orientation", "horizontal");
+  const height = Number(await resize.getAttribute("aria-valuenow"));
+  await resize.press("ArrowUp");
+  await expect(resize).toHaveAttribute("aria-valuenow", String(height + 16));
+  await resize.press("ArrowDown");
+  await expect(resize).toHaveAttribute("aria-valuenow", String(height));
+
+  const searchRecords = panel.getByRole("textbox", { name: "Search attributes", exact: true });
+  await searchRecords.fill("Valve 01");
+  const fieldsButton = panel.getByRole("button", { name: "Fields", exact: true });
+  await fieldsButton.click();
+  const back = panel.getByRole("button", { name: "Back to records", exact: true });
+  await expect(back).toBeFocused();
+  const fields = panel.getByRole("region", { name: "Layer fields", exact: true });
+  const searchFields = fields.getByRole("textbox", { name: "Find a field" });
+  await searchFields.fill("PRESS");
+  await expect(fields.getByRole("cell", { name: "Mixed", exact: true })).toBeVisible();
+  await expect(fields.getByRole("cell", { name: "name", exact: true })).toBeHidden();
+  await fields.getByRole("checkbox", { name: "Show pressure in table" }).uncheck();
+  if (process.env.GEOLIBRE_FIELDS_SCREENSHOT) {
+    await expect(page.getByText(/^Added .+ to the Layers panel/)).toBeHidden();
+    await searchFields.fill("");
+    await panel.screenshot({ path: process.env.GEOLIBRE_FIELDS_SCREENSHOT, animations: "disabled" });
+  }
+  await back.click();
+  await expect(fieldsButton).toBeFocused();
+  await expect(searchRecords).toHaveValue("Valve 01");
+  await expect(panel.getByRole("cell", { name: "Valve 01" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "pressure", exact: true })).toHaveCount(0);
+  await fieldsButton.click();
+  await fields.getByRole("checkbox", { name: "Show pressure in table" }).check();
+  await back.click();
+  await expect(panel.getByRole("button", { name: "pressure", exact: true })).toBeVisible();
+});
