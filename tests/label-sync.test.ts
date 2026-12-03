@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_LAYER_STYLE, type GeoLibreLayer, type LabelStyle } from "@geolibre/core";
 import { syncLayer } from "../packages/map/src/layer-sync";
+import { createPropertyExpression, latest } from "@maplibre/maplibre-gl-style-spec";
 
 // Stateful fake MapLibre map (mirrors point-renderer-sync.test.ts) so a test can
 // assert which native layers a labels config produces.
@@ -671,4 +672,40 @@ it("adds point symbol clearance to adaptive label offsets", () => {
   syncLayer(map as never, layer);
   const layout = layers.get(LABEL_ID)?.layout as Record<string, unknown>;
   assert.equal(layout["text-radial-offset"], 1.5);
+});
+
+it("tries class-specific preferred positions and symbol clearance in MapLibre's shared collision pass", () => {
+  const { map, layers } = makeMap();
+  const classA = {
+    id: "large", name: "Main", enabled: true, matchField: "type", matchValue: "main",
+    labelField: "name", size: 24, color: "#123456", priority: 1, anchor: "right" as const,
+  };
+  const classB = { ...classA, id: "small", matchValue: "branch", size: 12, anchor: "left" as const };
+  const settings: Partial<LabelStyle> = {
+    enabled: true, field: "name", adaptivePlacement: true, adaptiveSymbolClearance: true,
+    adaptiveOffset: 0.5, size: 12, anchor: "top", classes: [classA, classB],
+  };
+  const sync = (overrides: Partial<LabelStyle> = {}, geometry: Geom = "point") => {
+    const layer = labeledLayer({ ...settings, ...overrides }, geometry);
+    layer.style.circleRadius = 12;
+    syncLayer(map as never, layer);
+    return layers.get(LABEL_ID)?.layout as Record<string, unknown>;
+  };
+  const adaptive = sync();
+  const expr = createPropertyExpression(
+    adaptive["text-variable-anchor-offset"],
+    "test-label-class-offset",
+    latest.layout_symbol["text-variable-anchor-offset"],
+  );
+  assert.equal(expr.result, "success");
+  if (expr.result !== "success") return;
+  const evaluate = (type: string) => expr.value.evaluate({ zoom: 14 }, { type: 1, properties: { type } });
+  assert.deepEqual(evaluate("main").values.slice(0, 2), ["right", [-1, 0]]);
+  assert.deepEqual(evaluate("branch").values.slice(0, 2), ["left", [1.5, 0]]);
+  assert.deepEqual(evaluate("other").values.slice(0, 2), ["top", [0, 1.5]]);
+  assert.equal(evaluate("main").values.length, 16);
+  assert.ok(evaluate("main").values.includes("bottom-left"), "a collision can try another anchor");
+  assert.equal(sync({ adaptivePlacement: false })["text-variable-anchor-offset"], null);
+  assert.equal(sync({ allowOverlap: true })["text-variable-anchor-offset"], null);
+  assert.equal(sync({ placement: "line" }, "line")["text-variable-anchor-offset"], null);
 });

@@ -3,15 +3,11 @@ import { useTranslation } from "react-i18next";
 import { useAppStore } from "@geolibre/core";
 import type { LayerGroup } from "@geolibre/core";
 import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@geolibre/ui";
 import {
   ArrowDownAZ,
@@ -19,18 +15,17 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Eye,
-  EyeOff,
+  Square,
+  SquareCheck,
   Folder,
   FolderMinus,
-  FolderOpen,
   FolderPlus,
-  MoreHorizontal,
   Pencil,
   Trash2,
 } from "lucide-react";
 import { openAddData } from "../../layout/add-data/open-add-data";
 import type { ADD_DATA_DIALOG_SOURCES } from "./layer-panel-utils";
+import { ContentsContextMenu, useContentsContextMenu } from "./ContentsContextMenu";
 import { LayerOpacitySlider } from "./LayerOpacitySlider";
 import type { LayerRename } from "./useLayerRename";
 
@@ -41,6 +36,8 @@ interface LayerGroupHeaderProps {
   forceExpanded?: boolean;
   /** Nesting depth of the group, in rem of inline-start indent. */
   depth: number;
+  selected: boolean;
+  onSelect: () => void;
   /** Whether a dragged layer is hovering this header. */
   isDropTarget: boolean;
   moveability: { up: boolean; down: boolean } | undefined;
@@ -66,6 +63,8 @@ export function LayerGroupHeader({
   compactLayerList,
   forceExpanded = false,
   depth,
+  selected,
+  onSelect,
   isDropTarget,
   moveability,
   sortability,
@@ -89,10 +88,14 @@ export function LayerGroupHeader({
     commitGroupRename,
     cancelGroupRename,
   } = rename;
+  const context = useContentsContextMenu(onSelect);
   const collapsed = group.collapsed && !forceExpanded;
   return (
     <div
       data-group-header=""
+      data-pro-selected={selected || undefined}
+      data-pro-drop-target={isDropTarget || undefined}
+      onContextMenu={(event) => { if (editingGroupId !== group.id) context.onContextMenu(event, event.currentTarget.querySelector<HTMLElement>("[data-pro-group-select]")); }}
       data-testid="layer-group-header"
       data-group-name={group.name}
       data-group-id={group.id}
@@ -112,7 +115,7 @@ export function LayerGroupHeader({
         width: `calc(100% - ${depth}rem)`,
       }}
     >
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="pro-contents-row flex min-w-0 items-center gap-1">
         <button
           type="button"
           className="rounded p-0.5 text-muted-foreground hover:bg-muted"
@@ -136,22 +139,14 @@ export function LayerGroupHeader({
           className="rounded p-0.5 hover:bg-muted"
           title={group.visible ? t("layers.hideGroup") : t("layers.showGroup")}
           aria-label={group.visible ? t("layers.hideGroup") : t("layers.showGroup")}
+          aria-pressed={group.visible}
           onClick={(e) => {
             e.stopPropagation();
             setLayerGroupVisibility(group.id, !group.visible);
           }}
         >
-          {group.visible ? (
-            <Eye className="h-3.5 w-3.5" />
-          ) : (
-            <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-          )}
+          {group.visible ? <SquareCheck className="size-3.5" /> : <Square className="size-3.5 text-muted-foreground" />}
         </button>
-        {collapsed ? (
-          <Folder className="h-3.5 w-3.5 text-muted-foreground" />
-        ) : (
-          <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
-        )}
         {editingGroupId === group.id ? (
           <input
             autoFocus
@@ -175,8 +170,16 @@ export function LayerGroupHeader({
             }}
           />
         ) : (
-          <span
-            className="min-w-0 flex-1 truncate text-sm font-semibold"
+          <button
+            type="button"
+            data-pro-group-select=""
+            aria-pressed={selected}
+            onClick={onSelect}
+            className="min-w-0 flex-1 truncate text-start text-sm font-normal"
+            onKeyDown={(event) => {
+              context.onKeyDown(event);
+              if (event.key === "F2") { event.preventDefault(); beginGroupRename(group); }
+            }}
             title={`${group.name}\n${t("layers.doubleClickToRename")}`}
             onDoubleClick={(e: ReactMouseEvent) => {
               e.stopPropagation();
@@ -184,27 +187,21 @@ export function LayerGroupHeader({
             }}
           >
             {group.name}
-          </span>
+          </button>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              title={t("layers.groupActions")}
-              aria-label={t("layers.groupActions")}
-              onClick={(e: ReactMouseEvent) => e.stopPropagation()}
-            >
-              <MoreHorizontal className="h-3.5 w-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" onClick={(e: ReactMouseEvent) => e.stopPropagation()}>
+        <ContentsContextMenu menu={context} label={t("layers.groupActions")}>
+            <DropdownMenuItem onSelect={() => {
+              const state = useAppStore.getState();
+              const id = state.addLayerGroup(undefined, undefined, group.id);
+              if (group.collapsed) toggleLayerGroupCollapsed(group.id);
+              const child = useAppStore.getState().layerGroups.find((item) => item.id === id);
+              if (child) { context.skipRestoreFocus(); beginGroupRename(child); }
+            }}>
+              <FolderPlus className="me-2 size-3.5" />
+              {t("proContents.newGroup", { defaultValue: "New Group Layer" })}
+            </DropdownMenuItem>
             <DropdownMenuItem
-              onSelect={(e: Event) => {
-                e.preventDefault();
-                beginGroupRename(group);
-              }}
+              onSelect={() => { context.skipRestoreFocus(); beginGroupRename(group); }}
             >
               <Pencil className="me-2 h-3.5 w-3.5" />
               {t("layers.renameGroup")}
@@ -252,9 +249,6 @@ export function LayerGroupHeader({
                 {t("layers.removeFromGroup")}
               </DropdownMenuItem>
             )}
-            {/* Action items below omit preventDefault so Radix dismisses the
-                menu on select; only the rename item above keeps it, so the
-                menu's close does not race its input autofocus. */}
             <DropdownMenuItem
               disabled={!moveability?.up}
               onSelect={() => {
@@ -309,8 +303,7 @@ export function LayerGroupHeader({
               <Trash2 className="me-2 h-3.5 w-3.5" />
               {t("layers.deleteGroupAndLayers")}
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        </ContentsContextMenu>
       </div>
       {!collapsed && !compactLayerList && (
         <LayerOpacitySlider

@@ -135,6 +135,7 @@ export interface LayerActionsMenuShared {
   /** Whether the map engine lets the user draw an extract box on it. */
   canDrawOnMap: boolean;
   /** The ids a move of `layerId` carries: the selection, or just that layer. */
+  selectContextLayer: (id: string) => void;
   selectedMoveIds: (layerId: string) => string[];
   actions: LayerActions;
   handleRefreshLayer: LayerRefresh["handleRefreshLayer"];
@@ -151,6 +152,7 @@ export interface LayerActionsMenuShared {
 }
 
 interface LayerActionsMenuItemsProps {
+  mode?: "all" | "advanced" | "organize";
   shared: LayerActionsMenuShared;
   layer: GeoLibreLayer;
   /** The layer's resolved capabilities (explicit flags over inferred defaults). */
@@ -173,6 +175,7 @@ interface LayerActionsMenuItemsProps {
  * DropdownMenuContent, so it mounts only while that menu is open.
  */
 export function LayerActionsMenuItems({
+  mode = "all",
   shared,
   layer,
   layerCaps,
@@ -374,6 +377,54 @@ export function LayerActionsMenuItems({
   const canWatchLocalFile = isTauri() && isLocalFileLayer(layer);
   const watchConfig = getLayerWatchConfig(layer);
   const moveIds = selectedMoveIds(layer.id);
+  const organization = <>
+      <DropdownMenuItem
+        disabled={!layerEditable}
+        onSelect={() => {
+          addLayerGroup(undefined, moveIds);
+        }}
+      >
+        <FolderPlus className="me-2 h-3.5 w-3.5" />
+        {moveIds.length > 1
+          ? t("layers.newGroupFromSelectedLayers")
+          : t("layers.newGroupFromLayer")}
+      </DropdownMenuItem>
+      {layerGroups.length > 0 && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger disabled={!layerEditable}>
+            <Folder className="h-3.5 w-3.5" />
+            {moveIds.length > 1 ? t("layers.moveSelectedToGroup") : t("layers.moveToGroup")}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            {layerGroups.map((g) => (
+              <DropdownMenuItem
+                key={g.id}
+                disabled={moveIds.every(
+                  (id) => layers.find((item) => item.id === id)?.groupId === g.id,
+                )}
+                onSelect={() => {
+                  moveLayersToGroup(moveIds, g.id);
+                }}
+              >
+                {g.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+      {layer.groupId && (
+        <DropdownMenuItem
+          disabled={!layerEditable}
+          onSelect={() => {
+            moveLayersToGroup(moveIds, layerGroups.find((group) => group.id === layer.groupId)?.parentId ?? null);
+          }}
+        >
+          <FolderMinus className="me-2 h-3.5 w-3.5" />
+          {t("layers.removeFromGroup")}
+        </DropdownMenuItem>
+      )}
+  </>;
+  if (mode === "organize") return organization;
   return (
     <>
       {collaboration.isActive && collaboration.role === "host" && (
@@ -402,6 +453,7 @@ export function LayerActionsMenuItems({
           <DropdownMenuSeparator />
         </>
       )}
+      {mode === "all" && <>
       {/* Rename is available when layer is editable.
       preventDefault keeps the menu's default close from
       racing autoFocus on the rename input. */}
@@ -433,6 +485,7 @@ export function LayerActionsMenuItems({
           {t("layers.openStylePanel")}
         </DropdownMenuItem>
       )}
+      </>}
       {/* Clearing drops the persistent expression filter
           outright, but keeps the Quick Filter controls the
           author configured and only empties what they were
@@ -458,49 +511,7 @@ export function LayerActionsMenuItems({
           {t(clearsExpression ? "quickFilters.clearAllWithExpression" : "quickFilters.clearAll")}
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem
-        onSelect={() => {
-          addLayerGroup(undefined, moveIds);
-        }}
-      >
-        <FolderPlus className="me-2 h-3.5 w-3.5" />
-        {moveIds.length > 1
-          ? t("layers.newGroupFromSelectedLayers")
-          : t("layers.newGroupFromLayer")}
-      </DropdownMenuItem>
-      {layerGroups.length > 0 && (
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <Folder className="h-3.5 w-3.5" />
-            {moveIds.length > 1 ? t("layers.moveSelectedToGroup") : t("layers.moveToGroup")}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            {layerGroups.map((g) => (
-              <DropdownMenuItem
-                key={g.id}
-                disabled={moveIds.every(
-                  (id) => layers.find((item) => item.id === id)?.groupId === g.id,
-                )}
-                onSelect={() => {
-                  moveLayersToGroup(moveIds, g.id);
-                }}
-              >
-                {g.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-      )}
-      {layer.groupId && (
-        <DropdownMenuItem
-          onSelect={() => {
-            moveLayersToGroup(moveIds, null);
-          }}
-        >
-          <FolderMinus className="me-2 h-3.5 w-3.5" />
-          {t("layers.removeFromGroup")}
-        </DropdownMenuItem>
-      )}
+      {mode === "all" && organization}
       <DropdownMenuSeparator />
       {layer.metadata.sourceKind === SKETCHES_SOURCE_KIND && (
         <>
@@ -570,7 +581,7 @@ export function LayerActionsMenuItems({
           {t("loadEditorFeatures.menuItem")}
         </DropdownMenuItem>
       )}
-      {canOpenAttributeTable && (
+      {mode === "all" && canOpenAttributeTable && (
         <DropdownMenuItem onSelect={() => openLayerAttributeTable(layer.id)}>
           <TableProperties className="me-2 h-3.5 w-3.5" />
           {t("layers.openAttributeTable")}

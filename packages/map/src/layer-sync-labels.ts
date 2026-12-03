@@ -436,6 +436,7 @@ function ensureLineGapLabelLayer(
         "text-anchor": "center",
         "text-offset": [0, 0],
         "text-variable-anchor": null as unknown as PropertyValueSpecification<LabelStyle["anchor"][]>,
+        "text-variable-anchor-offset": null as unknown as PropertyValueSpecification<(string | [number, number])[]>,
         "text-radial-offset": null as unknown as number,
         "text-padding": 2,
         "text-max-angle": 45,
@@ -509,12 +510,21 @@ function ensureAttributeLabelLayer(
   // the entire symbol layer. Use the literal fallback in class mode.
   const classFallback = <T,>(expression: T | null, fallback: T): T =>
     expression !== null && !JSON.stringify(expression).includes('"zoom"') ? expression : fallback;
+  const purePointLayer = ctx.profile.hasPoint && !ctx.profile.hasLine && !ctx.profile.hasPolygon;
+  const symbolRadius = purePointLayer
+    ? styleValue(layer.style, "markerEnabled")
+      ? styleValue(layer.style, "markerSize") / 2
+      : styleValue(layer.style, "circleRadius")
+    : 0;
+  const pointPlacement = Boolean(dedupedLabelFc) || labels.placement !== "line";
+  const adaptiveLayout = adaptiveLabelLayout(labels, !pointPlacement, !purePointLayer, symbolRadius);
+  const adaptive = adaptiveLayout["text-justify"] === "auto";
   const classStyles = compileLabelClasses(labels, {
     text: classFallback<unknown>(textField, labels.field ? ["to-string", ["get", labels.field]] : ""),
     size: classFallback<unknown>(sizeOverride, Math.max(1, labels.size)),
     color: classFallback<unknown>(colorOverride, labels.color),
     priority: classFallback<unknown>(priorityOverride, 1000),
-  });
+  }, adaptive ? symbolRadius : undefined);
   ensureLayer(
     map,
     labelLayerId(layer.id),
@@ -544,19 +554,9 @@ function ensureAttributeLabelLayer(
           : {}),
         "text-allow-overlap": labels.allowOverlap,
         "text-ignore-placement": labels.allowOverlap,
-        "text-anchor": (!labels.adaptivePlacement && labels.placement==="point" && classStyles?.anchor ? classStyles.anchor : labels.anchor) as PropertyValueSpecification<LabelStyle["anchor"]>,
-        ...adaptiveLabelLayout(
-          labels,
-          !dedupedLabelFc && labels.placement === "line",
-          // Point-placed labels on lines are still line features: don't apply
-          // point-symbol alternatives to their generated anchor locations.
-          Boolean(polygonLabelFc) || ctx.profile.hasPolygon || ctx.profile.hasLine,
-          ctx.profile.hasPoint && !ctx.profile.hasLine && !ctx.profile.hasPolygon
-            ? styleValue(layer.style, "markerEnabled")
-              ? styleValue(layer.style, "markerSize") / 2
-              : styleValue(layer.style, "circleRadius")
-            : 0,
-        ),
+        "text-anchor": (!adaptive && labels.placement === "point" && classStyles?.anchor ? classStyles.anchor : labels.anchor) as PropertyValueSpecification<LabelStyle["anchor"]>,
+        ...adaptiveLayout,
+        "text-variable-anchor-offset": (classStyles?.adaptiveAnchors ?? null) as unknown as PropertyValueSpecification<(string | [number, number])[]>,
         "text-rotate": labels.rotation,
         "text-max-width": (classStyles?.maxWidth ?? Math.max(1, labels.maxWidth)) as PropertyValueSpecification<number>,
         "text-transform": labels.transform,

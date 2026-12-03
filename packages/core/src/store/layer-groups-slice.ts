@@ -44,7 +44,7 @@ function nextDefaultGroupName(groups: LayerGroup[]): string {
 export interface LayerGroupsSlice {
   layerGroups: LayerGroup[];
 
-  addLayerGroup: (name?: string, layerIds?: string[]) => string;
+  addLayerGroup: (name?: string, layerIds?: string[], parentId?: string) => string;
   removeLayerGroup: (id: string, options?: { removeChildren?: boolean }) => void;
   renameLayerGroup: (id: string, name: string) => void;
   setLayerGroupVisibility: (id: string, visible: boolean) => void;
@@ -59,6 +59,7 @@ export interface LayerGroupsSlice {
     layerIds: string[],
     groupId: string | null,
     beforeLayerId?: string | null,
+    position?: "above" | "below",
   ) => void;
   moveLayerGroupToGroup: (id: string, parentId: string | null) => void;
   reorderLayerGroup: (id: string, direction: "up" | "down") => void;
@@ -72,17 +73,21 @@ export interface LayerGroupsSlice {
 export const createLayerGroupsSlice: SliceCreator<LayerGroupsSlice> = (set, get) => ({
   layerGroups: [],
 
-  addLayerGroup: (name, layerIds) => {
+  addLayerGroup: (name, layerIds, parentId) => {
     const id = uuidv4();
     set((s) => {
+      const ids = new Set(layerIds ?? []);
+      const sourceParents = new Set(s.layers.filter((l) => ids.has(l.id)).map((l) => l.groupId));
+      const inferredParent = sourceParents.size === 1 ? [...sourceParents][0] : undefined;
+      const parent = parentId ?? inferredParent;
       const group: LayerGroup = {
         id,
         name: name?.trim() || nextDefaultGroupName(s.layerGroups),
         collapsed: false,
         visible: true,
         opacity: DEFAULT_LAYER_GROUP_OPACITY,
+        ...(parent && s.layerGroups.some((entry) => entry.id === parent) ? { parentId: parent } : {}),
       };
-      const ids = new Set(layerIds ?? []);
       const layers =
         ids.size > 0
           ? normalizeGroupContiguity(
@@ -126,7 +131,7 @@ export const createLayerGroupsSlice: SliceCreator<LayerGroupsSlice> = (set, get)
       }
       let layers = removeChildren
         ? s.layers.filter((l) => !l.groupId || !groupIds.has(l.groupId))
-        : s.layers.map((l) => (l.groupId === id ? { ...l, groupId: undefined } : l));
+        : normalizeGroupContiguity(s.layers.map((l) => (l.groupId === id ? { ...l, groupId: removedGroup.parentId } : l)));
       // Match removeLayer: refreshing joins and scrubbing secondary-pane /
       // storymap refs for every deleted child so group delete cannot leave
       // stale joined columns or dangling visibility overrides behind.
@@ -225,7 +230,7 @@ export const createLayerGroupsSlice: SliceCreator<LayerGroupsSlice> = (set, get)
   moveLayerToGroup: (layerId, groupId, beforeLayerId = null) =>
     get().moveLayersToGroup([layerId], groupId, beforeLayerId),
 
-  moveLayersToGroup: (layerIds, groupId, beforeLayerId = null) =>
+  moveLayersToGroup: (layerIds, groupId, beforeLayerId = null, position = "below") =>
     set((s) => {
       if (groupId && !s.layerGroups.some((g) => g.id === groupId)) return s;
       const requestedIds = new Set(layerIds);
@@ -244,7 +249,7 @@ export const createLayerGroupsSlice: SliceCreator<LayerGroupsSlice> = (set, get)
       let index: number;
       if (beforeLayerId && !movingIds.has(beforeLayerId)) {
         const at = without.findIndex((layer) => layer.id === beforeLayerId);
-        index = at < 0 ? without.length : at;
+        index = at < 0 ? without.length : at + (position === "above" ? 1 : 0);
       } else if (groupId) {
         let last = -1;
         without.forEach((layer, layerIndex) => {

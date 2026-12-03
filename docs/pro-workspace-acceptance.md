@@ -30,3 +30,9 @@ The desktop Contents pane follows the active document. In a layout it shows the 
 ## Primary symbology
 
 **Feature Layer → Symbology** opens the layer styling pane with Primary symbology first. Choose Single Symbol, Unique Values, or Graduated Colors. Unique Values exposes **Add all values**; Graduated Colors separates **Classes** from **Histogram** and preserves the draft when you switch. Both still use the existing classifications, color schemes, validation and Apply action.
+
+### Drawing-order Contents and adaptive labeling
+
+- Compare the compact light-theme Contents pane with Esri's [Contents pane reference](https://doc.esri.com/en/arcgis-pro/latest/help/mapping/map-authoring/contents-pane.html). Verify that selecting a layer does not expand a card; expand its legend separately. The optional full-card view remains under Contents options.
+- Right-click the map or a group to create a group layer. Drag directly from a layer name onto a group, onto the map to make it top-level, or to the upper/lower half of a layer row to insert it above/below. Verify nested collapse, group visibility, and ungrouping to the parent. Verify Shift+F10 on a row, Escape, and reopening a saved project.
+- For a MapLibre point layer, set two label classes with different preferred anchors and text sizes, then enable Try alternate positions. Verify class-specific first choice, fallback anchors, and marker clearance in the live symbol layer without separating the collision pass. Disable the option and confirm that the preferred anchor becomes fixed. This is not Esri's Maplex engine.

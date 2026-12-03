@@ -475,7 +475,8 @@ test("keeps one comparison pane across basemap changes", async ({ page }, info) 
 
   // Opening Basemaps displaces the docked swipe panel, which must not stop the
   // swipe itself.
-  await page.getByRole("button", { name: "Basemaps", exact: true }).click();
+  await page.getByRole("button", { name: "Contents options", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Basemaps", exact: true }).click();
 
   // Only a `STYLE` basemap replaces the map's style; a raster one is added as
   // a layer and never reaches `setStyle`, so it cannot reproduce this.

@@ -53,6 +53,7 @@ test("groups a layer and persists the folder across save and reopen", async ({ p
   await dropGeoJson(page, "smoke", FIXTURE_TEXT);
   const row = page.locator('[data-testid="layer-row"][data-layer-name="smoke"]');
   await row.locator('button[aria-label="Layer actions"]').click();
+  await page.getByRole("menuitem", { name: "Organize" }).hover();
   await page.getByRole("menuitem", { name: "New group from layer" }).click();
   await page.keyboard.press("Escape"); // close the actions menu
 

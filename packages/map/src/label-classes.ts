@@ -1,4 +1,5 @@
 import type { LabelAnchor, LabelClass, LabelStyle } from "@geolibre/core";
+import { adaptiveAnchorOffsets } from "./adaptive-label-layout";
 
 export const MAX_LABEL_CLASSES = 32;
 const anchors = new Set<LabelAnchor>(["center","left","right","top","bottom","top-left","top-right","bottom-left","bottom-right"]);
@@ -43,7 +44,7 @@ export function activeLabelClasses(labels: LabelStyle): LabelClass[] {
  * or copying every feature in JavaScript. The single collision index places
  * all classes together and uses the class's priority for symbol ordering.
  */
-export function compileLabelClasses(labels: LabelStyle, base: { text: unknown; size: unknown; color: unknown; priority: unknown }) {
+export function compileLabelClasses(labels: LabelStyle, base: { text: unknown; size: unknown; color: unknown; priority: unknown }, adaptiveRadius?: number) {
   const classes = activeLabelClasses(labels);
   if (!classes.length) return null;
   const condition = (c: LabelClass) => {
@@ -54,6 +55,9 @@ export function compileLabelClasses(labels: LabelStyle, base: { text: unknown; s
   };
   const choose = (value: (c: LabelClass) => unknown, fallback: unknown): unknown[] =>
     ["case", ...classes.flatMap((c) => [condition(c), value(c)]), fallback];
+  // The layer's legacy "center" value means default compass order in adaptive
+  // mode. An explicit class center is a distinct request to try center first.
+  const inheritedAnchor = labels.anchor === "center" ? "bottom-left" : labels.anchor;
   return {
     text: choose((c) => {
       const field = ["to-string", ["coalesce", ["get", c.labelField], ""]];
@@ -63,6 +67,10 @@ export function compileLabelClasses(labels: LabelStyle, base: { text: unknown; s
     size: choose((c) => c.size, base.size),
     color: choose((c) => c.color, base.color),
     anchor: classes.some(c=>c.anchor) ? choose(c=>c.anchor??labels.anchor,labels.anchor) : null,
+    adaptiveAnchors: adaptiveRadius === undefined ? null : choose(
+      c => ["literal", adaptiveAnchorOffsets(labels, c.anchor ?? inheritedAnchor, c.size, adaptiveRadius)],
+      ["literal", adaptiveAnchorOffsets(labels, inheritedAnchor, labels.size, adaptiveRadius)],
+    ),
     priority: choose(c => c.weightField && (c.weightMultiplier ?? 1) !== 0 ? ["-",c.priority,["*",c.weightMultiplier ?? 1,["max",-1000000,["min",1000000,["to-number",["get",c.weightField],0]]]]] : c.priority, base.priority ?? 1000),
   };
 }

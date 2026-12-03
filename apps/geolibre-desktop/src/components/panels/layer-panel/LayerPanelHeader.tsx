@@ -13,19 +13,19 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   cn,
 } from "@geolibre/ui";
 import {
   Eye,
   EyeOff,
   FolderPlus,
-  ListCollapse,
   Map as MapIcon,
   MoreHorizontal,
   MousePointerClick,
-  Orbit,
   PanelLeftClose,
-  PenTool,
 } from "lucide-react";
 import { createAppAPI, usePluginRegistry } from "../../../hooks/usePlugins";
 import { useTouchUi } from "../../../hooks/useTouchUi";
@@ -184,116 +184,53 @@ export function LayerPanelHeader({
       <div className="ms-auto flex flex-wrap items-center justify-end">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              title={t("planetSwitcher.label")}
-              aria-label={t("planetSwitcher.label")}
-            >
-              <Orbit
-                className={cn(
-                  "h-4 w-4",
-                  selectedPlanet && selectedPlanet !== "earth" && "text-primary",
-                )}
-              />
+            <Button variant="ghost" size="icon" className="h-7 w-7"
+              title={t("proContents.options", { defaultValue: "Contents options" })}
+              aria-label={t("proContents.options", { defaultValue: "Contents options" })}>
+              <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuLabel>{t("planetSwitcher.label")}</DropdownMenuLabel>
-            {PLANET_SWITCHER_OPTIONS.map((option) => (
-              <DropdownMenuCheckboxItem
-                key={option.ellipsoidId}
-                checked={selectedPlanet === option.ellipsoidId}
-                onCheckedChange={(checked) => togglePlanet(option.ellipsoidId, checked)}
-              >
-                {t(PLANET_SWITCHER_LABEL_KEYS[option.ellipsoidId])}
-              </DropdownMenuCheckboxItem>
-            ))}
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onCreateGroup}>
+              <FolderPlus className="me-2 size-4" />
+              {t("proContents.newGroup", { defaultValue: "New Group Layer" })}
+            </DropdownMenuItem>
+            <DropdownMenuCheckboxItem checked={compactLayerList} onCheckedChange={(value) => onSetCompactLayerList(value === true)}>
+              {t("layers.compactView")}
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuItem onSelect={onToggleAllLayers}>
+              {allLayersVisible ? <EyeOff className="me-2 size-4" /> : <Eye className="me-2 size-4" />}
+              {allLayersVisible ? t("layers.hideAllLayers") : t("layers.showAllLayers")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem checked={isPluginActive(BASEMAP_CONTROL_PLUGIN_ID)}
+              onCheckedChange={() => togglePlugin(BASEMAP_CONTROL_PLUGIN_ID, createAppAPI(mapControllerRef))}>
+              {t("layers.basemaps")}
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={isPluginActive(GEO_EDITOR_PLUGIN_ID)}
+              onCheckedChange={() => togglePlugin(GEO_EDITOR_PLUGIN_ID, createAppAPI(mapControllerRef))}>
+              {t("layers.geoEditor")}
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={identifyLayerId === IDENTIFY_ALL_LAYERS_ID} disabled={geometryEditLayerId !== null}
+              onCheckedChange={(value) => setIdentifyLayer(value ? IDENTIFY_ALL_LAYERS_ID : null)}>
+              {t("layers.identifyVisibleLayers")}
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>{t("planetSwitcher.label")}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {PLANET_SWITCHER_OPTIONS.map((option) => (
+                  <DropdownMenuCheckboxItem
+                    key={option.ellipsoidId}
+                    checked={selectedPlanet === option.ellipsoidId}
+                    onCheckedChange={(checked) => togglePlanet(option.ellipsoidId, checked)}
+                  >
+                    {t(PLANET_SWITCHER_LABEL_KEYS[option.ellipsoidId])}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          title={t("layers.basemaps")}
-          aria-label={t("layers.basemaps")}
-          aria-pressed={isPluginActive(BASEMAP_CONTROL_PLUGIN_ID)}
-          onClick={() => togglePlugin(BASEMAP_CONTROL_PLUGIN_ID, createAppAPI(mapControllerRef))}
-        >
-          <MapIcon
-            className={cn("h-4 w-4", isPluginActive(BASEMAP_CONTROL_PLUGIN_ID) && "text-primary")}
-          />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          title={t("layers.geoEditor")}
-          aria-label={t("layers.geoEditor")}
-          aria-pressed={isPluginActive(GEO_EDITOR_PLUGIN_ID)}
-          onClick={() => togglePlugin(GEO_EDITOR_PLUGIN_ID, createAppAPI(mapControllerRef))}
-        >
-          <PenTool
-            className={cn("h-4 w-4", isPluginActive(GEO_EDITOR_PLUGIN_ID) && "text-primary")}
-          />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          title={t("layers.newGroup")}
-          aria-label={t("layers.newGroup")}
-          onClick={onCreateGroup}
-        >
-          <FolderPlus className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          title={t("layers.compactViewHint")}
-          aria-label={t("layers.compactView")}
-          aria-pressed={compactLayerList}
-          onClick={() => onSetCompactLayerList(!compactLayerList)}
-        >
-          <ListCollapse className={cn("h-4 w-4", compactLayerList && "text-primary")} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          title={allLayersVisible ? t("layers.hideAllLayers") : t("layers.showAllLayers")}
-          aria-label={allLayersVisible ? t("layers.hideAllLayers") : t("layers.showAllLayers")}
-          onClick={onToggleAllLayers}
-        >
-          {allLayersVisible ? (
-            <Eye className="h-4 w-4" />
-          ) : (
-            <EyeOff className="h-4 w-4 text-muted-foreground" />
-          )}
-        </Button>
-        {/* A geometry edit session owns map clicks, which is why the
-            per-layer Identify button is disabled while its layer is edited;
-            the all-layer handler has to stand down for the same reason. */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          title={t("layers.identifyVisibleLayersHint")}
-          aria-label={t("layers.identifyVisibleLayers")}
-          aria-pressed={identifyLayerId === IDENTIFY_ALL_LAYERS_ID}
-          disabled={geometryEditLayerId !== null}
-          onClick={() =>
-            setIdentifyLayer(
-              identifyLayerId === IDENTIFY_ALL_LAYERS_ID ? null : IDENTIFY_ALL_LAYERS_ID,
-            )
-          }
-        >
-          <MousePointerClick
-            className={cn("h-4 w-4", identifyLayerId === IDENTIFY_ALL_LAYERS_ID && "text-primary")}
-          />
-        </Button>
         <Button
           variant="ghost"
           size="icon"

@@ -1,3 +1,5 @@
+import { ContentsContextMenu, useContentsContextMenu } from "./layer-panel/ContentsContextMenu";
+import { useTouchUi } from "../../hooks/useTouchUi";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -47,7 +49,7 @@ import {
   isMenuVisible,
   isPluginVisible,
 } from "../../lib/ui-profile";
-import { Button, ScrollArea, Separator } from "@geolibre/ui";
+import { Button, DropdownMenuItem, ScrollArea, Separator } from "@geolibre/ui";
 import { Database, Filter, Layers, Map as MapIcon, Magnet, MousePointer2, PanelLeftOpen, Pencil, Search, Tags, X } from "lucide-react";
 import { ContentsAlternateView, type ContentsView } from "./layer-panel/ContentsAlternateView";
 import { filterContents, type ContentsMode } from "./layer-panel/contents-filter";
@@ -380,7 +382,22 @@ export function LayerPanel({
     () => filterContents(layers, layerGroups, searchTerm, contentsMode),
     [layers, layerGroups, searchTerm, contentsMode],
   );
-  const selectionLayers = useMemo(() => filtering ? visibleLayers.filter((layer) => matchingLayerIds.has(layer.id)) : visibleLayers, [filtering, visibleLayers, matchingLayerIds]);
+  const selectionLayers = useMemo(() => {
+    if (filtering) return visibleLayers.filter((layer) => matchingLayerIds.has(layer.id));
+    if (contentsView !== "drawing") return visibleLayers;
+    const groups = new Map(layerGroups.map((group) => [group.id, group]));
+    return visibleLayers.filter((layer) => {
+      const seen = new Set<string>();
+      let id = layer.groupId;
+      while (id && !seen.has(id)) {
+        seen.add(id);
+        const group = groups.get(id);
+        if (group?.collapsed) return false;
+        id = group?.parentId;
+      }
+      return true;
+    });
+  }, [filtering, visibleLayers, matchingLayerIds, contentsView, layerGroups]);
   const selection = useLayerSelection({ layers, visibleLayers: selectionLayers, selectedLayerId, selectLayer });
   // Delete opens the removal prompt for the selected layer. Bound to the
   // expanded panel (not the document) so the key only acts while focus is in
@@ -416,10 +433,22 @@ export function LayerPanel({
     layers,
     visibleLayers,
     selectedLayerIds: selection.selectedLayerIds,
-    selectedMoveIds: selection.selectedMoveIds,
+    selectedMoveIds: (id) => selection.selectedMoveIds(id).filter(canEditLayer),
     selectOnlyLayer: selection.selectOnlyLayer,
   });
   const rename = useLayerRename(layers, layerGroups);
+  const [selectedTreeNode, setSelectedTreeNode] = useState<string | null>(null);
+  const selectTreeNode = (id: string) => {
+    setSelectedTreeNode(id);
+    selectLayer(null);
+  };
+  const rootMenu = useContentsContextMenu(() => selectTreeNode("root"));
+  const { touchUi } = useTouchUi();
+  const createGroup = () => {
+    setLayerSearch("");
+    setContentsMode("drawing");
+    rename.handleCreateGroup();
+  };
   const actions = useLayerActions({
     mapControllerRef,
     canEditLayer,
@@ -532,6 +561,8 @@ export function LayerPanel({
         compactLayerList={compactLayerList}
         forceExpanded={filtering}
         depth={groupDepth(group)}
+        selected={!selectedLayerId && selectedTreeNode === group.id}
+        onSelect={() => selectTreeNode(group.id)}
         isDropTarget={!filtering && drag.dropTargetGroupId === group.id}
         moveability={groupMoveability.get(group.id)}
         sortability={groupSortability.get(group.id)}
@@ -554,7 +585,8 @@ export function LayerPanel({
     hasTwoSelectableLayers,
     copiedLayerStyle,
     canDrawOnMap: capabilities.onMapDrawing,
-    selectedMoveIds: selection.selectedMoveIds,
+    selectContextLayer: selection.selectOnlyLayer,
+    selectedMoveIds: (id) => selection.selectedMoveIds(id).filter(canEditLayer),
     actions,
     handleRefreshLayer: refresh.handleRefreshLayer,
     toggleWatchLayer: refresh.toggleWatchLayer,
@@ -610,6 +642,7 @@ export function LayerPanel({
     // second in-flow position.
     <aside
       aria-label={t("sharedRail.layers")}
+      data-pro-contents-pane={touchUi ? "touch" : "desktop"}
       onKeyDown={handlePanelKeyDown}
       className="relative grid max-h-[min(24rem,42vh)] supports-[max-height:1dvh]:max-h-[min(24rem,42dvh)] w-full shrink-0 grid-rows-[auto_minmax(0,1fr)] border-b bg-card max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:z-30 max-md:shadow-xl md:max-h-none md:w-[var(--layer-panel-width)] md:border-b-0 md:border-e"
     >
@@ -627,7 +660,7 @@ export function LayerPanel({
           togglePlanet={togglePlanet}
           isPluginActive={isPluginActive}
           togglePlugin={togglePlugin}
-          onCreateGroup={rename.handleCreateGroup}
+          onCreateGroup={createGroup}
           allLayersVisible={allLayersVisible}
           onToggleAllLayers={toggleAllLayers}
           geometryEditLayerId={geometryEditLayerId}
@@ -688,8 +721,20 @@ export function LayerPanel({
           aria-label={t("sharedRail.layers")}
           className={`w-full min-w-0 p-2 ${compactLayerList ? "space-y-0.5" : "space-y-1"}`}
         >
-          <div className="pro-contents-map-root flex items-center gap-1 px-1 py-0.5 text-xs font-medium"><MapIcon className="h-4 w-4 text-primary" aria-hidden="true" />{activeMapName || primaryMapLabel || t("proMap.map", { defaultValue: "Map" })}</div>
-          {visibleLayers.map((layer, displayIndex) => {
+          <div data-contents-map-root="" data-pro-selected={!selectedLayerId && selectedTreeNode === "root" || undefined} data-pro-drop-target={drag.dropTargetRoot || undefined}
+            className="pro-contents-map-root pro-contents-row flex items-center gap-1 px-1 text-xs"
+            onContextMenu={(event) => { if (!touchUi) rootMenu.onContextMenu(event, event.currentTarget.querySelector("button")); }}>
+            <MapIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+            <button type="button" className="min-w-0 flex-1 truncate text-start font-semibold" onKeyDown={rootMenu.onKeyDown}
+              aria-pressed={!selectedLayerId && selectedTreeNode === "root"} onClick={() => selectTreeNode("root")}>
+              {activeMapName || primaryMapLabel || t("proMap.map", { defaultValue: "Map" })}
+            </button>
+            <ContentsContextMenu menu={rootMenu} label={t("proContents.mapActions", { defaultValue: "Map actions" })}>
+              <DropdownMenuItem onSelect={() => { rootMenu.skipRestoreFocus(); createGroup(); }}>{t("proContents.newGroup", { defaultValue: "New Group Layer" })}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={toggleAllLayers}>{allLayersVisible ? t("layers.hideAllLayers") : t("layers.showAllLayers")}</DropdownMenuItem>
+            </ContentsContextMenu>
+          </div>
+          {visibleLayers.map((layer) => {
             const group = layer.groupId ? groupById.get(layer.groupId) : undefined;
             const groupCollapsed = group?.collapsed ?? false;
             const groupAncestorCollapsed = group ? hasCollapsedAncestor(group) : false;
@@ -702,14 +747,12 @@ export function LayerPanel({
                   <LayerRow
                     layer={layer}
                     compactLayerList={compactLayerList}
-                    displayIndex={displayIndex}
                     group={group}
                     groupById={groupById}
                     groupDepth={groupDepth}
                     selected={selection.selectedLayerIds.has(layer.id)}
                     dragged={drag.draggedLayerId === layer.id}
-                    dropTarget={drag.dropTargetLayerId === layer.id}
-                    draggedDisplayIndex={drag.draggedDisplayIndex}
+                    dropTarget={drag.dropTargetLayerId === layer.id ? drag.dropTargetPosition : undefined}
                     onPointerDown={filtering ? () => {} : drag.handlePointerDown}
                     onPointerMove={drag.handlePointerMove}
                     onPointerUp={drag.handlePointerUp}
@@ -746,6 +789,7 @@ export function LayerPanel({
           ))}
           {!filtering && <BackgroundLayerRow
             compactLayerList={compactLayerList}
+            touchUi={touchUi}
             selected={backgroundSelected}
             basemapVisible={basemapVisible}
             blankBackgroundActive={blankBackgroundActive}

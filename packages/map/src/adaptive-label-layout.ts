@@ -13,6 +13,23 @@ function bounded(value: number | undefined, fallback: number, max: number): numb
     ? Math.max(0, Math.min(max, value)) : fallback;
 }
 
+/** Generate renderer-native candidates. Use the class font size so an
+ * inherited pixel symbol clearance means the same thing for each class. */
+export function adaptiveAnchorOffsets(labels: LabelStyle, anchor: LabelAnchor, size: number, radiusPx: number) {
+  const offset = bounded(labels.adaptiveOffset, 0.75, 10);
+  const radius = bounded(radiusPx, 0, 256);
+  const clearance = labels.adaptiveSymbolClearance
+    ? Math.min(10, offset + radius / Math.max(1, bounded(size, 13, 256)))
+    : offset;
+  const anchors = [anchor, ...preferredAnchors.filter(other => other !== anchor)];
+  return anchors.flatMap<string | [number, number]>(position => {
+    const x = position.includes("left") ? 1 : position.includes("right") ? -1 : 0;
+    const y = position.includes("top") ? 1 : position.includes("bottom") ? -1 : 0;
+    const delta = x && y ? clearance / Math.SQRT2 : clearance;
+    return [position, [x ? x * delta : 0, y ? y * delta : 0]];
+  });
+}
+
 /** Ranked candidate anchors passed to the renderer's live collision index.
  * Preserve interior polygon placement, explicit overlap and ordinary line
  * placement. Reset optional properties when switching modes on an existing layer.

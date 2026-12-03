@@ -5389,3 +5389,34 @@ body:has([data-testid="field-crosshair-bar"]) [data-testid="notification-region"
 
 [data-pro-workspace="true"] .pro-ribbon-command { font-family: "Segoe UI", system-ui, sans-serif; }
 [data-pro-workspace="true"] .pro-ribbon-command:active { background: hsl(var(--accent)); }
+
+/* Contents is a flat drawing-order tree, not a stack of cards. */
+@media (min-width: 768px) {
+  [data-pro-contents-pane="desktop"] .pro-contents-heading,
+  [data-pro-contents-pane="desktop"] .pro-contents-hover-controls { display: none; }
+  [data-pro-contents-pane="desktop"] [data-layer-list] { padding: 4px 3px; }
+  [data-pro-contents-pane="desktop"] [data-layer-list] > :is([data-layer-id], [data-group-id], [data-pro-background-row]) {
+    margin-block: 0;
+    padding: 0 3px;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+  }
+  [data-pro-contents-pane="desktop"] .pro-contents-tabs { justify-content: space-between; }
+  [data-pro-contents-pane="desktop"] .pro-contents-tabs button { flex: 0 1 31px; height: 31px; }
+  [data-pro-contents-pane="desktop"] .pro-contents-tabs button svg { width: 17px; height: 17px; }
+  [data-pro-contents-pane="desktop"] .pro-contents-row { min-height: 22px; gap: 3px; }
+  [data-pro-contents-pane="desktop"] .pro-contents-row :is([data-layer-select], [data-pro-group-select], [aria-pressed]).truncate { font-size: 12px; font-weight: 400; }
+  [data-pro-contents-pane="desktop"] .pro-contents-row button:has(> svg):not(.pro-contents-overflow) { border-radius: 0; }
+  [data-pro-contents-pane="desktop"] .pro-layer-grip { display: none; }
+  [data-pro-contents-pane="desktop"] .pro-contents-overflow { opacity: 0; }
+  [data-pro-contents-pane="desktop"] .pro-contents-row:is(:hover, :focus-within) .pro-contents-overflow,
+  [data-pro-contents-pane="desktop"] .pro-contents-overflow[data-state="open"] { opacity: 1; }
+  [data-pro-contents-pane="desktop"] [data-layer-list] > :is([data-layer-id], [data-group-id], [data-pro-background-row]):hover { background: color-mix(in srgb, hsl(var(--accent)) 70%, transparent); }
+  [data-pro-contents-pane="desktop"] [data-layer-list] > [data-pro-selected="true"],
+  [data-pro-contents-pane="desktop"] [data-layer-list] > [data-pro-drop-target="true"] {
+    background: color-mix(in srgb, hsl(var(--primary)) 15%, hsl(var(--background)));
+    border-color: color-mix(in srgb, hsl(var(--primary)) 40%, hsl(var(--background)));
+  }
+  .pro-contents-context [role^="menuitem"] { min-height: 23px; border-radius: 0; padding-block: 2px; font-size: 12px; }
+}

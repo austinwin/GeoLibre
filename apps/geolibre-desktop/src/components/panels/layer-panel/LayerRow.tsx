@@ -7,6 +7,8 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   IDENTIFY_ALL_LAYERS_ID,
+  DEFAULT_LAYER_STYLE,
+  styleValue,
   effectiveLayerRenderState,
   identifyAllIncludes,
   hasActiveLayerFilter,
@@ -30,7 +32,7 @@ import {
 } from "@geolibre/map";
 import { arcGISLayerHasPendingEdits, isArcGISWritableLayer } from "@geolibre/plugins/arcgis-layer";
 import { isNativeZarrRenderer } from "@geolibre/plugins/component-helpers";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@geolibre/ui";
+import { Button, DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@geolibre/ui";
 import {
   ChevronDown,
   ChevronUp,
@@ -48,8 +50,10 @@ import {
   Square,
   SquareCheck,
   Trash2,
+  TableProperties,
   ZoomIn,
 } from "lucide-react";
+import { getAttributePropertyNames } from "../../../lib/expression-inputs";
 import { layerFilteredHintKey } from "../../../lib/layer-filter-hint";
 import { activateLayerPreservingSelection } from "../../../lib/selection-actions";
 import { getLayerRefreshConfig } from "../../../lib/layer-refresh";
@@ -67,13 +71,14 @@ import {
 import { useTouchUi } from "../../../hooks/useTouchUi";
 import { LayerActionsMenuItems, type LayerActionsMenuShared } from "./LayerActionsMenu";
 import { LayerActionsTouchSheet } from "./LayerActionsTouchSheet";
+import { ContentsContextMenu, useContentsContextMenu } from "./ContentsContextMenu";
+import { openLayerAttributeTable } from "../../../lib/selection-actions";
+import { canOpenLayerAttributeTable } from "../../../lib/attribute-table-source";
 import { LayerOpacitySlider } from "./LayerOpacitySlider";
 
 interface LayerRowProps {
   layer: GeoLibreLayer;
   compactLayerList: boolean;
-  /** The row's index in panel (top-to-bottom) order. */
-  displayIndex: number;
   /** The group the layer belongs to, if any. */
   group: LayerGroup | undefined;
   /** Every group by id, for folding ancestor visibility into the row. */
@@ -84,9 +89,7 @@ interface LayerRowProps {
   /** Whether this row is the one being dragged. */
   dragged: boolean;
   /** Whether a dragged row is hovering this one. */
-  dropTarget: boolean;
-  /** Panel index of the dragged row, or -1 when nothing is dragged. */
-  draggedDisplayIndex: number;
+  dropTarget?: "above" | "below";
   onPointerDown: (event: ReactPointerEvent<HTMLElement>, layerId: string) => void;
   onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -122,14 +125,12 @@ interface LayerRowProps {
 export function LayerRow({
   layer,
   compactLayerList,
-  displayIndex,
   group,
   groupById,
   groupDepth,
   selected,
   dragged,
   dropTarget,
-  draggedDisplayIndex,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -158,7 +159,7 @@ export function LayerRow({
   const { i18n, t } = useTranslation();
   const { touchUi } = useTouchUi();
   const [touchActionsOpen, setTouchActionsOpen] = useState(false);
-  const [desktopActionsOpen, setDesktopActionsOpen] = useState(false);
+  const context = useContentsContextMenu(() => { if (!selected) menu.selectContextLayer(layer.id); });
   const [legendExpanded, setLegendExpanded] = useState(false);
   const legend = useMemo(() => legendExpanded ? legendSwatchesForLayer(layer) : [], [layer, legendExpanded]);
   const legendMaxSize = legend.reduce((max, swatch) => Math.max(max, swatch.size ?? 0), 0);
@@ -302,7 +303,17 @@ export function LayerRow({
   const isRefreshing = refreshStatus?.type === "refreshing";
   // Compact rows keep only the header line; the selected row (and any row
   // mid-rename or mid-edit) still shows its slider and actions.
-  const showDetails = !compactLayerList || selected || editing || geometryEditActive;
+  const showDetails = !compactLayerList || (touchUi && selected);
+  const labels = { ...DEFAULT_LAYER_STYLE.labels, ...styleValue(layer.style, "labels") };
+  const canLabel = layer.type === "geojson" && !pluginOwnsPaint(layer) && primaryRenderer === "maplibre";
+  const zoomLayer = () => {
+    const controller = mapControllerRef.current;
+    if (controller && !controller.fitLayer(layer)) {
+      notify.info(controller.isLayerOutsideMapCrs?.(layer)
+        ? t("layers.zoomToLayerOutsideMapCrs", { name: layer.name })
+        : t("layers.zoomToLayerUnknownExtent", { name: layer.name }));
+    }
+  };
   return (
     <div
       data-testid="layer-row"
@@ -336,14 +347,19 @@ export function LayerRow({
       role="listitem"
       aria-level={group ? groupDepth(group) + 2 : 1}
       onClick={(e) => onSelect(e, layer.id)}
+      onContextMenu={(event) => {
+        if (touchUi || editing) return;
+        const name = event.currentTarget.querySelector<HTMLElement>("[data-layer-select]");
+        context.onContextMenu(event, name);
+      }}
     >
-      {dropTarget && draggedDisplayIndex > displayIndex && (
-        <div className="pointer-events-none absolute -top-1 left-2 right-2 h-1 rounded-full bg-primary shadow-[0_0_0_2px_hsl(var(--background))]" />
+      {dropTarget === "above" && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 bg-primary" />
       )}
-      {dropTarget && draggedDisplayIndex >= 0 && draggedDisplayIndex < displayIndex && (
-        <div className="pointer-events-none absolute -bottom-1 left-2 right-2 h-1 rounded-full bg-primary shadow-[0_0_0_2px_hsl(var(--background))]" />
+      {dropTarget === "below" && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-0.5 bg-primary" />
       )}
-      <div className="pro-layer-row-header flex min-w-0 items-center gap-1">
+      <div className="pro-layer-row-header pro-contents-row flex min-w-0 items-center gap-1">
         {/* Dedicated non-scroll drag grip (`touch-none` prevents browser
             vertical pan from cancelling an active reorder drag while the rest
             of the layer row scrolls naturally). */}
@@ -354,11 +370,11 @@ export function LayerRow({
           aria-label={t("layers.dragNamedToReorder", {
             name: layer.name,
           })}
-          className={`select-none cursor-grab rounded p-0.5 text-muted-foreground hover:bg-muted active:cursor-grabbing touch-none ${
+          className={`pro-layer-grip select-none cursor-grab rounded p-0.5 text-muted-foreground hover:bg-muted active:cursor-grabbing touch-none ${
             touchUi ? "inline-flex min-h-11 min-w-9 items-center justify-center" : ""
           }`}
           onClick={(e: ReactMouseEvent) => e.stopPropagation()}
-          onPointerDown={(e) => onPointerDown(e, layer.id)}
+          onPointerDown={(e) => { if (layerEditable) onPointerDown(e, layer.id); }}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
@@ -366,6 +382,16 @@ export function LayerRow({
         >
           <GripVertical className="h-3.5 w-3.5" />
         </span>
+        {!NON_LEGEND_TYPES.has(layer.type) && (
+          <button type="button" aria-expanded={legendExpanded}
+            aria-label={t("proRibbon.layerLegend", { defaultValue: "Legend for {{name}}", name: layer.name })}
+            className="shrink-0 rounded p-0.5 hover:bg-muted focus-visible:outline focus-visible:outline-primary"
+            onClick={(event) => { event.stopPropagation(); setLegendExpanded((value) => !value); }}>
+            <ChevronDown aria-hidden="true" className={`h-3 w-3 ${legendExpanded ? "" : "-rotate-90 rtl:rotate-90"}`} />
+          </button>
+        )}
+        {!touchUi && NON_LEGEND_TYPES.has(layer.type) && <span className="size-4 shrink-0" />}
+        {touchUi && <LayerSwatchIcon layer={layer} />}
         <button
           type="button"
           className="rounded p-0.5 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
@@ -397,15 +423,6 @@ export function LayerRow({
             <Square className="h-3.5 w-3.5 text-muted-foreground" />
           )}
         </button>
-        {!NON_LEGEND_TYPES.has(layer.type) && (
-          <button type="button" aria-expanded={legendExpanded}
-            aria-label={t("proRibbon.layerLegend", { defaultValue: "Legend for {{name}}", name: layer.name })}
-            className="shrink-0 rounded p-0.5 hover:bg-muted focus-visible:outline focus-visible:outline-primary"
-            onClick={(event) => { event.stopPropagation(); setLegendExpanded((value) => !value); }}>
-            <ChevronDown aria-hidden="true" className={`h-3 w-3 ${legendExpanded ? "" : "-rotate-90 rtl:rotate-90"}`} />
-          </button>
-        )}
-        <LayerSwatchIcon layer={layer} />
         {editing ? (
           <input
             autoFocus
@@ -449,22 +466,21 @@ export function LayerRow({
                   ? `${t("layers.hiddenByGroup")} — ${t("layers.doubleClickToRename")}`
                   : t("layers.doubleClickToRename")
             }`}
+            onPointerDown={(e) => {
+              if (!touchUi && layerEditable && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) onPointerDown(e, layer.id);
+            }}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onLostPointerCapture={onPointerCancel}
+            onDragStart={(e) => e.preventDefault()}
             onDoubleClick={(e: ReactMouseEvent) => {
               e.stopPropagation();
               if (layerEditable) beginRename(layer);
             }}
-            onContextMenu={(e) => {
-              if (touchUi) return;
-              e.preventDefault();
-              setDesktopActionsOpen(true);
-            }}
             onKeyDown={(e) => {
-              if (!touchUi && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
-                e.preventDefault();
-                e.stopPropagation();
-                setDesktopActionsOpen(true);
-                return;
-              }
+              if (!touchUi) context.onKeyDown(e);
+              if (e.defaultPrevented) return;
               if (e.key !== "F2" || !layerEditable) return;
               e.preventDefault();
               beginRename(layer);
@@ -557,9 +573,9 @@ export function LayerRow({
               {t("mapGrid.noArcgis")}
             </span>
           )}
-        <span className="shrink-0 text-[10px] uppercase text-muted-foreground">
+        {touchUi && <span className="shrink-0 text-[10px] uppercase text-muted-foreground">
           {layerTypeLabel(layer, t)}
-        </span>
+        </span>}
         {/* Keep actions available even when a compact row is not selected. */}
         {touchUi ? (
           <>
@@ -601,26 +617,51 @@ export function LayerRow({
             />
           </>
         ) : (
-          <DropdownMenu open={desktopActionsOpen} onOpenChange={setDesktopActionsOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`h-6 w-6 shrink-0 ${
-                  refreshConfig.enabled ? "border border-primary text-primary" : ""
-                }`}
-                title={t("layers.layerActions")}
-                aria-label={t("layers.layerActions")}
-                onClick={(e: ReactMouseEvent) => e.stopPropagation()}
-              >
-                <MoreHorizontal className="h-3.5 w-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              onClick={(e: ReactMouseEvent) => e.stopPropagation()}
-            >
+          <ContentsContextMenu menu={context} label={t("layers.layerActions")}>
+            <DropdownMenuItem onSelect={zoomLayer}>
+              <ZoomIn className="me-2 size-3.5" />{t("layers.zoomToLayer")}
+            </DropdownMenuItem>
+            {canOpenLayerAttributeTable(layer) && <DropdownMenuItem onSelect={() => openLayerAttributeTable(layer.id)}>
+              <TableProperties className="me-2 size-3.5" />{t("layers.openAttributeTable")}
+            </DropdownMenuItem>}
+            {onOpenStylePanel && <DropdownMenuItem onSelect={() => { activateLayerPreservingSelection(layer.id); onOpenStylePanel(); }}>
+              <Palette className="me-2 size-3.5" />{t("proRibbon.symbology", { defaultValue: "Symbology" })}
+            </DropdownMenuItem>}
+            {canLabel && <DropdownMenuCheckboxItem checked={labels.enabled} disabled={!layerEditable}
+              onCheckedChange={(enabled) => {
+                const state = useAppStore.getState();
+                const current = state.layers.find((item) => item.id === layer.id);
+                if (!current || !canEditLayer(layer.id) || !state.deploymentCapabilities.has("project:edit")) return;
+                const next = { ...DEFAULT_LAYER_STYLE.labels, ...styleValue(current.style, "labels"), enabled: enabled === true };
+                if (next.enabled && !next.field && !next.expression) {
+                  const fields = getAttributePropertyNames(current);
+                  next.field = fields.find((field) => /^(name|label)$/i.test(field)) ?? fields[0] ?? "";
+                }
+                state.setLayerStyle(layer.id, { labels: next });
+              }}>
+              {t("proContents.labelLayer", { defaultValue: "Label" })}
+            </DropdownMenuCheckboxItem>}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!layerEditable} onSelect={() => { context.skipRestoreFocus(); beginRename(layer); }}>
+              {t("layers.rename")}
+            </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>{t("proContents.organize", { defaultValue: "Organize" })}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuItem disabled={!layerEditable} onSelect={() => reorderLayer(layer.id, "up")}>{t("layers.moveUp")}</DropdownMenuItem>
+                <DropdownMenuItem disabled={!layerEditable} onSelect={() => reorderLayer(layer.id, "down")}>{t("layers.moveDown")}</DropdownMenuItem>
+                <LayerActionsMenuItems mode="organize" shared={menu} layer={layer} layerCaps={layerCaps} layerRendered={layerRendered} identifyOwnsClicks={identifyOwnsClicks} geometryEditActive={geometryEditActive} geometryEditElsewhere={geometryEditElsewhere} isLayerLocked={isLayerLocked} layerEditable={layerEditable} refreshConfig={refreshConfig} isRefreshing={isRefreshing} />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>{t("proContents.moreCommands", { defaultValue: "More commands" })}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto">
+                <DropdownMenuItem disabled={!canIdentify || geometryEditActive} onSelect={() => {
+                  activateLayerPreservingSelection(layer.id);
+                  setIdentifyLayer(identifyActive ? null : layer.id);
+                }}>{identifyLabel}</DropdownMenuItem>
               <LayerActionsMenuItems
+                mode="advanced"
                 shared={menu}
                 layer={layer}
                 layerCaps={layerCaps}
@@ -633,17 +674,25 @@ export function LayerRow({
                 refreshConfig={refreshConfig}
                 isRefreshing={isRefreshing}
               />
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!layerEditable} onSelect={() => onRequestRemove(layer)}>
+              <Trash2 className="me-2 size-3.5" />{t("layers.removeLayer")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onOpenMetadata(layer)}>
+              <Info className="me-2 size-3.5" />{t("proContents.properties", { defaultValue: "Properties" })}
+            </DropdownMenuItem>
+          </ContentsContextMenu>
         )}
       </div>
       {legendExpanded && legend.length > 0 && (
-        <ul className="ms-8 mt-1 space-y-1 border-s ps-2 text-xs" aria-label={t("proRibbon.layerSymbols", { defaultValue: "Layer symbols" })}>
+        <ul className="ms-9 pb-0.5 ps-1 text-xs" aria-label={t("proRibbon.layerSymbols", { defaultValue: "Layer symbols" })}>
           {legend.map((swatch, index) => (
-            <li key={index} className="flex min-w-0 items-center gap-2">
+            <li key={index} className="flex min-h-5 min-w-0 items-center gap-1.5">
               {swatch.marker ? <MarkerSwatch marker={swatch.marker} size={swatch.size} maxSize={legendMaxSize} /> :
                 <GeometrySwatch shape={layerSwatchShape(layer)} color={swatch.color} size={swatch.size} maxSize={legendMaxSize} />}
-              <span className="min-w-0 break-words">{swatch.label ?? layer.name}</span>
+              {swatch.label && swatch.label !== layer.name && <span className="min-w-0 break-words">{swatch.label}</span>}
             </li>
           ))}
         </ul>

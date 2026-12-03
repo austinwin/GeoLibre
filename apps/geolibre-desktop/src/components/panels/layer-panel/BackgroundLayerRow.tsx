@@ -11,13 +11,14 @@ import {
   DialogDescription,
   Label,
 } from "@geolibre/ui";
-import { Eye, EyeOff, GripVertical, Layers, MoreHorizontal, Palette } from "lucide-react";
+import { Eye, EyeOff, GripVertical, Layers, MoreHorizontal, Palette, Square, SquareCheck } from "lucide-react";
 import type { ThemeMode } from "../../../hooks/useThemeMode";
 import { BACKGROUND_SELECTION_ID } from "./layer-panel-utils";
 import { LayerOpacitySlider } from "./LayerOpacitySlider";
 
 interface BackgroundLayerRowProps {
   /** Whether the background card is the panel's current selection. */
+  touchUi: boolean;
   selected: boolean;
   compactLayerList: boolean;
   basemapVisible: boolean;
@@ -29,6 +30,7 @@ interface BackgroundLayerRowProps {
 
 /** The fixed Background card at the bottom of the layer list (the basemap). */
 export function BackgroundLayerRow({
+  touchUi,
   selected,
   compactLayerList,
   basemapVisible,
@@ -41,9 +43,11 @@ export function BackgroundLayerRow({
   const basemapOpacity = useAppStore((s) => s.basemapOpacity);
   const setBasemapVisible = useAppStore((s) => s.setBasemapVisible);
   const setBasemapOpacity = useAppStore((s) => s.setBasemapOpacity);
-  const showDetails = !compactLayerList || selected;
+  const showDetails = !compactLayerList || (touchUi && selected);
   return (
     <div
+      data-pro-background-row=""
+      data-pro-selected={selected || undefined}
       className={`rounded-md border transition-colors ${showDetails ? "p-2" : "px-2 py-0.5"} ${
         selected
           ? "border-primary bg-primary/5"
@@ -59,12 +63,12 @@ export function BackgroundLayerRow({
       onClick={() => selectLayer(BACKGROUND_SELECTION_ID)}
       onDoubleClick={onOpenBasemapPicker}
     >
-      <div className="flex items-center gap-1">
+      <div className="pro-contents-row flex items-center gap-1">
         <span
           title={t("layers.backgroundCannotReorder")}
-          className="rounded p-0.5 text-muted-foreground/50"
+          className="pro-background-grip inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground/50"
         >
-          <GripVertical className="h-3.5 w-3.5" />
+          {touchUi && <GripVertical className="h-3.5 w-3.5" />}
         </span>
         <button
           type="button"
@@ -76,13 +80,13 @@ export function BackgroundLayerRow({
             setBasemapVisible(!basemapVisible);
           }}
         >
-          {basemapVisible ? (
+          {!touchUi ? (basemapVisible ? <SquareCheck className="size-3.5" /> : <Square className="size-3.5 text-muted-foreground" />) : basemapVisible ? (
             <Eye className="h-3.5 w-3.5" />
           ) : (
             <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
           )}
         </button>
-        <Layers className="h-3.5 w-3.5 text-muted-foreground" />
+        {touchUi && <Layers className="h-3.5 w-3.5 text-muted-foreground" />}
         {/* Selects the background; its click bubbles to the card's handler. */}
         <button
           type="button"
@@ -91,9 +95,9 @@ export function BackgroundLayerRow({
         >
           {t("layers.background")}
         </button>
-        <span className="text-[10px] uppercase text-muted-foreground">
+        {touchUi && <span className="text-[10px] uppercase text-muted-foreground">
           {t("layers.typeBackground")}
-        </span>
+        </span>}
         {blankBackgroundActive ? (
           <Button
             variant="ghost"

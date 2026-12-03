@@ -15,7 +15,7 @@ interface UseLayerDragAndDropOptions {
   selectOnlyLayer: (layerId: string) => void;
 }
 
-type DropTarget = { kind: "layer" | "group"; id: string };
+type DropTarget = { kind: "group" | "root"; id: string } | { kind: "layer"; id: string; position: "above" | "below" };
 
 interface DragGesture {
   pointerId: number;
@@ -35,13 +35,11 @@ interface DragGesture {
  * intercepts it. Keep that handler enabled for actual files from Finder.
  */
 export function useLayerDragAndDrop({
-  layers,
   visibleLayers,
   selectedLayerIds,
   selectedMoveIds,
   selectOnlyLayer,
 }: UseLayerDragAndDropOptions) {
-  const moveLayer = useAppStore((s) => s.moveLayer);
   const moveLayersRelative = useAppStore((s) => s.moveLayersRelative);
   const moveLayersToGroup = useAppStore((s) => s.moveLayersToGroup);
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
@@ -73,7 +71,11 @@ export function useLayerDragAndDrop({
     const hit = event.currentTarget.ownerDocument.elementFromPoint(event.clientX, event.clientY);
     if (!hit || !list?.contains(hit)) return null;
     const row = hit.closest<HTMLElement>("[data-layer-id]");
-    if (row?.dataset.layerId) return { kind: "layer", id: row.dataset.layerId };
+    if (row?.dataset.layerId) {
+      const rect = row.querySelector(".pro-layer-row-header")?.getBoundingClientRect() ?? row.getBoundingClientRect();
+      return { kind: "layer", id: row.dataset.layerId, position: event.clientY < (rect.top + rect.bottom) / 2 ? "above" : "below" };
+    }
+    if (hit.closest("[data-contents-map-root]")) return { kind: "root", id: "" };
     const group = hit.closest<HTMLElement>("[data-group-id]");
     return group?.dataset.groupId ? { kind: "group", id: group.dataset.groupId } : null;
   };
@@ -89,18 +91,15 @@ export function useLayerDragAndDrop({
         // Pointer may have already ended before the hold timer fired.
       }
     }
+    if (!selectedLayerIds.has(current.layerId)) selectOnlyLayer(current.layerId);
     setDraggedLayerId(current.layerId);
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLElement>, layerId: string) => {
     if (!event.isPrimary || event.button !== 0 || gesture.current) return;
     const isTouch = event.pointerType === "touch";
-    if (!isTouch) {
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
+    if (!isTouch) event.currentTarget.setPointerCapture(event.pointerId);
     event.stopPropagation();
-    if (!selectedLayerIds.has(layerId)) selectOnlyLayer(layerId);
     const entry: DragGesture = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
@@ -148,22 +147,21 @@ export function useLayerDragAndDrop({
     const current = gesture.current;
     if (!current || current.pointerId !== event.pointerId) return;
     const target = current.active ? targetAtPointer(event) : null;
-    if (target?.kind === "group") {
-      moveLayersToGroup(selectedMoveIds(current.layerId), target.id);
-    } else if (target && target.id !== current.layerId) {
-      const dragged = layers.find((layer) => layer.id === current.layerId);
-      const destination = layers.find((layer) => layer.id === target.id);
-      const displayIndex = visibleLayers.findIndex((layer) => layer.id === target.id);
-      if (dragged && destination && displayIndex >= 0) {
-        const targetGroupId = destination.groupId ?? null;
-        const moveIds = selectedMoveIds(current.layerId);
-        if ((dragged.groupId ?? null) !== targetGroupId) {
-          moveLayersToGroup(moveIds, targetGroupId, target.id);
-        } else if (moveIds.length > 1) {
-          const sourceIndex = visibleLayers.findIndex((layer) => layer.id === current.layerId);
-          moveLayersRelative(moveIds, target.id, sourceIndex > displayIndex ? "above" : "below");
-        } else {
-          moveLayer(current.layerId, layers.length - 1 - displayIndex);
+    if (current.active) {
+      // A pointer-captured drag may dispatch a click back to its source.
+      const suppressClick = (click: MouseEvent) => click.stopPropagation();
+      current.targetEl.addEventListener("click", suppressClick, { once: true });
+      setTimeout(() => current.targetEl.removeEventListener("click", suppressClick), 0);
+      const moveIds = selectedMoveIds(current.layerId);
+      if (target?.kind === "group" || target?.kind === "root") {
+        moveLayersToGroup(moveIds, target.kind === "group" ? target.id : null);
+      } else if (target?.kind === "layer" && !moveIds.includes(target.id)) {
+        const destination = useAppStore.getState().layers.find((layer) => layer.id === target.id);
+        if (destination) {
+          const parent = destination.groupId ?? null;
+          const movesAcrossGroups = useAppStore.getState().layers.some((layer) => moveIds.includes(layer.id) && (layer.groupId ?? null) !== parent);
+          if (movesAcrossGroups) moveLayersToGroup(moveIds, parent, target.id, target.position);
+          else moveLayersRelative(moveIds, target.id, target.position);
         }
       }
     }
@@ -178,6 +176,8 @@ export function useLayerDragAndDrop({
     draggedDisplayIndex,
     dropTargetLayerId: dropTarget?.kind === "layer" ? dropTarget.id : null,
     dropTargetGroupId: dropTarget?.kind === "group" ? dropTarget.id : null,
+    dropTargetRoot: dropTarget?.kind === "root",
+    dropTargetPosition: dropTarget?.kind === "layer" ? dropTarget.position : undefined,
     resetDragState,
     handlePointerDown,
     handlePointerMove,
